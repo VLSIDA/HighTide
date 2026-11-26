@@ -38,7 +38,11 @@ place_macro -macro_name {u_NV_NVDLA_cbuf/u_cbuf_ram_bank13_ram0/r_nv_ram_rws_256
 # iterations. Now in the free band above the top row, rotated R90 so it
 # fits (865 x 531 um) with its 64-pin LEF S edge facing right into open
 # space; the shared buffer gets the vacated site.
-place_macro -macro_name {u_NV_NVDLA_cbuf/u_cbuf_ram_bank13_ram1/r_nv_ram_rws_256x64/ram_Inst_256X64/sram} -location {6450.010 10688.960} -orientation R90
+# y is on the 2.72 um row grid and puts both horizontal edges mid-GCell
+# (6.9 um grid from 0): at y=10688.96 the top-edge met3 pin centres
+# (11219.35) fell 0.05 um inside a GCell wholly under the macro's met1-4
+# OBS, capacity 0 on every layer -> GRT-0116 on 40 of its nets.
+place_macro -macro_name {u_NV_NVDLA_cbuf/u_cbuf_ram_bank13_ram1/r_nv_ram_rws_256x64/ram_Inst_256X64/sram} -location {6450.010 10692.320} -orientation R90
 place_macro -macro_name {u_NV_NVDLA_cbuf/u_cbuf_ram_bank14_ram0/r_nv_ram_rws_256x64/ram_Inst_256X64/sram} -location {6123.410 4533.600} -orientation MX
 place_macro -macro_name {u_NV_NVDLA_cbuf/u_cbuf_ram_bank14_ram1/r_nv_ram_rws_256x64/ram_Inst_256X64/sram} -location {7554.250 4533.600} -orientation MX
 place_macro -macro_name {u_NV_NVDLA_cbuf/u_cbuf_ram_bank15_ram0/r_nv_ram_rws_256x64/ram_Inst_256X64/sram} -location {8985.090 4533.600} -orientation MX

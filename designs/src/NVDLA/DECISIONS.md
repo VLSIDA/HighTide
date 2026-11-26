@@ -290,6 +290,13 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   (R90 at 6450.01, 10688.96, 64-pin S edge facing right into open space) so the shared
   buffer gets a solid region; `MAX_REPAIR_ANTENNAS_ITER_GRT` 5 → 2. If it closes, retry the
   GRT layer adjustment at the platform's 0.20.
+- **First trial failed GRT-0116 (2026-11-26)**: all 40 overflows were bank13_ram1's own
+  top-edge met3 nets. Rotated R90, that edge carries the macro's E-side met3 pins (0.3 × 0.9
+  µm); their centres (y 11219.35) fell 0.05 µm inside a GCell (6.9 µm grid from 0) lying
+  wholly under the macro's met1–met4 OBS, so they had capacity 0 on every layer. The grid
+  macros never hit this because their edges straddle a GCell. Moved to y = 10692.32 (on the
+  2.72 µm row grid; both horizontal edges now mid-GCell); left/right edges already straddle.
+  A rotated or off-grid macro needs this GCell check on every pinned edge.
 
 ## gt2n
 
