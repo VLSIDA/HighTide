@@ -39,7 +39,11 @@ hightide_design(
     arguments = {
         "SYNTH_HIERARCHICAL": "1",
         "VERILOG_INCLUDE_DIRS": "bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/include bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/vlibs",
-        "CORE_UTILIZATION": "25",
+        # Was CORE_UTILIZATION 25 (11352.85 um square). y grown 827 um
+        # (+7.3 % die) for bank13_ram1's own row above the grid; x and
+        # every grid macro location unchanged (2026-11-26).
+        "DIE_AREA": "0 0 11352.85 12179.73",
+        "CORE_AREA": "1.38 2.72 11351.42 12177.44",
         "PLACE_DENSITY": "0.20",
         "RTLMP_MIN_CHANNEL_SIZE": "300 300",  # was MACRO_PLACE_HALO 150 150 (halo x,y ~ channel 2x,2y)
         "TNS_END_PERCENT": "100",

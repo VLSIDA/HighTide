@@ -297,6 +297,15 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   macros never hit this because their edges straddle a GCell. Moved to y = 10692.32 (on the
   2.72 µm row grid; both horizontal edges now mid-GCell); left/right edges already straddle.
   A rotated or off-grid macro needs this GCell check on every pinned edge.
+- **Second trial: route clean, final failed PSM-0069 on VDD (2026-11-26)**. Detailed
+  route reached 0 DRC and the bank13_ram1 hotspot was gone. But R90 turns the macro's 97
+  vertical met4 power straps horizontal, parallel to the horizontal met5 PDN straps, so
+  they get no met4–met5 vias; VSS connected only by chance overlap. Rotation is out for
+  this macro. It now sits unrotated (MX, 37-pin N edge down) in its own row: 550 µm
+  hot channel above the top grid row, 200 µm to the core top. The die is explicit
+  `0 0 11352.85 12179.73` (was util 25, 11352.85 square): +827 µm in y, +7.3 % die area.
+  The grid itself is unchanged. Win the area back later with a smaller margin or a
+  shared-buffer region constraint at the original site.
 
 ## gt2n
 
