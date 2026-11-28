@@ -306,6 +306,24 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   `0 0 11352.85 12179.73` (was util 25, 11352.85 square): +827 µm in y, +7.3 % die area.
   The grid itself is unchanged. Win the area back later with a smaller margin or a
   shared-buffer region constraint at the original site.
+- **Third trial stalled in DRT; diagnosis (2026-11-27)**. Route sat at ~200 violations at
+  iteration 38 (18.6 h), all at bank17_ram1's corners, on cdma shared-buffer nets. Comparing
+  the placements (original, trial 2, trial 3): std-cell density near macro corners is the
+  same in all three (≤0.24 in a 150 µm window, ≤0.59 in any 25 µm bin), so density is not
+  the cause. What differs is whether the shared buffer (~48K cells, always a ~1.6 × 1.7 mm
+  blob) surrounds a macro: the original run had 15,626 of its cells within 300 µm of
+  bank13_ram1 on all 4 sides, trial 3 had 16,546 around bank17_ram1 on all 4 sides, and the
+  clean trial 2 at most 8,846 on 3 sides. Its internal nets cannot cross a macro's met1–met4
+  OBS, so they pile up at the corners. Growing the die moved the blob up ~1.5 mm onto
+  bank17_ram1, so the taller die was reverted.
+- **Fourth trial: back to trial 2 (square die, R90 in the top band) + VDD for the rotated
+  macro**. Nudging cannot fix the PDN: pins repeat 10.88 µm per net (VDD 5.44 above VSS),
+  met5 stripes 27.2 µm per net (13.6 apart), and 13.6 is not a multiple of 5.44, so one
+  net always misses. pdngen's macro grid cannot either (halo > 2 µm overlaps rows,
+  PDN-0008, and stripes within 2 µm are dropped as floating). `post_pdn.tcl`
+  (`POST_PDN_TCL`) instead adds met5 VDD stripes on the 20 VDD straps that clear the core
+  stripes by 1.6 µm, each reaching the nearest core met4 VDD stripe past both macro edges,
+  with 900 M4M5 vias; `check_power_grid` passes on both nets on trial 2's database.
 
 ## gt2n
 

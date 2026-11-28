@@ -29,6 +29,10 @@ hightide_design(
         #     --per-row 8 --center --numeric-sort --alternate \
         #     --aside fakeram_11x128_1r1w
         "MACRO_PLACEMENT_TCL": [":macro_placement.tcl"],
+        # VDD stripes + vias for the one R90 macro (bank13_ram1): rotated,
+        # its met4 power straps lie parallel to the core met5 stripes and
+        # VDD never gets a via (PSM-0069). Added after pdngen.
+        "POST_PDN_TCL": [":post_pdn.tcl"],
         # 2026-11-18: GRT-0116 on the 2026-11 pin — 87 gcells each 1 track
         # over in the cbuf/cdma escape regions; GRT-0704 says 11% layer
         # adjustment fits where the platform's 20% does not. Grt-scoped
@@ -39,11 +43,7 @@ hightide_design(
     arguments = {
         "SYNTH_HIERARCHICAL": "1",
         "VERILOG_INCLUDE_DIRS": "bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/include bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/vlibs",
-        # Was CORE_UTILIZATION 25 (11352.85 um square). y grown 827 um
-        # (+7.3 % die) for bank13_ram1's own row above the grid; x and
-        # every grid macro location unchanged (2026-11-26).
-        "DIE_AREA": "0 0 11352.85 12179.73",
-        "CORE_AREA": "1.38 2.72 11351.42 12177.44",
+        "CORE_UTILIZATION": "25",
         "PLACE_DENSITY": "0.20",
         "RTLMP_MIN_CHANNEL_SIZE": "300 300",  # was MACRO_PLACE_HALO 150 150 (halo x,y ~ channel 2x,2y)
         "TNS_END_PERCENT": "100",
