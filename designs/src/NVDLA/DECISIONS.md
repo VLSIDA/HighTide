@@ -324,6 +324,13 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   (`POST_PDN_TCL`) instead adds met5 VDD stripes on the 20 VDD straps that clear the core
   stripes by 1.6 µm, each reaching the nearest core met4 VDD stripe past both macro edges,
   with 900 M4M5 vias; `check_power_grid` passes on both nets on trial 2's database.
+- **Fourth trial closed (2026-11-28, `eb835a3f`)**: `_final` + `_final_report`, 7.4 h
+  wall (DRT 5.1 h, 18 GB peak). Detailed route 0 DRC; PSM-0040 "all shapes connected"
+  on VDD and VSS, worst IR drop 0.62 mV. Placement reproduced trial 2 exactly (same
+  residual antenna count, 4,621 nets / 6,208 pins, waived via
+  `SKIP_ANTENNA_REPAIR_POST_DRT`). QoR at the 15 ns clock: Fmax 62.07 MHz (setup WS
+  −1.11 ns, hold WS −0.45 ns, both advisory), power 288 mW, std-cell area 5.08 mm²,
+  utilization 26.8 %.
 
 ## gt2n
 
