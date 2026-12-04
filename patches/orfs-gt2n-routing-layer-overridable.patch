@@ -1,0 +1,13 @@
+--- a/flow/platforms/gt2n/config.mk
++++ b/flow/platforms/gt2n/config.mk
+@@ -116,8 +116,8 @@
+ #---------------------------------------------------------
+ # Route
+ #---------------------------------------------------------
+-export MIN_ROUTING_LAYER = M2
+-export MIN_CLK_ROUTING_LAYER = M3
++export MIN_ROUTING_LAYER ?= M2
++export MIN_CLK_ROUTING_LAYER ?= M3
+ # MAX_ROUTING_LAYER is set per design (designs/gt2n/<design>/config.mk), not
+ # platform-wide. gt2n exposes metal up to M13, but designs route well below
+ # that (e.g. gcd~M5, jpeg~M9, aes~M10); routing to M13 needlessly grows the
