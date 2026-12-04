@@ -28,12 +28,11 @@ hightide_design(
         # its io.tcl are void. Compact mesh-tiled floorplan (macros.tcl): the
         # 16 SRAMs are 2.2 mm2 but the logic only 79K um2, so the earlier
         # util-40 2388x2388 die let placement pack all logic into one blob
-        # up to 1.5 mm from the SRAMs. 3.19 mm2 die, SRAMs on a tight grid.
-        "DIE_AREA": "0 0 2080.218 1535.328",
-        "CORE_AREA": "1.008 1.008 2079.210 1534.320",
-        # Spread the logic over the channels next to each SRAM instead of
-        # letting it clump (movable area is ~8 % of the free area).
-        "PLACE_DENSITY": "0.12",
+        # up to 1.5 mm from the SRAMs. The die is sized by the SRAM grid
+        # (16 um column gaps, 24 um row channels): 2.54 mm2, the logic
+        # fills ~24 % of the free area at the platform PLACE_DENSITY.
+        "DIE_AREA": "0 0 1960.098 1295.568",
+        "CORE_AREA": "1.008 1.008 1959.090 1294.560",
         # gt2n's only fillers are 1-2 site cells: the old die took 274.8M
         # fillers and the final report / gallery GUI died with ORD-2019
         # (database id exceeds capacity). No fill on this design.
