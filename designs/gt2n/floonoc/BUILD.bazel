@@ -14,6 +14,9 @@ hightide_design(
         "ADDITIONAL_LEFS": [":sram_lefs"],
         "ADDITIONAL_LIBS": [":sram_libs"],
         "MACRO_PLACEMENT_TCL": [":macros.tcl"],
+        # Clock wire RC at M6 and IO delays shifted by the clock-tree
+        # latency (see pre_cts.tcl).
+        "PRE_CTS_TCL": [":pre_cts.tcl"],
     },
     stage_data = {"synth": ["//designs/src/floonoc:rtl_data"]},
     arguments = {
@@ -22,12 +25,27 @@ hightide_design(
         "VERILOG_DEFINES": "-D VERILATOR",
         # HighTide#254: the mesh is no longer hollowed (the cluster stub carries
         # real logic + a 1 Mbit fakeram per endpoint), so the old 80x80 die and
-        # its io.tcl are void. Mesh-tiled floorplan (macros.tcl) on the util-40
-        # die of the restored netlist (2.28 mm2 cell area), as on asap7/n45.
-        "DIE_AREA": "0 0 2388.246 2388.24",
-        "CORE_AREA": "1.008 1.008 2387.238 2387.232",
+        # its io.tcl are void. Compact mesh-tiled floorplan (macros.tcl): the
+        # 16 SRAMs are 2.2 mm2 but the logic only 79K um2, so the earlier
+        # util-40 2388x2388 die let placement pack all logic into one blob
+        # up to 1.5 mm from the SRAMs. 3.19 mm2 die, SRAMs on a tight grid.
+        "DIE_AREA": "0 0 2080.218 1535.328",
+        "CORE_AREA": "1.008 1.008 2079.210 1534.320",
+        # Spread the logic over the channels next to each SRAM instead of
+        # letting it clump (movable area is ~8 % of the free area).
+        "PLACE_DENSITY": "0.12",
+        # gt2n's only fillers are 1-2 site cells: the old die took 274.8M
+        # fillers and the final report / gallery GUI died with ORD-2019
+        # (database id exceeds capacity). No fill on this design.
+        "FILL_CELLS": "",
         "MAX_ROUTING_LAYER": "M11",
-        "MIN_CLK_ROUTING_LAYER": "M4",
+        # M6 with pre_cts.tcl: at M4/M5 RC the 2.4 mm, 278K-sink clock tree
+        # was 178 buffers deep (~4.9 ns latency at a 958 ps clock).
+        "MIN_CLK_ROUTING_LAYER": "M6",
+        # CTS's default wire unit (10x buffer height, ~0.7 um on gt2n) put
+        # a buffer every ~10 um: 174-179 levels, up to 6.4 ns latency, 2.1 ns
+        # skew. 100 um spacing: 21-23 levels, 2.0-3.1 ns, 1.0 ns skew.
+        "CTS_BUF_DISTANCE": "100",
         "TNS_END_PERCENT": "100",
         "HOLD_SLACK_MARGIN": "10",
         # improve_placement (DPO) is single-threaded and ran 15+ h without

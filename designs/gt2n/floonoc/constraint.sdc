@@ -2,7 +2,13 @@ current_design floonoc_mesh_top
 
 set clk_name      clk
 set clk_port_name clk_i
-set clk_period    958
+# 958 ps was tuned on the hollowed mesh (HighTide#254). On the restored mesh
+# the CTS-stage report_clock_min_period is 6366 ps (2026-12-02): the worst
+# path is cluster-memory rw0_rd_out -> 5 gates -> wd_q, but ~123 repair
+# buffers on a long wire (6.0 ns). period_min * 1.10; tighten from the
+# grt_report period_min once a run finishes (routed wires sit on M4+, not the
+# M3 RC that placement-stage estimates assume).
+set clk_period    7000
 
 set clk_port [get_ports $clk_port_name]
 

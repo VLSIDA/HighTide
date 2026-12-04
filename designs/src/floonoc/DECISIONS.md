@@ -107,19 +107,35 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 - **2026-11 toolchain upgrade**: passes — WS +8.88 ns at the 20 ns clock (period_min 11.1 ns), 65 174 logic cells, zero violations. The 4.37 µm `edge_margin` PSM-0069 fix (68afbcb7) still holds under the new pdngen/PSM — `_final` connectivity clean.
 ## gt2n
 
-**Status**: finishing
-**Last updated**: 2026-08-15
+**Status**: re-closing on the restored mesh (HighTide#254) on a compact floorplan (2026-12-04)
+**Last updated**: 2026-12-04
 
 ### Configuration
-- Custom `FOOTPRINT_TCL = io.tcl` — explicit pin placement for 6,395 IO pins (see Decisions)
-- `DIE_AREA = "0 0 80 80"`, `CORE_AREA = "6 6 74 74"`
-- `MAX_ROUTING_LAYER = M11`, `MIN_CLK_ROUTING_LAYER = M4`
-- `HOLD_SLACK_MARGIN = 10`
-- `TNS_END_PERCENT = 100`
-- Clock: `958 ps` (Fmax 1.04 GHz)
+- Compact mesh-tiled floorplan (`MACRO_PLACEMENT_TCL = macros.tcl`): 4x4 SRAMs in mesh order with 40.026 um column gaps and 72 um row channels; `DIE_AREA = "0 0 2080.218 1535.328"` (3.19 mm², utilization 71.6 % incl. the 2.20 mm² of SRAM); `PLACE_DENSITY = 0.12` to spread the 79K um² of logic into the channels
+- `FILL_CELLS = ""` (no filler: see Decisions, ORD-2019)
+- `MAX_ROUTING_LAYER = M11`, `MIN_CLK_ROUTING_LAYER = M6`, `CTS_BUF_DISTANCE = 100`
+- `PRE_CTS_TCL = pre_cts.tcl`: `set_wire_rc -clock -layer M6` + IO delays shifted by `io_latency 2000` ps (stand-in for a PLL zero-delay-buffer clock; sized from a CTS probe on the compact die)
+- `HOLD_SLACK_MARGIN = 10`, `TNS_END_PERCENT = 100`, `ENABLE_DPO = 0`
+- Clock: `7000 ps` (relaxed probe clock; tighten to period_min x 1.10 once it finishes)
 
 ### Decisions
-- **Custom io.tcl**: mandatory for 6,395 IO pins — automated placement overflows routing at gt2n's tight pitches. Places pins on M2 (horizontal edges) / M3 (vertical edges), matching platform IO-placer defaults.
+- **Custom io.tcl** (pre-#254, now void): was mandatory for 6,395 IO pins on the hollowed 80x80 die.
+- **2026-12-03 — clock layer was silently M3.** gt2n's platform `config.mk` set `MIN_CLK_ROUTING_LAYER = M3` with a plain `=`, overriding the BUILD's M4/M6 (bazel-orfs passes BUILD args as `?=`). The 2.4 mm, 278K-sink tree routed on M3 (437.5 ohm/um vs M6 26.55): 2x routed clock latency and a -1.7 ns post-GRT hold gap that repair never closed (42 h and 17 h runs). Fixed at source by `patches/orfs-gt2n-routing-layer-overridable.patch` (`=` -> `?=`); `2_floorplan.odb` now stores clock min layer M6. With it, post-GRT hold repair started at -58 ps (1,876 endpoints, mostly `hbm_wide_out_req_o`) and closed with 2,082 buffers in 2.7 h; no setup violations.
+- **2026-12-03 — CTS strands SRAM-edge registers (old floorplan).** After CTS the register tree is tight (median 2.21 ns, p95 2.26 ns) and the 16 SRAM clock pins match it (2.07-2.58 ns), but the cluster SRAM-interface registers (`addr_q`, `we_q`, ~137 sinks sitting on the macro pin edges) get leaf buffers hung off level-15 H-tree branch points 0.6-2 mm away near the die centre; long-wire repair turns each into a chain of up to 71 buffers, putting those sinks at up to 3.3 ns. This is the -509 ps SRAM->`addr_q` hold (CTS hold total -130.8 ns, 4,278 endpoints, fixed by 16,049 CTS hold buffers). The other CTS hold endpoints are reg->HBM output ports (`io_latency` 2500 overshoots the ~2.33 ns launch latency there by ~150 ps) and ordinary reg->reg skew. CTS-only probes on `3_place.odb` (~5 min each):
+
+  | CTS option | leaves >200 um / >1 mm from parent | max reg latency | CTS hold WNS / TNS |
+  |---|---|---|---|
+  | default (unbalance 0.6, obstruction-aware on) | 81 / 11 | 3.17 ns | -542 ps / -167 ns |
+  | `-obstruction_aware` (obsolete flag, already default) | 81 / 11 | 3.17 ns | identical |
+  | `-clustering_unbalance_ratio 0.8` | 49 / 11 | 3.28 ns | -670 ps / -305 ns |
+  | `-clustering_unbalance_ratio 0.95` | 45 / 8 | 3.01 ns | -396 ps / -240 ns |
+  | `-clustering_unbalance_ratio 1.0` | 35 / 2 | 3.10 ns | -492 ps / -276 ns |
+  | `-no_obstruction_aware` | 79 / 8 | 3.20 ns | -598 ps / -168 ns |
+  | `-no_obstruction_aware -clustering_unbalance_ratio 1.0` | 32 / 2 | 3.10 ns | -510 ps / -282 ns |
+
+  No CTS knob fixes it. **Root cause turned out to be the floorplan** (next bullet): the stranded sinks were the few cluster registers left at the SRAM pins, 1+ mm from the rest of the logic.
+- **2026-12-04 — util-40 die replaced by a compact floorplan.** On the 2388 um die global placement packed all the NoC logic (79K um² movable, every router/NI/cluster) into one 1100 x 600 um blob left of centre, up to 1.5 mm from the SRAMs; `period_min` was 6476 ps, set by an SRAM -> off-tile logic -> `addr_q` round trip with ~5.5 ns of wire. The empty die also took 274.8M one-site fillers, and the final report / gallery GUI then died with `ORD-2019 Database id exceeds capacity` (OpenROAD's 32-bit ObjectId; upstream report in preparation). New floorplan: SRAMs on a tight 4x4 grid (pins on all four edges: rd_out/wd_in top/bottom, addr/wd left/right), die 5.70 -> 3.19 mm², `PLACE_DENSITY 0.12`, `FILL_CELLS ""`. Placement: median register-to-own-SRAM distance 966 -> 317 um (i.e. at the SRAM edges), global placement 2 h 16 min -> 1 h 12 min. CTS probe: register clock latency median/max 2.18/3.17 -> 1.98/2.42 ns, so `io_latency` 2500 -> 2000 ps.
 
 ### Known issues / open questions
-- None.
+- Possible refinement: separate output shift (~2330 ps) from the input shift (2500 ps) to remove the ~800 reg->HBM-output hold endpoints at CTS.
+- Clock still at the 7000 ps probe value; tighten via `period_min` after `_final`.
