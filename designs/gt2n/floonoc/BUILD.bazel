@@ -33,10 +33,6 @@ hightide_design(
         # fills ~24 % of the free area at the platform PLACE_DENSITY.
         "DIE_AREA": "0 0 1960.098 1295.568",
         "CORE_AREA": "1.008 1.008 1959.090 1294.560",
-        # gt2n's only fillers are 1-2 site cells: the old die took 274.8M
-        # fillers and the final report / gallery GUI died with ORD-2019
-        # (database id exceeds capacity). No fill on this design.
-        "FILL_CELLS": "",
         "MAX_ROUTING_LAYER": "M11",
         # M6 with pre_cts.tcl: at M4/M5 RC the 2.4 mm, 278K-sink clock tree
         # was 178 buffers deep (~4.9 ns latency at a 958 ps clock).
