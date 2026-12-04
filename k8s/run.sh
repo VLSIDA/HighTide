@@ -18,6 +18,7 @@
 #                      or the pod builds main and cache-replays its results)
 #   --cpu NUM          CPU request per job (overrides design_resources.conf)
 #   --mem SIZE         Memory request per job (overrides design_resources.conf)
+#   --stage STAGE      Build :<name>_<STAGE> (e.g. grt) instead of :<name>_gallery
 #   --upload-artifacts Save build artifacts (bazel-bin) to the hightide-artifacts PVC for debug
 #   --dry-run          Print generated YAML without submitting
 #   --status           Show status of submitted jobs
@@ -79,6 +80,13 @@ while [[ $# -gt 0 ]]; do
     ;;
   --mem)
     CLI_MEM="$2"
+    shift 2
+    ;;
+  --stage)
+    # Stop at a stage instead of the gallery, e.g. --stage grt pre-runs
+    # synth..global route on NRP so a big design's DRT can resume locally
+    # from the cache. The job name gets a -<stage> suffix.
+    STAGE="$2"
     shift 2
     ;;
   --upload-artifacts)
@@ -200,7 +208,7 @@ discover_designs() {
     # src=:<name>_final, so this runs the whole RTL-to-GDS flow AND
     # renders+caches the gallery PNG. That makes update-results a pure
     # fast cache fetch instead of re-rendering every design locally.
-    local target="//designs/$relpath:${name}_gallery"
+    local target="//designs/$relpath:${name}_${STAGE:-gallery}"
 
     echo "$platform|$name|$relpath|$target"
   done
@@ -259,7 +267,7 @@ for entry in "${DESIGNS[@]}"; do
 
   # Create a DNS-safe job name with username prefix
   leaf_name="${relpath##*/}"
-  job_name="${USER}-hightide-${platform}-${leaf_name}"
+  job_name="${USER}-hightide-${platform}-${leaf_name}${STAGE:+-$STAGE}"
   job_name=$(echo "$job_name" | tr '[:upper:]' '[:lower:]' | tr '_' '-' | cut -c1-63)
 
   # Resolve resources: CLI flag > design entry > defaults entry > fallback.
