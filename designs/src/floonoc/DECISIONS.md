@@ -37,6 +37,7 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 - None.
 
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68, asap7 BC→TC corner)**: still closes the pushed 821 ps clock on the slower TT libs — WS +36 ps (period_min 785 ps), zero violations. 92 610 logic cells (+15.7 % vs 80 073): corner-driven sizing, not synth growth — the resizer works harder to make 821 ps on TT than on the old FF libs. Expect it to deflate if the constraints pass relaxes the asap7 clocks.
+- **2026-12-05 — restored mesh: IO shift and clock 821 -> 1650 ps.** The mesh-tiled floorplan (`39bf1054`) never published a restored-mesh result. Resubmitted with the self-measuring IO shift from nangate45 (`pre_cts.tcl`, 10 ps base delay) and a clock relaxed to 1650 ps, an estimate scaled from nangate45's period_min (old 821 ps / 1.98 ns ratio x 4.0 ns) until a real asap7 period_min exists.
 
 ## HighTide#254: the mesh was hollowed — stub rebuilt, all QoR invalid (2026-11-20)
 
@@ -86,6 +87,7 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 - None.
 
 - **2026-11 toolchain upgrade**: passes — WS +0.18 ns at the pushed 1.98 ns clock (period_min 1.80 ns), 69 475 logic cells (−3.1 %), zero violations.
+- **2026-12-05 — restored mesh: IO shift and clock 1.98 -> 4.0 ns.** The first restored-mesh run (`7fc1462`, util-40 6618 um die) finished with period_min 3.65 ns (274 MHz), setup WS -1.67 ns, hold WS -1.96 ns: the 1.98 ns clock was sized on the hollowed netlist, and the clock tree's insertion delay made every input->register path fail hold (the floonoc-gt2n IO-latency effect). The clock moves to period_min x 1.10 = 4.0 ns, and `pre_cts.tcl` shifts the IO delays by the clock-tree latency. Unlike gt2n's hard-coded probe values, it wraps `clock_tree_synthesis` and measures the latency from the tree it just built (latest capture of input-fed registers, earliest launch of output-driving registers), so it follows any floorplan change.
 ## sky130hd
 
 **Status**: finishing

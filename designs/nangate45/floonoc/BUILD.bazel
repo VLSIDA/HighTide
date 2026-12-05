@@ -14,6 +14,8 @@ hightide_design(
         "ADDITIONAL_LEFS": [":sram_lefs"],
         "ADDITIONAL_LIBS": [":sram_libs"],
         "MACRO_PLACEMENT_TCL": [":macros.tcl"],
+        # IO delays shifted by the measured clock-tree latency (see pre_cts.tcl).
+        "PRE_CTS_TCL": [":pre_cts.tcl"],
     },
     stage_data = {"synth": ["//designs/src/floonoc:rtl_data"]},
     arguments = {
