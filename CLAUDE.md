@@ -205,6 +205,7 @@ These go into `arguments = { ... }` of `hightide_design()`.
   - Use `bazel build --strategy=<target>=local` to bypass cache for one target
 - The remote cache (`--remote_cache` in `.bazelrc`) is shared and read-only by default. Never delete or corrupt it.
 - If you suspect a stale cache, verify by checking the process count in bazel output: `N processwrapper-sandbox` means N actions actually ran; `N internal` means cached.
+- **Local vs k8s cache-key parity** (fixed 2026-12-05, `.bazelrc`): until then no local stage ever hit a pod-built entry or vice versa. rules_python symlinks each `__pycache__` in its hermetic interpreter to a writable pycache dir, or to `/dev/null` when it can't create one; this machine had a `/dev/null` copy (from Bazel's repo contents cache), which adds 100 empty-file inputs to every action that runs the bundled Python. `--repo_env=RULES_PYTHON_PYCACHE_DIR=.rules_python_pycache` makes both sides use directories. To debug a future mismatch, diff `--execution_log_json_file` spawns for one action between a local build (fresh `--output_base`) and an `ubuntu:24.04` container built like the pod.
 
 ### Cloudflare 100 MB upload limit — oversized blobs go via the S3 backfill
 
