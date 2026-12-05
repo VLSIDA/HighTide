@@ -28,17 +28,18 @@ hightide_design(
         # its io.tcl are void. Compact mesh-tiled floorplan (macros.tcl): the
         # 16 SRAMs are 2.2 mm2 but the logic only 79K um2, so the earlier
         # util-40 2388x2388 die let placement pack all logic into one blob
-        # up to 1.5 mm from the SRAMs. 3.19 mm2 die, 40 um column gaps and
-        # 72 um row channels.
-        "DIE_AREA": "0 0 2080.218 1535.328",
-        "CORE_AREA": "1.008 1.008 2079.210 1534.320",
+        # up to 1.5 mm from the SRAMs. 2.75 mm2 die, 24 um column gaps and
+        # 40 um row channels.
+        "DIE_AREA": "0 0 2000.208 1375.488",
+        "CORE_AREA": "1.008 1.008 1999.200 1374.480",
         # Low density widens each tile's logic ring around its SRAM. The
         # SRAMs block M1-M4 (and gt2n derates M2/M3 by 50 %), so nets along
         # the ring stay on M2-M4: at the platform 0.40 on a die sized by the
         # SRAM grid (16/24 um gaps, 2.54 mm2) the ~8 um rings congested
         # global route (11/30 extra iterations in 2 h, vs ~20 min on the
-        # old blob die); at 0.12 GPL saw 16 overflowing tiles.
-        "PLACE_DENSITY": "0.12",
+        # old blob die); at 0.12 (3.19 mm2) it was needlessly sparse. 0.25 on
+        # 24/40 um gaps: 0.3 % GPL overflow, global route 0 overflow.
+        "PLACE_DENSITY": "0.25",
         "MAX_ROUTING_LAYER": "M11",
         # M6 with pre_cts.tcl: at M4/M5 RC the 2.4 mm, 278K-sink clock tree
         # was 178 buffers deep (~4.9 ns latency at a 958 ps clock).
