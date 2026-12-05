@@ -111,7 +111,13 @@ spec:
           # or readers without write access), fall back to the public read-only URL.
           if [ -n "${BAZEL_CACHE_URL:-}" ]; then
             echo "Cache credentials found, enabling cache upload"
-            CACHE_FLAGS="--remote_cache=$BAZEL_CACHE_URL --remote_upload_local_results=true"
+            # Read through the Worker, write over S3: with remote uploads on,
+            # an action with a >100 MB output (most stage ODBs of large
+            # designs) gets NO action-cache entry anywhere, so every stage
+            # after synth re-ran on the next pod. With uploads off, bazel
+            # writes complete AC entries to /disk-cache and
+            # `s3-backfill.sh --all` (periodic + end of job) publishes them.
+            CACHE_FLAGS="--remote_cache=$BAZEL_CACHE_URL --remote_upload_local_results=false"
           else
             echo "WARNING: cache credentials not found, cache is read-only"
             CACHE_FLAGS="--remote_cache=https://cache.hightide-benchmarks.dev"
@@ -146,7 +152,7 @@ spec:
           # 2026-12-05). Idempotent; a stage lands within 30 min of finishing.
           if [ -n "${R2_ENDPOINT:-}" ]; then
             ( while sleep 1800; do
-                bash tools/r2-cache/s3-backfill.sh --cache-dir /disk-cache >/dev/null 2>&1 || true
+                bash tools/r2-cache/s3-backfill.sh --all --cache-dir /disk-cache >/dev/null 2>&1 || true
               done ) &
             BACKFILL_LOOP_PID=$!
           fi
@@ -190,7 +196,7 @@ spec:
           [ -n "${BACKFILL_LOOP_PID:-}" ] && kill "$BACKFILL_LOOP_PID" 2>/dev/null || true
           if [ -n "${R2_ENDPOINT:-}" ]; then
             echo "Backfilling oversized cache blobs over S3..."
-            bash tools/r2-cache/s3-backfill.sh --cache-dir /disk-cache \
+            bash tools/r2-cache/s3-backfill.sh --all --cache-dir /disk-cache \
               || echo "WARNING: S3 backfill failed (build result unaffected)"
           else
             echo "No r2-s3-creds Secret; skipping oversized-blob backfill"

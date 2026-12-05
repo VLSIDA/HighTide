@@ -11,7 +11,16 @@
 # so after any local build of a big design, run this to publish its large
 # artifacts. Objects already in the bucket are skipped.
 #
-# Usage: s3-backfill.sh [--min-size-mb N] [--ac-days N] [--dry-run] [--cache-dir DIR]
+# Usage: s3-backfill.sh [--all] [--min-size-mb N] [--ac-days N] [--dry-run] [--cache-dir DIR]
+#   --all        sync EVERY missing CAS blob (any size) and then every missing AC
+#                entry. Use with builds run at --remote_upload_local_results=false
+#                (the k8s jobs and .bazelrc.user, since 2026-12-05): when an action
+#                has an output over the Worker's 100 MB cap, a remote-uploading
+#                bazel writes NO action-cache entry for it at all - not even to the
+#                disk cache - so the big-blob mode below can never publish it and
+#                every stage with a >100 MB ODB re-ran on the next host. With remote
+#                uploads off, bazel writes complete AC entries to the disk cache and
+#                this mode publishes them over S3 (no size cap).
 #   --ac-days N  only consider disk-cache entries modified in the last N days,
 #                in BOTH passes (0 = no bound; --days is an alias). Unbounded,
 #                a long-lived host re-HEADs every big blob it ever built.
@@ -27,11 +36,13 @@ AC_DAYS=2          # AC pass looks at entries modified in the last N days
 CACHE_DIR="${HOME}/.cache/bazel-disk-cache"
 BUCKET=hightide-bazel-cache
 DRY_RUN=0
+ALL=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --min-size-mb) MIN_MB="$2"; shift 2 ;;
     --dry-run)     DRY_RUN=1; shift ;;
+    --all)         ALL=1; shift ;;
     --cache-dir)   CACHE_DIR="$2"; shift 2 ;;
     --ac-days|--days) AC_DAYS="$2"; shift 2 ;;
     *) echo "unknown arg: $1" >&2; exit 1 ;;
@@ -57,6 +68,38 @@ trap 'rm -f "$_AWSCFG" "$_BIG"' EXIT
 
 MTIME=()
 [[ "$AC_DAYS" -gt 0 ]] && MTIME=(-mtime -"$AC_DAYS")
+
+if [[ $ALL -eq 1 ]]; then
+  # CAS first, then AC, so a published AC never points at a missing blob.
+  export BUCKET R2_ENDPOINT DRY_RUN AWS_CONFIG_FILE
+  sync_one() {
+    local f=$1 hash kind key size
+    hash=$(basename "$f"); kind=$(basename "$(dirname "$(dirname "$f")")")
+    [[ "$hash" =~ ^[0-9a-f]{64}$ ]] || return 0
+    key="$kind/$hash"
+    if aws s3api head-object --bucket "$BUCKET" --key "$key" \
+         --endpoint-url "$R2_ENDPOINT" >/dev/null 2>&1; then echo "S"; return 0; fi
+    size=$(stat -c%s "$f" 2>/dev/null) || return 0
+    if [[ $DRY_RUN -eq 1 ]]; then echo "U $size $key"; return 0; fi
+    if aws s3 cp "$f" "s3://$BUCKET/$key" --endpoint-url "$R2_ENDPOINT" --no-progress >/dev/null 2>&1 \
+       || aws s3 cp "$f" "s3://$BUCKET/$key" --endpoint-url "$R2_ENDPOINT" --no-progress >/dev/null 2>&1; then
+      echo "U $size $key"
+    else
+      echo "F $key"
+    fi
+  }
+  export -f sync_one
+  _OUT=$(mktemp)
+  for kind in cas ac; do
+    [[ -d "$CACHE_DIR/$kind" ]] || continue
+    find "$CACHE_DIR/$kind" -type f "${MTIME[@]}" -print0 2>/dev/null \
+      | xargs -0 -r -P 16 -n 1 bash -c 'sync_one "$0"' >> "$_OUT"
+  done
+  awk '$1=="U"{u++; b+=$2; if($3 ~ /^ac\//) a++} $1=="S"{s++} $1=="F"{f++; print "upload FAILED: "$2 > "/dev/stderr"}
+       END{printf "done (--all): %d uploaded (%d MB, %d AC), %d already present, %d failed\n", u, b/1048576, a, s, f}' "$_OUT"
+  rm -f "$_OUT"
+  exit 0
+fi
 
 uploaded=0 skipped=0 bytes=0 failed=0
 for kind in cas ac; do
