@@ -39,10 +39,6 @@ hightide_design(
         # global route (11/30 extra iterations in 2 h, vs ~20 min on the
         # old blob die); at 0.12 GPL saw 16 overflowing tiles.
         "PLACE_DENSITY": "0.12",
-        # ~150M one-site fillers on this die would put ~300M vdd/vss pins on
-        # VDD/VSS, past the 28-bit object id OpenSTA's constant propagation
-        # packs them into (ORD-2019 in the final report). No fill.
-        "FILL_CELLS": "",
         "MAX_ROUTING_LAYER": "M11",
         # M6 with pre_cts.tcl: at M4/M5 RC the 2.4 mm, 278K-sink clock tree
         # was 178 buffers deep (~4.9 ns latency at a 958 ps clock).
