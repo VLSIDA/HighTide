@@ -15,15 +15,13 @@ set_clock_transition -fall -max 0.1 [get_clocks $clk_name]
 
 set non_clock_inputs [lsearch -inline -all -not -exact [all_inputs] $clk_port]
 
-# Blanket delay so synth/floorplan/place/CTS see a real input constraint; pre_grt.tcl
-# overrides this post-CTS with the true (period-exceeding) cross-partition delay.
 set_input_delay [expr $clk_period * $clk_io_pct] -clock $clk_name $non_clock_inputs
 
-# Delay credit more realistically models the capture-side clock insertion latency of whatever
-# receives this partition's boundary outputs, since all partitions are intended as a single die.
-# Fixed at -1950 ps -- approximately half of the worst clock network latency observed in this
-# partition.
-set_output_delay -1950 -clock $clk_name [all_outputs]
+# Ideal-clock IO budget; pre_cts.tcl shifts both sides by the measured
+# clock-tree latency after CTS (designs/src/common/io_latency_shift.tcl).
+# Replaces a hand-picked -1950 ps output delay and a +1950 ps post-CTS input
+# delay (2026-12-05) that over-shifted outputs: hold WS -496 ps.
+set_output_delay [expr $clk_period * $clk_io_pct] -clock $clk_name [all_outputs]
 
 set_ideal_network [get_ports global_clk_ovr_on]
 set_ideal_network [get_ports test_mode]
