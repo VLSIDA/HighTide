@@ -19,10 +19,13 @@ set_wire_rc -clock -layer M6
 #    so synthesis and placement (ideal clocks) keep the original
 #    constraints; CTS writes the shifted delays into 4_cts.sdc for the later
 #    stages.
-#    Sized from a CTS probe on the compact floorplan (2026-12-04): registers
-#    launching output ports see a median 2022 ps (1911-2124), registers
-#    capturing inputs 2092 ps; 2000 sits just under the launch side so the
-#    output ports don't fail hold. (2500 was sized for the old 2388 um die.)
-set io_latency 2000
-set_input_delay  [expr {10 + $io_latency}] -clock clk [all_inputs -no_clocks]
-set_output_delay [expr {10 - $io_latency}] -clock clk [all_outputs]
+#    Sized from a CTS probe on the 1960 x 1296 um floorplan (2026-12-04):
+#    registers launching output ports see 1746-2233 ps, registers capturing
+#    inputs 1722-2234 ps. One shift can't be hold-safe on both sides, so
+#    inputs shift by ~the latest capture (input hold) and outputs by ~the
+#    earliest launch (output hold); the setup cost (<= ~0.5 ns a side) is
+#    well inside the period. (2500 was sized for the old 2388 um die.)
+set in_latency  2200
+set out_latency 1750
+set_input_delay  [expr {10 + $in_latency}]  -clock clk [all_inputs -no_clocks]
+set_output_delay [expr {10 - $out_latency}] -clock clk [all_outputs]

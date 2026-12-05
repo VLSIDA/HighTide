@@ -113,7 +113,7 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 ### Configuration
 - Compact mesh-tiled floorplan (`MACRO_PLACEMENT_TCL = macros.tcl`): 4x4 SRAMs in mesh order with 16.002 um column gaps and 24.048 um row channels; `DIE_AREA = "0 0 1960.098 1295.568"` (2.54 mm², ~90 % utilization incl. the 2.20 mm² of SRAM); platform `PLACE_DENSITY` (0.40) — the 79K um² of logic fills ~24 % of the free area
 - `MAX_ROUTING_LAYER = M11`, `MIN_CLK_ROUTING_LAYER = M6`, `CTS_BUF_DISTANCE = 100`
-- `PRE_CTS_TCL = pre_cts.tcl`: `set_wire_rc -clock -layer M6` + IO delays shifted by `io_latency 2000` ps (stand-in for a PLL zero-delay-buffer clock; sized from a CTS probe on the compact die)
+- `PRE_CTS_TCL = pre_cts.tcl`: `set_wire_rc -clock -layer M6` + IO delays shifted by the measured tree latency, inputs 2200 ps / outputs 1750 ps (stand-in for a PLL zero-delay-buffer clock; sized from a CTS probe on the 2.54 mm² die)
 - `HOLD_SLACK_MARGIN = 10`, `TNS_END_PERCENT = 100`, `ENABLE_DPO = 0`
 - Clock: `7000 ps` (relaxed probe clock; tighten to period_min x 1.10 once it finishes)
 
