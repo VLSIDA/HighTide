@@ -146,3 +146,4 @@ None — ternip closes with RTLMP placement.
 
 ### Known issues / open questions
 - Route is local-only (135 GB DRT); stages through GRT can run on NRP (`run.sh --stage grt`).
+- **2026-12-05 — IO shift moved to the shared helper.** `pre_cts.tcl` now calls `designs/src/common/io_latency_shift.tcl`, which measures the latency from the tree CTS builds, instead of the probe constants (+940 / -815 ps) that closed 1420 ps. Rerun from CTS to confirm the result holds; the CTS log's `IO_LATENCY_SHIFT` line records the measured values.

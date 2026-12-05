@@ -48,5 +48,8 @@ hightide_design(
         # ram_style="registers" array against this threshold.
         "SYNTH_MEMORY_MAX_BITS": "40960",
     },
-    stage_data = {"synth": ["//designs/src/ternip:rtl_data"]},
+    stage_data = {
+        "synth": ["//designs/src/ternip:rtl_data"],
+        "cts": ["//designs/src/common:io_latency_shift.tcl"],
+    },
 )

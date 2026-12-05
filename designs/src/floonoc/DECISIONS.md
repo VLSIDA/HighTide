@@ -143,3 +143,4 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 ### Known issues / open questions
 - Possible refinement: separate output shift (~2330 ps) from the input shift (2500 ps) to remove the ~800 reg->HBM-output hold endpoints at CTS.
 - Clock still at the 7000 ps probe value; tighten via `period_min` after `_final`.
+- **2026-12-05 — IO shift moved to the shared helper.** `pre_cts.tcl` keeps the M6 clock wire RC and now calls `designs/src/common/io_latency_shift.tcl` (measured at CTS time) instead of the probe constants (+2180 / -1900 ps), like the other three platforms. The reset is left out of the input shift (it is false-pathed).
