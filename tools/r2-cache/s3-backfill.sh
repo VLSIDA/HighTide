@@ -12,6 +12,7 @@
 # artifacts. Objects already in the bucket are skipped.
 #
 # Usage: s3-backfill.sh [--all] [--min-size-mb N] [--ac-days N] [--dry-run] [--cache-dir DIR]
+#   --jobs N     parallel uploads/checks in --all mode (default 8; ~80 MB each)
 #   --all        sync EVERY missing CAS blob (any size) and then every missing AC
 #                entry. Use with builds run at --remote_upload_local_results=false
 #                (the k8s jobs and .bazelrc.user, since 2026-12-05): when an action
@@ -37,12 +38,14 @@ CACHE_DIR="${HOME}/.cache/bazel-disk-cache"
 BUCKET=hightide-bazel-cache
 DRY_RUN=0
 ALL=0
+JOBS=8             # --all parallelism; each aws CLI is ~80 MB, keep pods safe
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --min-size-mb) MIN_MB="$2"; shift 2 ;;
     --dry-run)     DRY_RUN=1; shift ;;
     --all)         ALL=1; shift ;;
+    --jobs)        JOBS="$2"; shift 2 ;;
     --cache-dir)   CACHE_DIR="$2"; shift 2 ;;
     --ac-days|--days) AC_DAYS="$2"; shift 2 ;;
     *) echo "unknown arg: $1" >&2; exit 1 ;;
@@ -99,7 +102,7 @@ if [[ $ALL -eq 1 ]]; then
   for kind in cas ac; do
     [[ -d "$CACHE_DIR/$kind" ]] || continue
     find "$CACHE_DIR/$kind" -type f "${SEL[@]}" -print0 2>/dev/null \
-      | xargs -0 -r -P 64 -n 1 bash -c 'sync_one "$0"' >> "$_OUT"
+      | xargs -0 -r -P "$JOBS" -n 1 bash -c 'sync_one "$0"' >> "$_OUT"
   done
   if grep -q '^F ' "$_OUT"; then rm -f "$NEXT"; else mv -f "$NEXT" "$STAMP"; fi
   awk '$1=="U"{u++; b+=$2; if($3 ~ /^ac\//) a++} $1=="S"{s++} $1=="F"{f++; print "upload FAILED: "$2 > "/dev/stderr"}
