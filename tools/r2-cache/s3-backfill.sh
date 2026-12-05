@@ -90,11 +90,18 @@ if [[ $ALL -eq 1 ]]; then
   }
   export -f sync_one
   _OUT=$(mktemp)
+  # Incremental: only entries newer than the last successful --all run
+  # (stamp kept in the cache dir), so the periodic pod pass and repeat local
+  # runs don't re-HEAD tens of thousands of already-synced entries.
+  STAMP="$CACHE_DIR/.s3-backfill-all.stamp"
+  NEXT=$(mktemp "$CACHE_DIR/.s3-backfill-all.next.XXXX"); touch "$NEXT"
+  SEL=("${MTIME[@]}"); [[ -f "$STAMP" ]] && SEL=(-newer "$STAMP")
   for kind in cas ac; do
     [[ -d "$CACHE_DIR/$kind" ]] || continue
-    find "$CACHE_DIR/$kind" -type f "${MTIME[@]}" -print0 2>/dev/null \
-      | xargs -0 -r -P 16 -n 1 bash -c 'sync_one "$0"' >> "$_OUT"
+    find "$CACHE_DIR/$kind" -type f "${SEL[@]}" -print0 2>/dev/null \
+      | xargs -0 -r -P 64 -n 1 bash -c 'sync_one "$0"' >> "$_OUT"
   done
+  if grep -q '^F ' "$_OUT"; then rm -f "$NEXT"; else mv -f "$NEXT" "$STAMP"; fi
   awk '$1=="U"{u++; b+=$2; if($3 ~ /^ac\//) a++} $1=="S"{s++} $1=="F"{f++; print "upload FAILED: "$2 > "/dev/stderr"}
        END{printf "done (--all): %d uploaded (%d MB, %d AC), %d already present, %d failed\n", u, b/1048576, a, s, f}' "$_OUT"
   rm -f "$_OUT"
