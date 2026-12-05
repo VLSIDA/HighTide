@@ -1,0 +1,7 @@
+# Flow helpers shared across designs. Opt in per design (see each file's
+# header); nothing here is applied suite-wide.
+
+exports_files(
+    ["io_latency_shift.tcl"],
+    visibility = ["//designs:__subpackages__"],
+)

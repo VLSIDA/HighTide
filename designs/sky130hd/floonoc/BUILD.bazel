@@ -17,7 +17,10 @@ hightide_design(
         # IO delays shifted by the measured clock-tree latency (see pre_cts.tcl).
         "PRE_CTS_TCL": [":pre_cts.tcl"],
     },
-    stage_data = {"synth": ["//designs/src/floonoc:rtl_data"]},
+    stage_data = {
+        "synth": ["//designs/src/floonoc:rtl_data"],
+        "cts": ["//designs/src/common:io_latency_shift.tcl"],
+    },
     arguments = {
         "SYNTH_HDL_FRONTEND": "slang",
         "VERILOG_INCLUDE_DIRS": "external/+http_archive+pulp_common_cells_src/include external/+http_archive+pulp_apb_src/include external/+http_archive+pulp_axi_src/include external/+http_archive+pulp_axi_stream_src/include external/+http_archive+pulp_obi_src/include external/+http_archive+pulp_register_interface_src/include external/+http_archive+floonoc_src/hw/include",
