@@ -66,6 +66,7 @@ All three platforms re-validated 2026-11-16 on NRP (first jobs through the new
   accepted** — the macro read path is intrinsic, not flow-recoverable; don't re-flag it
   in later validation passes (fixing it would be an RTL pipeline/clock change, out of
   scope for upgrades).
+- **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (the SDC's existing clk_io_pct 0.1, previously unused). Reruns from synthesis.
 
 ### Known issues / open questions
 - Setup WNS negative (−134.82 ps); SRAM-bound critical path. Recovering it needs an RTL

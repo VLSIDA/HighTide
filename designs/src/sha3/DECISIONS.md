@@ -55,6 +55,7 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 ### Decisions
 - None recorded — initial port closed at these values.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. Closes clean: WNS +136 ps on the 1000 ps clock (Fmax 1.16 GHz), util 72.5%, 18245 logic cells. No change needed.
+- **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (0.2). Reruns from synthesis.
 
 ### Known issues / open questions
 - None.
@@ -137,6 +138,7 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
   the ceiling is area accounting, not routing. Neither padding nor
   layer adjustment was needed: gt2n local routing capacity is not the
   limiter at full occupancy. Die area −21%.
+- **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (0.2). Reruns from synthesis.
 
 ### Known issues / open questions
 - Knob ceiling ~85–88 before GPL-0301; a 87/88 bracket run could shave

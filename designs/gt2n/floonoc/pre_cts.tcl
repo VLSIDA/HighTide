@@ -5,7 +5,7 @@
 set_wire_rc -clock -layer M6
 
 # 2. IO timing against the real clock-tree delay. The SDC times the ports
-#    against an ideal clock (10 ps in/out), but the propagated tree on this
+#    against an ideal clock (0.2 x period in/out), but the propagated tree on this
 #    2 mm, 278K-sink die delivers the clock ~2 ns late: every input->register
 #    path failed hold by about that delay, output ports failed setup the same
 #    way, and post-GRT hold repair ran 42 h at -5.6 ns without converging
@@ -15,4 +15,4 @@ set_wire_rc -clock -layer M6
 #    constants (inputs +2180 ps, outputs -1900 ps on the 2000 x 1375 um
 #    floorplan). The false-pathed reset is left out.
 source designs/src/common/io_latency_shift.tcl
-io_latency_shift clk 10 {rst_ni}
+io_latency_shift clk [expr {[get_property [get_clocks clk] period] * 0.2}] {rst_ni}

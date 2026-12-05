@@ -61,6 +61,7 @@ its macros with the new names after this lands.
   optimization passes (337 k → 53 k → 30 k → 973 → 41 → 0 violations) and the report/STA
   stage took ~3 h; the whole flow ~16 h and briefly overran a 16 h wall-clock cap mid-report
   (re-run from the cached route to finish). Workarounds kept, no SDC/RTL/flow change.
+- **2026-12-05 — measured IO latency replaces the hand-picked -min input delay.** The 1500 ps `-min` input delay stood in for the capture-side clock-tree latency. `constraint.sdc` now uses the plain `clk_io_pct` budget on both sides (0.2) and `pre_cts.tcl` calls `designs/src/common/io_latency_shift.tcl`, which measures the latency after CTS. Reruns from synthesis.
 
 ## nangate45
 
@@ -76,6 +77,7 @@ its macros with the new names after this lands.
   flow ~14 h. Detail route converged cleanly (0 violations in 4 passes). Result: 1 333 473
   logic cells (+2.1 %), WNS **+5801 ps** (met; base +6035), Fmax 0.082 GHz (+2.5 %),
   power 368 mW. No SDC/RTL/flow change.
+- **2026-12-05 — measured IO latency replaces the hand-picked -min input delay.** The 4.0 ns `-min` input delay stood in for the capture-side clock-tree latency. `constraint.sdc` now uses the plain `clk_io_pct` budget on both sides (0.2) and `pre_cts.tcl` calls `designs/src/common/io_latency_shift.tcl`, which measures the latency after CTS. Reruns from synthesis.
 
 ## gt2n
 
@@ -108,3 +110,4 @@ its macros with the new names after this lands.
   "finishing" gt2n designs in this repo carry (e.g. gemmini's 15 violations / -9.83 ps),
   and each build attempt on this design costs 20+ hours with a real chance of the same
   non-monotonic side effects `HOLD_SLACK_MARGIN` produced on gemmini's tuning.
+- **2026-12-05 — measured IO latency replaces the hand-picked -min input delay.** The 1500 ps `-min` input delay stood in for the capture-side clock-tree latency. `constraint.sdc` now uses the plain `clk_io_pct` budget on both sides (0.2) and `pre_cts.tcl` calls `designs/src/common/io_latency_shift.tcl`, which measures the latency after CTS. Reruns from synthesis.

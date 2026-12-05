@@ -115,6 +115,7 @@ nangate45 stays on CACTI; its aspects come out 1.2–1.6 for cnn's four sizes.
   cap (413 on `5_1_grt.odb`), so it stays a local/large build; and its detail route is
   congestion-slow (~4–5 h) independent of the repair issue (whole flow ~6.5 h on k8s).
 - **2026-06-11 — explicit-die sweep (a1/a2/a3), inconclusive → e4 retained**: unlike nangate45/sky130 (where a bigger `DIE_AREA` cured an RTLMP-packing / GRT-congestion regression), asap7's regression is buffer/SRAM-path bound, not congestion. Three explicit-die variants (`DIE_AREA` 2400/2800/3200 µm², density 0.45/0.40/0.35, halo 20/30/40, repair-ON) were run on k8s. All three **routed** (each reached `5_2_route` / `6_final.odb`), confirming routability isn't the limiter — but none produced a clean, attributable final WNS: the k8s variants share `top="cnn"` so they collide on the same artifact-PVC path, and every variant's job died at the post-route **gallery GUI render** (`Db save failed` under xvfb), which then triggered a full 24 h flow retry. The sweep yielded no evidence the bigger die beats e4's −3502 ps, so the variant targets were removed and the committed **e4 config is the final answer** (finishes, flagged-negative; deeper recovery needs an RTL pipeline or looser clock, both out of scope). Final run done locally to populate the disk cache.
+- **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (the SDC's existing clk_io_pct 0.125, previously unused). Reruns from synthesis.
 
 ## nangate45
 

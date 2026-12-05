@@ -9,14 +9,17 @@ set clk_port_name clk_i
 # grt_report period_min once a run finishes (routed wires sit on M4+, not the
 # M3 RC that placement-stage estimates assume).
 set clk_period    7000
+set clk_io_pct 0.2
 
 set clk_port [get_ports $clk_port_name]
 
 create_clock -name $clk_name -period $clk_period $clk_port
 
 set non_clock_inputs [all_inputs -no_clocks]
-set_input_delay  10 -clock $clk_name $non_clock_inputs
-set_output_delay 10 -clock $clk_name [all_outputs]
+# IO budget as a fraction of the period (suite convention; was a flat
+# 10 ps with no stated basis until 2026-12-05).
+set_input_delay [expr $clk_period * $clk_io_pct] -clock $clk_name $non_clock_inputs
+set_output_delay [expr $clk_period * $clk_io_pct] -clock $clk_name [all_outputs]
 
 # Async reset — exclude recovery/removal checks
 set_false_path -from [get_ports rst_ni]

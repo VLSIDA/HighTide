@@ -11,7 +11,10 @@ hightide_design(
         "ADDITIONAL_LIBS": ["//designs/gt2n/NVDLA:sram_libs_o"],
         "PRE_CTS_TCL": [":pre_cts.tcl"],
     },
-    stage_data = {"synth": ["//designs/src/NVDLA:include"]},
+    stage_data = {
+        "synth": ["//designs/src/NVDLA:include"],
+        "cts": ["//designs/src/common:io_latency_shift.tcl"],
+    },
     arguments = {
         "SYNTH_HIERARCHICAL": "1",
         "VERILOG_INCLUDE_DIRS": "bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/include bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/vlibs",

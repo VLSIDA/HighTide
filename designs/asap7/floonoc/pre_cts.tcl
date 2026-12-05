@@ -6,4 +6,4 @@
 # see designs/src/common/io_latency_shift.tcl. The base delay matches
 # constraint.sdc; the false-pathed reset is left out.
 source designs/src/common/io_latency_shift.tcl
-io_latency_shift clk 10 {rst_ni}
+io_latency_shift clk [expr {[get_property [get_clocks clk] period] * 0.2}] {rst_ni}
