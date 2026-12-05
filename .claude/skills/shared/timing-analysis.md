@@ -86,6 +86,52 @@ problem is IO delay, not clock period:
 - Confirm against `set_clock_uncertainty` — large uncertainty also
   consumes the IO budget.
 
+#### IO paths failing by the clock insertion delay (large dies)
+
+A different IO failure, common on large or macro-heavy dies (floonoc on
+all four platforms, ternip-gt2n): `constraint.sdc` times the ports
+against an **ideal** clock, but after CTS the propagated clock reaches the
+registers L later. Every input->register path then fails **hold** by
+about L, and register->output paths lose about L of **setup**. Relaxing
+the clock or `clk_io_pct` does not help, and hold repair spins without
+converging (floonoc-gt2n: 42 h at -5.6 ns; ternip-gt2n: 85K hold
+buffers, still -545 ps).
+
+Symptoms:
+- Post-CTS/GRT hold WS is negative by roughly the clock insertion delay,
+  and the hold violators are input->register paths (startpoint is an
+  input port).
+- Hold-buffer counts explode in CTS/GRT repair; repair runs for hours.
+- Setup violators end at output ports by a similar amount.
+
+Check (on `4_cts.odb` / `5_1_grt.odb` with propagated clocks):
+```
+report_checks -path_delay min -from [all_inputs -no_clocks] -format end -group_path_count 10
+report_clock_latency            ;# or the arrival at a few register clock pins
+```
+If the hold violation is about the clock latency, the IO constraint is
+the problem, not the netlist.
+
+Fix: opt in to the shared helper `designs/src/common/io_latency_shift.tcl`.
+It wraps `clock_tree_synthesis`, measures the latest clock arrival at
+registers capturing inputs and the earliest at registers driving
+outputs, and shifts the port delays by them (a virtual clock with the
+tree's latency) before CTS repair. Wiring, in the design's
+`pre_cts.tcl` and BUILD:
+```
+source designs/src/common/io_latency_shift.tcl
+io_latency_shift <clock> <base_io_delay> {<excluded inputs, e.g. rst_ni>}
+```
+```
+stage_data = {"cts": ["//designs/src/common:io_latency_shift.tcl"]},
+```
+`<base_io_delay>` is the delay `constraint.sdc` already applies (e.g.
+`[expr {[get_property [get_clocks clk] period] * 0.2}]` for a
+`clk_io_pct` SDC). The CTS log's `IO_LATENCY_SHIFT` line has the
+measured values; record them in DECISIONS.md. Opt-in only: do not apply
+it to designs without this signature, and never hard-code a latency
+(it goes stale whenever the floorplan or clock changes).
+
 Real benchmark Fmax is reg-to-reg, so if IO paths dominate the
 worst path, also report the worst *reg-to-reg* path separately:
 ```

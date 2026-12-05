@@ -216,6 +216,7 @@ tail -200 logs/<platform>/<design>/base/5_*.log
 3. **Set `TNS_END_PERCENT = 100`** in BUILD.bazel `arguments` to give the flow more budget for `repair_timing` iterations.
 4. **Add `set_clock_uncertainty`** in the SDC when CTS insertion delay is comparable to the IO budget — shared `(a)` covers when to suspect this.
 5. **Hold violations** are usually fixed automatically by the flow; persistent hold failures usually indicate clock-tree problems — shared `(a)` again.
+6. **IO hold/setup failing by about the clock insertion delay** (input->register hold violators, hold repair not converging, typical of large dies): the SDC times the ports against an ideal clock. Opt in to the shared `designs/src/common/io_latency_shift.tcl` helper — see "IO paths failing by the clock insertion delay" in shared `(b)`. Don't hard-code a measured latency in the design.
 
 ---
 
