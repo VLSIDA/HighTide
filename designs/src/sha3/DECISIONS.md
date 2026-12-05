@@ -55,7 +55,7 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 ### Decisions
 - None recorded — initial port closed at these values.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. Closes clean: WNS +136 ps on the 1000 ps clock (Fmax 1.16 GHz), util 72.5%, 18245 logic cells. No change needed.
-- **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (0.2). Reruns from synthesis. Result: period_min 947.6 ps (1.055 GHz, −12.6 % vs 828.7 ps), setup WS −97.6 ps / TNS −112 ns at 850 ps, hold +82 ps — sha3's critical paths touch the ports, so the 170 ps per-side budget costs Fmax directly. Clock tightened 850 -> 750 ps (2026-12-05) to push synthesis, since period_min follows the synthesis target here (772.7 @ 750 vs 828.7 @ 850 on the 10 ps budget).
+- **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (0.2). Reruns from synthesis. Result: period_min 947.6 ps (1.055 GHz, −12.6 % vs 828.7 ps), setup WS −97.6 ps / TNS −112 ns at 850 ps, hold +82 ps — sha3's critical paths touch the ports, so the 170 ps per-side budget costs Fmax directly. Clock loosened 850 -> 1040 ps (2026-12-05), period_min x 1.10 per the suite's freq-push rule.
 
 ### Known issues / open questions
 - None.
