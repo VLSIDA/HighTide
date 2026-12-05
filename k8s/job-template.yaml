@@ -139,6 +139,18 @@ spec:
           fi
 
           # Capture build exit code so we can save artifacts even on failure
+          # Periodic backfill while the build runs: the end-of-build pass
+          # below never runs when a job is deleted, stalls or is OOM-killed,
+          # and every finished stage blob over the Worker's 100 MB cap would
+          # be lost with the pod (floonoc-gt2n re-synthesized 3x this way,
+          # 2026-12-05). Idempotent; a stage lands within 30 min of finishing.
+          if [ -n "${R2_ENDPOINT:-}" ]; then
+            ( while sleep 1800; do
+                bash tools/r2-cache/s3-backfill.sh --cache-dir /disk-cache >/dev/null 2>&1 || true
+              done ) &
+            BACKFILL_LOOP_PID=$!
+          fi
+
           BUILD_RC=0
           bazel build $CACHE_FLAGS __BAZEL_TARGET__ || BUILD_RC=$?
 
@@ -175,6 +187,7 @@ spec:
           # warning).  Runs whenever the r2-s3-creds Secret is present; never
           # fails the job.  The disk cache is this job's output set, so the
           # walk is cheap and objects already in the bucket are skipped.
+          [ -n "${BACKFILL_LOOP_PID:-}" ] && kill "$BACKFILL_LOOP_PID" 2>/dev/null || true
           if [ -n "${R2_ENDPOINT:-}" ]; then
             echo "Backfilling oversized cache blobs over S3..."
             bash tools/r2-cache/s3-backfill.sh --cache-dir /disk-cache \
