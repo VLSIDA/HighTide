@@ -8,23 +8,27 @@ hightide_design(
     name = "floonoc",
     top = "floonoc_mesh_top",
     platform = "sky130hd",
-    verilog_files = ["//designs/src/floonoc:rtl"],
+    verilog_files = ["//designs/src/floonoc:rtl_l1024"],
     sources = {
         "SDC_FILE": [":constraint.sdc"],
         "ADDITIONAL_LEFS": [":sram_lefs"],
         "ADDITIONAL_LIBS": [":sram_libs"],
+        "MACRO_PLACEMENT_TCL": [":macros.tcl"],
+        # IO delays shifted by the measured clock-tree latency (see pre_cts.tcl).
+        "PRE_CTS_TCL": [":pre_cts.tcl"],
     },
     stage_data = {"synth": ["//designs/src/floonoc:rtl_data"]},
     arguments = {
         "SYNTH_HDL_FRONTEND": "slang",
         "VERILOG_INCLUDE_DIRS": "external/+http_archive+pulp_common_cells_src/include external/+http_archive+pulp_apb_src/include external/+http_archive+pulp_axi_src/include external/+http_archive+pulp_axi_stream_src/include external/+http_archive+pulp_obi_src/include external/+http_archive+pulp_register_interface_src/include external/+http_archive+floonoc_src/hw/include",
         "VERILOG_DEFINES": "-D VERILATOR",
-        # Die re-sized for HighTide#254: the mesh is no longer hollowed
-        # (the cluster stub now carries real logic + a 1Mbit fakeram per
-        # endpoint), so the old hand dies are void. Utilization-driven
-        # floorplan as the retune starting point.
-        "CORE_UTILIZATION": "30",
-        "RTLMP_MIN_CHANNEL_SIZE": "300 300",
+        # HighTide#254 restored the mesh. 64 Kbit cluster memory (rtl_l1024,
+        # see designs/src/floonoc/BUILD.bazel): the 1 Mbit macro was 12.2 mm2
+        # (195 mm2 for 16). Mesh-tiled floorplan (macros.tcl) as on
+        # asap7/nangate45/gt2n, computed from the utilization-driven core;
+        # 45 % counts the 12.2 mm2 of macros, leaving the logic roughly a
+        # third of the free area on sky130hd's coarse routing.
+        "CORE_UTILIZATION": "45",
         "TNS_END_PERCENT": "100",
     },
 )

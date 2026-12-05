@@ -74,3 +74,30 @@ filegroup(
     ],
     visibility = ["//visibility:public"],
 )
+
+# Smaller cluster memory for older nodes (2026-12-05). The stock stub carries
+# a 1 Mbit fakeram per endpoint (fakeram_w64_l16384); at 45/130 nm that
+# memory alone is 0.93 / 12.2 mm2 (16 of them: 15 / 195 mm2) next to a few
+# mm2 of NoC logic. Bits scale down 4x per node step instead: asap7 and gt2n
+# keep 1 Mbit, nangate45 uses 256 Kbit (w64_l4096, 0.25 mm2), sky130hd
+# 64 Kbit (w64_l1024, 0.76 mm2). Generated from cluster_blackbox.sv so the
+# glue logic stays identical; only the depth and the macro name change. The
+# shared :rtl (asap7/gt2n) is untouched.
+[genrule(
+    name = "cluster_blackbox_l%d" % depth,
+    srcs = ["cluster_blackbox.sv"],
+    outs = ["cluster_blackbox_l%d.sv" % depth],
+    cmd = """
+sed -e 's/MemDepth = 16384;/MemDepth = {d};/' \\
+    -e 's/fakeram_w64_l16384 u_cluster_mem/fakeram_w64_l{d} u_cluster_mem/' \\
+    $< > $@
+grep -q 'MemDepth = {d};' $@ && grep -q 'fakeram_w64_l{d} u_cluster_mem' $@
+""".format(d = depth),
+) for depth in (1024, 4096)]
+
+[filegroup(
+    name = "rtl_l%d" % depth,
+    srcs = [s for s in FLOONOC_SRCS if s != "cluster_blackbox.sv"] +
+           [":cluster_blackbox_l%d" % depth],
+    visibility = ["//visibility:public"],
+) for depth in (1024, 4096)]

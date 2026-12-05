@@ -88,6 +88,7 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 
 - **2026-11 toolchain upgrade**: passes — WS +0.18 ns at the pushed 1.98 ns clock (period_min 1.80 ns), 69 475 logic cells (−3.1 %), zero violations.
 - **2026-12-05 — restored mesh: IO shift and clock 1.98 -> 4.0 ns.** The first restored-mesh run (`7fc1462`, util-40 6618 um die) finished with period_min 3.65 ns (274 MHz), setup WS -1.67 ns, hold WS -1.96 ns: the 1.98 ns clock was sized on the hollowed netlist, and the clock tree's insertion delay made every input->register path fail hold (the floonoc-gt2n IO-latency effect). The clock moves to period_min x 1.10 = 4.0 ns, and `pre_cts.tcl` shifts the IO delays by the clock-tree latency. Unlike gt2n's hard-coded probe values, it wraps `clock_tree_synthesis` and measures the latency from the tree it just built (latest capture of input-fed registers, earliest launch of output-driving registers), so it follows any floorplan change.
+- **2026-12-05 — cluster memory scaled down on older nodes.** The 1 Mbit fakeram (w64_l16384) is 0.14 / 0.19 / 0.93 / 12.2 mm2 on gt2n / asap7 / nangate45 / sky130hd; on sky130hd 16 of them need ~195 mm2 next to a few mm2 of NoC logic, and on nangate45 they still outweigh the logic. The memory model is consistent across nodes (sky130hd's ~6x periphery overhead over its 1.86 um2 OpenRAM bitcell matches asap7's), so the size is real node scaling, not a generator bug. Bits now drop 4x per node step: gt2n/asap7 keep 1 Mbit, nangate45 uses 256 Kbit (w64_l4096, 393.7 x 631.4 um, 0.25 mm2), sky130hd 64 Kbit (w64_l1024, 684.9 x 1115.2 um, 0.76 mm2). `designs/src/floonoc:rtl_l4096` / `rtl_l1024` swap in a genrule copy of `cluster_blackbox.sv` that changes only `MemDepth` and the macro name, so the shared `:rtl` (and the asap7/gt2n caches) is untouched. Both platforms move to a mesh-tiled `macros.tcl` that computes the 4x4 tile positions from the core at run time, so the die stays utilization-driven (nangate45 CORE_UTILIZATION 55, sky130hd 45; both count the macros). This voids the 2026-12-05 nangate45 4.0 ns resubmission above before it reached placement.
 ## sky130hd
 
 **Status**: finishing
@@ -107,6 +108,7 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 - None.
 
 - **2026-11 toolchain upgrade**: passes — WS +8.88 ns at the 20 ns clock (period_min 11.1 ns), 65 174 logic cells, zero violations. The 4.37 µm `edge_margin` PSM-0069 fix (68afbcb7) still holds under the new pdngen/PSM — `_final` connectivity clean.
+- **2026-12-05 — restored mesh: 64 Kbit memory, mesh-tiled floorplan, IO shift.** First sky130hd build on the restored mesh (see the memory-scaling bullet under nangate45). RTLMP with 300 um channels is replaced by the computed mesh-tiled `macros.tcl`; the self-measuring IO shift (`pre_cts.tcl`, base delay 0.2 x period) is wired in. The old io.tcl and its PSM-0069 edge_margin fix stay unwired; revisit if PSM-0069 recurs on the new floorplan. Clock stays 20 ns until a restored-mesh period_min exists.
 ## gt2n
 
 **Status**: re-closing on the restored mesh (HighTide#254) on a compact floorplan (2026-12-04)
