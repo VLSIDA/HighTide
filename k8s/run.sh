@@ -284,8 +284,7 @@ for entry in "${DESIGNS[@]}"; do
   fi
   if [[ -n "$CLI_MEM" ]]; then
     mem_request="$CLI_MEM"
-    mem_num="${CLI_MEM%Gi}"
-    mem_limit="$((mem_num * 2))Gi"
+    mem_limit="$CLI_MEM"   # NRP: limit within 20% of request (as --cpu)
   else
     mem_request=$(read_resource mem_req "$design_id" 32Gi)
     mem_default_lim="${mem_request%Gi}"
