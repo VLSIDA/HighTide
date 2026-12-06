@@ -147,3 +147,4 @@ None — ternip closes with RTLMP placement.
 
 ### Known issues / open questions
 - Route is local-only (135 GB DRT); stages through GRT can run on NRP (`run.sh --stage grt`).
+- **2026-12-05 — rerun on the per-port helper (c7a12368, local):** measured input capture latency 806–862 ps (734 ports), output launch 807–899 ps (278 ports; 114 outputs have no register driver and keep the 284 ps base). QoR unchanged from the design-wide shift: 0 DRC, setup +0.15 ps, hold +0.26 ps, 704 MHz (GRT report). ternip's clock has no gated branches, so the arrival_max_rise bug did not affect it.
