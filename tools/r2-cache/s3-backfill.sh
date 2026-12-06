@@ -80,7 +80,7 @@ if [[ $ALL -eq 1 ]]; then
     hash=$(basename "$f"); kind=$(basename "$(dirname "$(dirname "$f")")")
     [[ "$hash" =~ ^[0-9a-f]{64}$ ]] || return 0
     key="$kind/$hash"
-    if aws s3api head-object --bucket "$BUCKET" --key "$key" \
+    if [[ "${SKIP_HEAD:-0}" != 1 ]] && aws s3api head-object --bucket "$BUCKET" --key "$key" \
          --endpoint-url "$R2_ENDPOINT" >/dev/null 2>&1; then echo "S"; return 0; fi
     size=$(stat -c%s "$f" 2>/dev/null) || return 0
     if [[ $DRY_RUN -eq 1 ]]; then echo "U $size $key"; return 0; fi
@@ -99,12 +99,38 @@ if [[ $ALL -eq 1 ]]; then
   STAMP="$CACHE_DIR/.s3-backfill-all.stamp"
   NEXT=$(mktemp "$CACHE_DIR/.s3-backfill-all.next.XXXX"); touch "$NEXT"
   SEL=("${MTIME[@]}"); [[ -f "$STAMP" ]] && SEL=(-newer "$STAMP")
+  # A fresh pod's cache holds every blob it fetched (thousands), and one
+  # HEAD per entry is an aws-cli process (~1.5 s): a 17k-entry pass took over
+  # an hour at 8-way. Above LIST_MIN candidates, list the bucket once per
+  # two-hex prefix (~400 keys, ~2.6 s each) and upload only what's missing.
+  LIST_MIN=${LIST_MIN:-1500}
+  export SKIP_HEAD=0
   for kind in cas ac; do
     [[ -d "$CACHE_DIR/$kind" ]] || continue
-    find "$CACHE_DIR/$kind" -type f "${SEL[@]}" -print0 2>/dev/null \
-      | xargs -0 -r -P "$JOBS" -n 1 bash -c 'sync_one "$0"' >> "$_OUT"
+    _CAND=$(mktemp)
+    find "$CACHE_DIR/$kind" -type f "${SEL[@]}" 2>/dev/null > "$_CAND"
+    if [[ $(wc -l < "$_CAND") -ge $LIST_MIN ]]; then
+      _HAVE=$(mktemp)
+      awk -F/ '{print substr($NF,1,2)}' "$_CAND" | sort -u \
+        | xargs -r -P "$JOBS" -I{} aws s3api list-objects-v2 --bucket "$BUCKET" \
+            --prefix "$kind/{}" --endpoint-url "$R2_ENDPOINT" \
+            --query 'Contents[].Key' --output text > "$_HAVE" \
+        || { echo "listing $kind failed" >&2; echo "F list-$kind" >> "$_OUT"; }
+      tr '\t' '\n' < "$_HAVE" | sed -n "s|^$kind/||p" | sort -u > "$_HAVE.s"
+      n_have=$(awk -F/ '{print $NF}' "$_CAND" | sort | comm -12 - "$_HAVE.s" | wc -l)
+      for ((i = 0; i < n_have; i++)); do echo S; done >> "$_OUT"
+      awk -F/ '{print $NF"\t"$0}' "$_CAND" | sort -k1,1 \
+        | join -t $'\t' -v 1 - "$_HAVE.s" | cut -f2 > "$_CAND.m"
+      mv "$_CAND.m" "$_CAND"; rm -f "$_HAVE" "$_HAVE.s"
+      SKIP_HEAD=1
+    else
+      SKIP_HEAD=0
+    fi
+    tr '\n' '\0' < "$_CAND" \
+      | SKIP_HEAD=$SKIP_HEAD xargs -0 -r -P "$JOBS" -n 1 bash -c 'sync_one "$0"' >> "$_OUT"
+    rm -f "$_CAND"
   done
-  if grep -q '^F ' "$_OUT"; then rm -f "$NEXT"; else mv -f "$NEXT" "$STAMP"; fi
+  if grep -q "^F " "$_OUT" || [[ $DRY_RUN -eq 1 ]]; then rm -f "$NEXT"; else mv -f "$NEXT" "$STAMP"; fi
   awk '$1=="U"{u++; b+=$2; if($3 ~ /^ac\//) a++} $1=="S"{s++} $1=="F"{f++; print "upload FAILED: "$2 > "/dev/stderr"}
        END{printf "done (--all): %d uploaded (%d MB, %d AC), %d already present, %d failed\n", u, b/1048576, a, s, f}' "$_OUT"
   rm -f "$_OUT"
@@ -118,7 +144,7 @@ for kind in cas ac; do
     hash=$(basename "$f")
     [[ "$hash" =~ ^[0-9a-f]{64}$ ]] || continue
     key="$kind/$hash"
-    if aws s3api head-object --bucket "$BUCKET" --key "$key" \
+    if [[ "${SKIP_HEAD:-0}" != 1 ]] && aws s3api head-object --bucket "$BUCKET" --key "$key" \
          --endpoint-url "$R2_ENDPOINT" >/dev/null 2>&1; then
       skipped=$((skipped + 1))
       [[ $kind == cas ]] && echo "$hash" >> "$_BIG"
@@ -166,7 +192,7 @@ if [[ -d "$CACHE_DIR/ac" && -s "$_BIG" ]]; then
     hash=$(basename "$f")
     [[ "$hash" =~ ^[0-9a-f]{64}$ ]] || continue
     key="ac/$hash"
-    if aws s3api head-object --bucket "$BUCKET" --key "$key" \
+    if [[ "${SKIP_HEAD:-0}" != 1 ]] && aws s3api head-object --bucket "$BUCKET" --key "$key" \
          --endpoint-url "$R2_ENDPOINT" >/dev/null 2>&1; then
       ac_skip=$((ac_skip + 1)); continue
     fi
