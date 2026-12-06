@@ -7,6 +7,11 @@ hightide_design(
     sources = {
         "SDC_FILE": [":constraint.sdc"],
         "FOOTPRINT_TCL": [":io.tcl"],
+        # IO delays shifted by the measured clock-tree latency.
+        "PRE_CTS_TCL": [":pre_cts.tcl"],
+    },
+    stage_data = {
+        "cts": ["//designs/src/common:io_latency_shift.tcl"],
     },
     arguments = {
         "CORE_UTILIZATION": "87",
