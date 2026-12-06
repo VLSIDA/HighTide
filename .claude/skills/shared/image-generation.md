@@ -110,7 +110,7 @@ exit
 ```tcl
 read_db $::env(ODB_FILE)
 gui::save_display_controls
-gui::set_display_controls "Heat Maps/RUDY" visible true
+gui::set_display_controls "Heat Maps/Estimated Congestion (RUDY)" visible true ;# 2026-11 pin name ("Heat Maps/RUDY" errors GUI-0013 and hangs ~10 min)
 gui::set_heatmap RUDY rebuild 1
 gui::set_heatmap RUDY ShowLegend 1
 save_image -width 2048 $::env(OUTPUT_IMAGE)
