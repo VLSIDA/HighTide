@@ -78,6 +78,8 @@ its macros with the new names after this lands.
   logic cells (+2.1 %), WNS **+5801 ps** (met; base +6035), Fmax 0.082 GHz (+2.5 %),
   power 368 mW. No SDC/RTL/flow change.
 - **2026-12-05 — measured IO latency replaces the hand-picked -min input delay.** The 4.0 ns `-min` input delay stood in for the capture-side clock-tree latency. `constraint.sdc` now uses the plain `clk_io_pct` budget on both sides (0.2) and `pre_cts.tcl` calls `designs/src/common/io_latency_shift.tcl`, which measures the latency after CTS. Reruns from synthesis.
+- **2026-12-06 — closes on io_latency_shift (NRP, 9c35ce0):** the hand-picked `-min 4.0` input delay is gone; the per-port helper times the IO against the measured clock latency. Finishes at 18 ns: setup WS +5.97 ns, hold WS +0.06 ns, TNS 0/0, period_min 12.03 ns (83 MHz). Synth on a 2-CPU/16Gi pod (~11 h), place..GRT 4/32Gi, DRT 16/48Gi. Fmax headroom: ~13.2 ns (period_min × 1.10) is the next PPA step.
+
 
 ## gt2n
 
