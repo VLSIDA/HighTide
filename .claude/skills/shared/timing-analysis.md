@@ -113,10 +113,14 @@ If the hold violation is about the clock latency, the IO constraint is
 the problem, not the netlist.
 
 Fix: opt in to the shared helper `designs/src/common/io_latency_shift.tcl`.
-It wraps `clock_tree_synthesis`, measures the latest clock arrival at
-registers capturing inputs and the earliest at registers driving
-outputs, and shifts the port delays by them (a virtual clock with the
-tree's latency) before CTS repair. Wiring, in the design's
+It wraps `clock_tree_synthesis`, measures for each port the latest clock
+arrival at the registers it feeds (inputs) or the earliest at the
+registers driving it (outputs), and shifts that port's delay by it (a
+virtual clock with the tree's latency) before CTS repair. Per port,
+because one block can see very different latencies per interface. If
+you measure latency by hand, read a clock pin's `arrival_min_rise`:
+`arrival_max_rise` on a gated clock branch includes the next edge's tag
+(latency + one period). Wiring, in the design's
 `pre_cts.tcl` and BUILD:
 ```
 source designs/src/common/io_latency_shift.tcl
@@ -128,7 +132,7 @@ stage_data = {"cts": ["//designs/src/common:io_latency_shift.tcl"]},
 `<base_io_delay>` is the delay `constraint.sdc` already applies (e.g.
 `[expr {[get_property [get_clocks clk] period] * 0.2}]` for a
 `clk_io_pct` SDC). The CTS log's `IO_LATENCY_SHIFT` line has the
-measured values; record them in DECISIONS.md. Opt-in only: do not apply
+measured range (`IO_LATENCY_PORT` lines per port); record them in DECISIONS.md. Opt-in only: do not apply
 it to designs without this signature, and never hard-code a latency
 (it goes stale whenever the floorplan or clock changes).
 
