@@ -78,7 +78,7 @@ Large macro-heavy ML accelerator with FakeRAM black-boxes for the accumulator an
 ### Known issues / open questions
 - Hold not fully closed (15 violations, worst -9.83 ps). Further input-delay tuning showed diminishing/non-monotonic returns; not yet resolved.
 - **2026-12-05 (local, 2026-11 pin)**: full flow at 1450 ps finishes with 0 DRC. GRT-parasitics report (gt2n has no `_final_report`): setup WS +41.7 ps (Fmax 710 MHz), hold WS/TNS −10.05 ps. Detailed route peaked at 220 GB (16 threads), so gemmini-gt2n stays a local build (the 128Gi NRP pod OOM-killed).
-- **Open**: the `+ 67` ps input-delay literal predates the no-literal IO-delay rule (CLAUDE.md); move it to `io_latency_shift` on the next rerun.
+- **2026-12-06 (local, ac3508a0)**: the `+ 67` ps input-delay literal is gone; `pre_cts.tcl` opts in to `io_latency_shift` (base 0.2 × period). Measured: inputs 373.8–409.4 ps (1120 ports), outputs 373.8–409.6 ps (1632 ports). Closes at 1450 ps with 0 DRC; GRT report setup WS +431.2 ps, hold WS +2.9 ps, TNS 0/0, Fmax 982 MHz (was +41.7 / −10.05 ps, 710 MHz with the literal). The old hold violators were IO paths timed against an ideal clock. Fmax headroom: a tighter clock (period_min ~1019 ps → ~1120 ps target) is the next PPA step.
 
 ## sky130hd
 
