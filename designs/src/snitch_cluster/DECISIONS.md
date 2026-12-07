@@ -62,6 +62,7 @@ its macros with the new names after this lands.
   stage took ~3 h; the whole flow ~16 h and briefly overran a 16 h wall-clock cap mid-report
   (re-run from the cached route to finish). Workarounds kept, no SDC/RTL/flow change.
 - **2026-12-05 — measured IO latency replaces the hand-picked -min input delay.** The 1500 ps `-min` input delay stood in for the capture-side clock-tree latency. `constraint.sdc` now uses the plain `clk_io_pct` budget on both sides (0.2) and `pre_cts.tcl` calls `designs/src/common/io_latency_shift.tcl`, which measures the latency after CTS. Reruns from synthesis.
+- **2026-12-07 — result on the clk_io_pct + io_latency_shift constraint (NRP, b68522e): finishes, setup regressed.** 6000 ps: setup WS −234.7 ps / TNS −860.7 ns, hold WS −16.1 ps, period_min 6235 ps (160 MHz; was +253 ps in 2026-07). Worst path is reg-to-reg (core 0 FPU multi-format lane → FP regfile), not IO; hold is a DMA-xbar spill register. With `SKIP_CTS_REPAIR_TIMING` and `SKIP_INCREMENTAL_REPAIR` both set, the result is whatever synthesis gives, and the SDC change re-ran synthesis. Next: clock to ~6.9 ns (period_min × 1.10), or retry timing repair on this pin. Pod sizing: the final stage needs >96 Gi (killed at 96, finished at 128).
 
 ## nangate45
 
