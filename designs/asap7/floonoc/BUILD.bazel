@@ -33,5 +33,11 @@ hightide_design(
         # kept at the RTLMP run's util-40 size for a clean comparison.
         "DIE_AREA": "0 0 2863.353 2863.353",
         "CORE_AREA": "1.026 1.08 2862.324 2862.27",
+        # analyze_power_grid SIGSEGVs (Eigen COLAMD int overflow) on this
+        # 2863 um die's VDD grid: OpenROAD#12336, see CLAUDE.md bug table.
+        # Empty dicts skip IR-drop analysis at _final; final-stage-scoped,
+        # so cached route survives. Re-enable once the pin carries #12363.
+        "PWR_NETS_VOLTAGES": "",
+        "GND_NETS_VOLTAGES": "",
     },
 )
