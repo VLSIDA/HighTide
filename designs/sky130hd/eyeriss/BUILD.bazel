@@ -45,7 +45,14 @@ hightide_design(
         # clean, 0 route DRCs at both utilizations, slew DRVs
         # 3128 → 2684.  rtl_macro_placer still closes at util 55 but
         # hits MPL-0040 at 60, so 50 keeps placement margin.
-        "CORE_UTILIZATION": "50",
+        #
+        # 2026-12-08: back to 30.  On the 2026-11 pin (OpenROAD 687848dd,
+        # RTLMP_MIN_CHANNEL_SIZE in place of the halo) util 50 no longer
+        # routes: GRT-0116 with 51 447 overflow (met2 39 181), routed WL
+        # 34.5M um, so 5_2_route aborts.  Util 30 is the 37.5 mm2 die
+        # that reached _final on this pin (2026-11-08 validation, GRT
+        # overflow 0, met2 usage 24.5 %).  Re-push util after the rebuild.
+        "CORE_UTILIZATION": "30",
         "PLACE_DENSITY_LB_ADDON": "0.15",
         "RTLMP_MIN_CHANNEL_SIZE": "60 60",  # was MACRO_PLACE_HALO 30 30 (halo x,y ~ channel 2x,2y)
         "TNS_END_PERCENT": "100",

@@ -130,3 +130,11 @@ asap7 macros are 2–4× larger.
 **Status**: finishing — WNS +147.2 ps, hold −374.2 ps (52 violations), util 32.3 %,
 224 313 logic cells, Fmax 0.04 GHz, die 37 526 200 µm², 0 DRC. Setup headroom is now thin
 (`period_min` 24.85 ns against a 25 ns clock); see the 2026-08 section above.
+
+- **2026-12-08 — `CORE_UTILIZATION` 50 → 30.** The results-page rebuild (NRP, 2026-11 pin)
+  failed `5_2_route` twice with GRT-0116 at util 50: 22.5 mm² die, GRT overflow 51 447
+  (met1 8 145 / met2 39 181), routed wirelength 34.5M µm. The util-50 win in `4788abf4`
+  (WL 22.7M → 19.2M µm) was measured on the pre-upgrade toolchain; with the new RTLMP and
+  `RTLMP_MIN_CHANNEL_SIZE "60 60"` the denser die no longer routes. Util 30 reproduces the
+  37.5 mm² die that reached `_final` in the 2026-11-08 validation (GRT overflow 0, met2
+  usage 24.5 %). Re-trying a tighter die (util 40, ~28 mm²) is a later PPA step.
