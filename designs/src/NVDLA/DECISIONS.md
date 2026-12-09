@@ -332,6 +332,15 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   −1.11 ns, hold WS −0.45 ns, both advisory), power 288 mW, std-cell area 5.08 mm²,
   utilization 26.8 %.
 
+- **2026-12-09 — partition_c: IO ports timed against the measured clock latency.** The
+  2026-12-08 rebuild (NRP, `eb835a3f`) reached `_final` with setup WS **−1.11 ns** / TNS
+  −79.4 ns at 15 ns and skew 2.77 ns; the worst setup path is register →
+  `csc2csb_resp_pd[19]`, with the clock reaching registers 8.5–11.3 ns late, and
+  `period_min` (16.11 ns) is that IO path. Hold WS −0.45 ns is reg2reg (`bank29_ram1_wr_data_d2`
+  → the SRAM model's test register) and is not addressed here. New `pre_cts.tcl` opts into
+  `designs/src/common/io_latency_shift.tcl` as on partition_c-gt2n (base delay 0.2 × period).
+  Reruns from CTS.
+
 ## gt2n
 
 ### partition_a: repair_clock_inverters SEGV strip (2026-11 pin)

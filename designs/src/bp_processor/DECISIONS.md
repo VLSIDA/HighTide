@@ -175,3 +175,18 @@ no-op (FLW-9902 = 0).
   RTLMP row now records pin-aware channels as the preferred fix on this
   pin; cnn-sky and partition_c-sky still run their grids (retry pin-aware
   there when next rebuilt).
+
+## asap7 — bp_quad: IO ports timed against the measured clock latency (2026-12-09)
+
+The 2026-12-08 rebuild (NRP, `b88b81b9`) reached `_final` with setup WS **−2729.6 ps** /
+TNS −13.6 µs and hold WS −2510.5 ps at the 3333 ps clock. Both worst paths are IO paths:
+register → `dma_data_o[904]` (setup; the launching register sits behind ~3–3.6 ns of
+clock-tree insertion delay that the output port, timed against an ideal clock, does not
+see) and `mem_rev_header_i[3]` → register (hold, the mirror image). `period_min`
+(6062.6 ps) is the same IO path, so it hides the reg2reg floor. bp_quad now has its own
+`pre_cts.tcl`: it sources the shared `designs/src/bp_processor/pre_cts.tcl` (modnet strip)
+and opts into `designs/src/common/io_latency_shift.tcl` (base delay = `clk_io_pct` 0.2).
+bp_uno keeps the shared file unchanged, so its cached results stand. Reruns from CTS.
+Expect the reg2reg path to remain: both repair passes are skipped here (structural memory
+path, see BUILD), so the next step after this run is the clock, at `period_min` × 1.10.
+`constraint.sdc` and `io.tcl` are still CRLF; convert them on the next full rerun.

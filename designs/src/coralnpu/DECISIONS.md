@@ -124,3 +124,11 @@ See the per-platform QoR captured after this port lands.
 
 ### Known issues / open questions
 - Reported WNS marginally negative (−269 ps, a reset-removal check ≈ −0.9 % of period) after the 2026-06 upgrade; design routes and reaches 6_final with area unchanged.
+
+- **2026-12-09 — sky130hd: IO ports timed against the measured clock latency.** The
+  2026-12-08 rebuild (NRP, `688b4347`) reached `_final` with setup WS **−2.53 ns** / TNS
+  −683 ns at 31.5 ns; every violator is register → output (worst `io_debug_rb_inst_*`), and
+  `period_min` (34.03 ns) is that IO path. The 26.9 mm² die's tree delivers the clock
+  5–7 ns late (skew 1.72 ns); the 2026-11 14.0 mm² die closed at +114.6 ps. New
+  `pre_cts.tcl` opts into `designs/src/common/io_latency_shift.tcl` (base delay 0.2 ×
+  period; `io_aresetn` excluded, it is false-pathed). Reruns from CTS.
