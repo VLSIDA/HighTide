@@ -31,8 +31,7 @@ hightide_design(
         # asap7/nangate45/gt2n, computed from the utilization-driven core;
         # 45 % counts the 12.2 mm2 of macros, leaving the logic roughly a
         # third of the free area on sky130hd's coarse routing.
-        "CORE_UTILIZATION": "30",
-        "PLACE_DENSITY": "0.20",
+        "CORE_UTILIZATION": "45",
         "TNS_END_PERCENT": "100",
     },
 )
