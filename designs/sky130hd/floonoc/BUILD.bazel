@@ -33,6 +33,10 @@ hightide_design(
         # third of the free area on sky130hd's coarse routing.
         "CORE_UTILIZATION": "30",
         "PLACE_DENSITY": "0.45",
+        # Probe: wider die (height/width 0.6). met2 (vertical) is the bottleneck
+        # and the overflow sits in the band between the middle memory rows;
+        # vertical tracks crossing that band scale with die width.
+        "CORE_ASPECT_RATIO": "0.6",
         "TNS_END_PERCENT": "100",
     },
 )
