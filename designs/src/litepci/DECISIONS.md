@@ -334,3 +334,15 @@ hard-IP blackbox.
   the forwarded-clock/hold-skew structural limit documented above is the
   suspected driver — follow up in the PPA pass with the probe-clock and
   `create_generated_clock` treatment that fixed nangate45).
+
+## 2026-12-09 — sky130hd: IO ports timed against the measured clock latency
+
+- The 2026-11-19 finish failed setup only on register -> output paths
+  (worst `u_storage_20` fakeram -> `mmap_slave_axi_lite_arready`, WS
+  −4.33 ns) and hold by up to 8.16 ns over 991 endpoints. That is the
+  ideal-clock IO trap (coralnpu-sky130hd and partition_c-sky130hd showed
+  the same pattern and closed setup once fixed): `constraint.sdc` times the
+  ports against a `sys_clk` edge that the clock tree delivers several ns
+  later. `pre_cts.tcl` now calls the shared `io_latency_shift` helper
+  (base delay 0.2 × period; `pcie_clk_p/n` excluded). Rerun from CTS on
+  NRP; record the `IO_LATENCY_SHIFT` summary here when it lands.
