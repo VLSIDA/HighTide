@@ -2,6 +2,6 @@
 # header); nothing here is applied suite-wide.
 
 exports_files(
-    ["io_latency_shift.tcl"],
+    ["io_latency_shift.tcl", "io_latency_shift_ft.tcl"],
     visibility = ["//designs:__subpackages__"],
 )

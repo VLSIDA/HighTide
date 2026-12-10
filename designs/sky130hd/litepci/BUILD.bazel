@@ -40,7 +40,10 @@ hightide_design(
         # IO delays shifted by the measured clock-tree latency (see pre_cts.tcl).
         "PRE_CTS_TCL": [":pre_cts.tcl"],
     },
-    stage_data = {"cts": ["//designs/src/common:io_latency_shift.tcl"]},
+    stage_data = {"cts": [
+        "//designs/src/common:io_latency_shift.tcl",
+        "//designs/src/common:io_latency_shift_ft.tcl",
+    ]},
     arguments = {
         "VERILOG_DEFINES": "-D USE_SKY130HD_CELLS",
         # Real-FakeRAM build: dev/inline_fakeram.py wires the 20 large

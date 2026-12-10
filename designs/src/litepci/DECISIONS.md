@@ -346,3 +346,8 @@ hard-IP blackbox.
   later. `pre_cts.tcl` now calls the shared `io_latency_shift` helper
   (base delay 0.2 × period; `pcie_clk_p/n` excluded). Rerun from CTS on
   NRP; record the `IO_LATENCY_SHIFT` summary here when it lands.
+- 2026-12-10: also sources `io_latency_shift_ft.tcl` before the first run
+  lands. bp_quad-asap7 showed that the base helper leaves register-less
+  (feedthrough) outputs unshifted while their inputs move, so every
+  input -> output feedthrough loses the latency; LiteX designs carry such
+  feedthroughs. The CTS-onward run restarts with the add-on.

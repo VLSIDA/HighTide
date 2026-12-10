@@ -2,7 +2,11 @@ current_design bp_processor
 
 set clk_name  CLK
 set clk_port_name clk_i
-set clk_period 3333
+# 3333 -> 5400 ps (2026-12-10): the IO-latency-shifted run's worst reg2reg
+# path (icache tv_stage_reg -> data_mem fakeram) failed by 1572 ps at 3333,
+# a 4905 ps floor; 5400 = floor x 1.10. Both repair passes are skipped here
+# (see BUILD), so the clock has to cover the structural memory path.
+set clk_period 5400
 set clk_io_pct 0.2
 
 set clk_port [get_ports $clk_port_name]

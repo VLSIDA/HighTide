@@ -9,4 +9,6 @@ source designs/src/bp_processor/pre_cts.tcl
 # set by that IO path, so the reg2reg floor was hidden. See
 # designs/src/common/io_latency_shift.tcl. Base delay = clk_io_pct (0.2).
 source designs/src/common/io_latency_shift.tcl
+# Feedthrough outputs shift with their inputs (2026-12-10; see the file).
+source designs/src/common/io_latency_shift_ft.tcl
 io_latency_shift CLK [expr {[get_property [get_clocks CLK] period] * 0.2}]

@@ -6,4 +6,6 @@
 # designs/src/common/io_latency_shift.tcl. Base delay = clk_io_pct (0.2).
 # pcie_clk_p/n are the PCIe reference clock inputs and carry no IO delay.
 source designs/src/common/io_latency_shift.tcl
+# Feedthrough outputs shift with their inputs (2026-12-10; see the file).
+source designs/src/common/io_latency_shift_ft.tcl
 io_latency_shift sys_clk [expr {[get_property [get_clocks sys_clk] period] * 0.2}] {pcie_clk_p pcie_clk_n}

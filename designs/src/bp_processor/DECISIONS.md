@@ -190,3 +190,16 @@ bp_uno keeps the shared file unchanged, so its cached results stand. Reruns from
 Expect the reg2reg path to remain: both repair passes are skipped here (structural memory
 path, see BUILD), so the next step after this run is the clock, at `period_min` × 1.10.
 `constraint.sdc` and `io.tcl` are still CRLF; convert them on the next full rerun.
+
+**Result (2026-12-10, NRP, `9e714af3`)**: `_final` with setup WS **−3682.8 ps** (worse),
+hold WS −152.9 ps, period_min 7015.8 ps. The shift worked on the register-facing ports,
+but the worst path is now the combinational feedthrough `my_did_i[0]` →
+`mem_rev_data_o[10]`: the helper moved the input by its registers' latency (667 + 3787 ps)
+and left the output at the base 667 ps because no register launches it, so the feedthrough
+lost the whole latency. The reg2reg floor is now visible: worst reg2reg setup −1571.9 ps
+(icache `tv_stage_reg` → `data_mems[3]` fakeram), a 4905 ps floor at the 3333 ps clock.
+
+**Next run (2026-12-10)**: `designs/src/common/io_latency_shift_ft.tcl` (new opt-in add-on)
+shifts each register-less output by the largest latency among the inputs that feed it, so the
+two shifts cancel on feedthroughs; clock 3333 → **5400 ps** (reg2reg floor × 1.10); the
+CRLF `constraint.sdc` / `io.tcl` converted to LF since this reruns from synthesis anyway.
