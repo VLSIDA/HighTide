@@ -380,3 +380,7 @@ hard-IP blackbox.
   `dma1_reader_axi_tdata[18]`, an internal path, not IO. Closes setup;
   the −0.38 ns hold is in the accepted band. Moving on; the clock can
   tighten toward period_min × 1.10 (≈15.2 ns) in the PPA pass.
+
+## 2026-12-13 — asap7: input hold fixed with the IO latency helper (`5b232d78`)
+
+The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` now sources `io_latency_shift.tcl` + `io_latency_shift_ft.tcl` (`io_latency_shift sys_clk [0.2 × period] {pcie_clk_p pcie_clk_n}`). NRP `_final`: setup WS **+1547 ps** (TNS 0), hold WS **−27.4 ps** (TNS −121 ps), Fmax 487.1 MHz, power 48.1 mW. Within the −100 ps target.

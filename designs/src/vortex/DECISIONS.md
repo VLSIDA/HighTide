@@ -133,3 +133,16 @@ and `_final` builds. Clock stays at 10 ns.
   route. **Util 60** fails global route (GRT-0116 congestion); **66 and 72**
   fail RTLMP (MPL-0065).
 - Nothing else cleared the noise band. `GLOBAL_ROUTE_USE_CUGR=1` hurt (-17.8 %).
+
+## 2026-12-13 — asap7: −100 ps slack target met (`5b232d78`)
+
+Clock 1100 → 1400 ps (reg2reg floor × 1.10; the 1100 ps build missed setup by −172 ps). NRP `_final`:
+
+| metric | 1100 ps | 1400 ps |
+|---|---|---|
+| setup WS | −172 ps | **+32.6 ps** (TNS 0) |
+| hold WS | — | **+25.7 ps** (TNS 0) |
+| Fmax (1/period_min) | — | 731.3 MHz (1367 ps) |
+| power | — | 143.5 mW |
+
+period_min 1367 ps vs the 1400 ps target (ratio 1.02): converged; a tighter clock would re-open setup.

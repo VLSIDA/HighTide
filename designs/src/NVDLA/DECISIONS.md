@@ -340,6 +340,16 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   → the SRAM model's test register) and is not addressed here. New `pre_cts.tcl` opts into
   `designs/src/common/io_latency_shift.tcl` as on partition_c-gt2n (base delay 0.2 × period).
   Reruns from CTS.
+  **Result (NRP, `9e714af`, 2026-12-09):** setup WS **+1.42 ns**, TNS 0 (was −1.11 ns);
+  `period_min` 11.88 ns (84.2 MHz; was 16.11 ns, set by the IO path) at the 15 ns clock, so
+  the clock can tighten to ~13.1 ns (period_min × 1.10). Hold WS −0.40 ns / TNS −16.8 ns, 153
+  endpoints, all reg2reg into the SRAM model's `testInst_Data_reg` (unchanged by the shift).
+  Skew 2.70 ns, power 286 mW. Measured shift: `IO_LATENCY_SHIFT clock nvdla_core_clk base 3: input capture 228 ports, 11.52..12.21; output launch 488 ports, 11.47..12.45`.
+
+
+### partition_p: hold margin for the −100 ps target (2026-12-13, `5b232d78`)
+
+Hold degraded after routing to −206 ps. `HOLD_SLACK_MARGIN 0.3` (ns) makes the repair passes overshoot so the post-route hold lands inside the target. NRP `_final`: setup WS **+570 ps** (TNS 0), hold WS **−22 ps** (TNS −84 ps), Fmax 98.5 MHz, power 106.3 mW.
 
 ## gt2n
 
