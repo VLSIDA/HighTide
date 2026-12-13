@@ -2,7 +2,8 @@ current_design floonoc_mesh_top
 
 set clk_name  clk
 set clk_port_name clk_i
-set clk_period 1650
+# 2026-12-13: 1650 -> 3180 ps (period_min 2889 x 1.10) with the compact die; tighten once it lands.
+set clk_period 3180
 set clk_io_pct 0.2
 
 set clk_port [get_ports $clk_port_name]

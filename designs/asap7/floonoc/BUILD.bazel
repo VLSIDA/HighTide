@@ -29,10 +29,15 @@ hightide_design(
         # in a 4x4 grid in mesh order (gen_x = column from west, gen_y =
         # row from south), each centered in its own tile beside its
         # router. RTLMP had clustered them by size with no regard to
-        # tile, stretching router-to-memory wires across the die. Die
-        # kept at the RTLMP run's util-40 size for a clean comparison.
-        "DIE_AREA": "0 0 2863.353 2863.353",
-        "CORE_AREA": "1.026 1.08 2862.324 2862.27",
+        # tile, stretching router-to-memory wires across the die.
+        # 2026-12-13 (-100 ps slack target): die 2863 um square (8.20 mm2,
+        # 4.81 mm2 of filler) -> 2452.356 x 1703.16 um (4.18 mm2). Tiles are
+        # memory + 60 um column / 80 um row gaps (memory 553.09 x 345.8 um);
+        # macros.tcl centres each memory in its tile, so the gaps follow.
+        # The 2863 um die gave 3.0-3.7 ns insertion delay, 1.1 ns skew,
+        # setup WS -1239 ps / hold WS -552 ps.
+        "DIE_AREA": "0 0 2452.356 1703.16",
+        "CORE_AREA": "1.026 1.08 2451.33 1702.08",
         # analyze_power_grid SIGSEGVs (Eigen COLAMD int overflow) on this
         # 2863 um die's VDD grid: OpenROAD#12336, see CLAUDE.md bug table.
         # Empty dicts skip IR-drop analysis at _final; final-stage-scoped,
