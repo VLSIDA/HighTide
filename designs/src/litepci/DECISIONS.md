@@ -351,3 +351,32 @@ hard-IP blackbox.
   (feedthrough) outputs unshifted while their inputs move, so every
   input -> output feedthrough loses the latency; LiteX designs carry such
   feedthroughs. The CTS-onward run restarts with the add-on.
+- 2026-12-11 (`f7d017bd` run): the helper shifted **0 ports**. sys_clk is
+  created on the macro pin `pcie_us/user_clk`; after `clock_tree_synthesis`
+  OpenROAD's incremental graph update left the new tree unclocked (every
+  register CLK arrival INF), so no latency could be measured. CTS repair saw
+  the same unclocked tree. Fixed in `c57d8542`: the ft add-on calls
+  `sta::network_changed_non_sdc` after CTS (details in
+  `io_latency_shift_ft.tcl`). Candidate upstream bug, not yet filed.
+- 2026-12-13 (`c57d8542`, NRP): CTS log `IO_LATENCY_SHIFT clock sys_clk
+  base 4: input capture 288 ports, 12.97..14.74; output launch 248 ports,
+  11.07..14.74`; feedthrough outputs: 0 ports (litepci has none). Detailed
+  route ended at 9 DRC after 64 iterations (~32 h); post-DRT antenna repair
+  then resumed from markers, reported 0 DRC / ANT 0 and left nets unrouted
+  (`Design has unrouted nets`) — the marker-resume net-dropping bug in
+  CLAUDE.md's table. `9da5e0b9` sets `SKIP_ANTENNA_REPAIR_POST_DRT = 1`.
+- 2026-12-13 (`9da5e0b9`, NRP): **`_final`**, detailed route converged to
+  0 DRC in 2 h 13 min this time. 20 ns clock:
+
+  | metric | 2026-11-19 | `9da5e0b9` |
+  |---|---|---|
+  | setup WS | −4.33 ns | **+6.20 ns** (TNS 0) |
+  | hold WS | −8.16 ns (991 endpoints) | −0.38 ns (TNS −9.99 ns) |
+  | period_min / Fmax | — | 13.80 ns / 72.5 MHz |
+  | power | — | 209.4 mW |
+
+  Worst setup is now `dma0_reader_axi_tready` (input) -> `u_storage_9`
+  fakeram, met. Worst hold is fakeram `u_storage_15` -> register
+  `dma1_reader_axi_tdata[18]`, an internal path, not IO. Closes setup;
+  the −0.38 ns hold is in the accepted band. Moving on; the clock can
+  tighten toward period_min × 1.10 (≈15.2 ns) in the PPA pass.
