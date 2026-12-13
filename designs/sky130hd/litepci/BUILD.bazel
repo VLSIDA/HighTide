@@ -71,5 +71,11 @@ hightide_design(
         # lower per-leaf insertion-delay variance across the 21-macro
         # spread.
         "CTS_BUF_DISTANCE": "60",
+        # 2026-12-13 (NRP, c57d8542): first-pass DRT ends at 9 DRC after 64
+        # iterations (~32 h); post-DRT antenna repair (77 nets) then resumes
+        # from markers, reports 0 DRC / ANT 0, and leaves nets unrouted ->
+        # "Design has unrouted nets". Same marker-resume net dropping as
+        # NVDLA partition_o/c (CLAUDE.md bug table); skip the repair loop.
+        "SKIP_ANTENNA_REPAIR_POST_DRT": "1",
     },
 )

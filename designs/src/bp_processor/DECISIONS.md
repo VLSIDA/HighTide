@@ -203,3 +203,32 @@ lost the whole latency. The reg2reg floor is now visible: worst reg2reg setup �
 shifts each register-less output by the largest latency among the inputs that feed it, so the
 two shifts cancel on feedthroughs; clock 3333 → **5400 ps** (reg2reg floor × 1.10); the
 CRLF `constraint.sdc` / `io.tcl` converted to LF since this reruns from synthesis anyway.
+
+**Result of the 5400 ps run (2026-12-11, NRP, `f7d017bd`)**: setup WS −2787 ps, period_min
+8187 ps. The add-on did nothing: in-flow the timing graph after CTS was stale (see the
+"Stale timing graph after CTS" note in `io_latency_shift_ft.tcl`), and the one feedthrough
+output that mattered, `mem_rev_data_o[22]`, is also launched by router registers, so the
+add-on skipped it as register-launched.
+
+**Fix and result (2026-12-12, NRP, `c57d8542`)**: the add-on now calls
+`sta::network_changed_non_sdc` after CTS and shifts mixed outputs (registers + feedthrough
+inputs) to the larger of the two latencies. CTS log: `IO_LATENCY_SHIFT clock CLK base 1080:
+input capture 1449 ports, 3697..4240; output launch 1617 ports, 3704..4077`;
+`feedthrough outputs: 258 ports, 3739..3739` (e.g. `mem_rev_data_o[22] 3739 (registers 3705)`).
+`_final` at 5400 ps:
+
+| metric | `f7d017bd` | `c57d8542` |
+|---|---|---|
+| setup WS | −2787.4 ps | **−476.7 ps** |
+| setup TNS | −335.3 ns | −4.8 ns |
+| hold WS | −216.3 ps | −215.3 ps |
+| period_min / Fmax | 8187 ps / 122 MHz | **5448 ps / 183.6 MHz** |
+| power | 356.7 mW | 356.7 mW |
+
+period_min is within 0.9 % of the 5400 ps target, so the clock is converged. The worst
+setup path is now `my_did_i[2]` → an early-clocked gearbox FIFO register: each input
+gets one shift (the latest capture latency of its registers), which is pessimistic for
+its earlier-clocked sinks. Worst reg2reg setup is −59 ps (`tv_stage_reg` →
+`catchup_reservation_reg`). Hold WS −215 ps is reg2reg (cache `data_tl_r` → `data_v_r`)
+and unchanged from before the IO work; both repair passes stay skipped (see BUILD).
+Closed at 5400 ps; moving on.
