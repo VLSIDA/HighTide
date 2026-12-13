@@ -2,7 +2,8 @@ current_design Vortex
 
 set clk_name clk
 set clk_port_name clk
-set clk_period 1100
+# 2026-12-13: clock 1100 -> 1400 (reg2reg floor x 1.10) for the -100 ps slack target.
+set clk_period 1400
 set clk_io_pct 0.1
 
 set clk_port [get_ports $clk_name]

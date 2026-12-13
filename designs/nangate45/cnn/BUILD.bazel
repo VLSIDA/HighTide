@@ -14,8 +14,10 @@ hightide_design(
     name = "cnn",
     platform = "nangate45",
     verilog_files = ["//designs/src/cnn:rtl"],
+    stage_data = {"cts": ["//designs/src/common:io_latency_shift.tcl", "//designs/src/common:io_latency_shift_ft.tcl"]},
     sources = {
         "SDC_FILE": [":constraint.sdc"],
+        "PRE_CTS_TCL": [":pre_cts.tcl"],
         "ADDITIONAL_LEFS": [":sram_lefs"],
         "ADDITIONAL_LIBS": [":sram_libs"],
     },

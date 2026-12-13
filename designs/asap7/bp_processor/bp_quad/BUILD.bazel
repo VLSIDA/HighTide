@@ -22,7 +22,12 @@ _ARGS.update({
     # unbounded) so the flow never finishes.  bp_uno converges (its WNS is
     # manageable); bp_quad (4 cores) does not.  Skip both repair passes so the
     # design reaches _final; detail route still does its own hold repair.
-    "SKIP_CTS_REPAIR_TIMING": "1",
+    # 2026-12-13: CTS repair re-enabled for the -100 ps slack target (hold WS
+    # -215 ps reg2reg with no hold repair anywhere). The non-convergence above
+    # was at the 3333 ps clock with a -4.9 ns reg2reg path; at 6000 ps
+    # (period_min 5448 x 1.10) setup has margin. split_load is dropped for
+    # ODB-1200 (CLAUDE.md bug table). Post-GRT repair stays skipped.
+    "SETUP_MOVE_SEQUENCE": "unbuffer,sizeup,swap,buffer,clone",
     "SKIP_INCREMENTAL_REPAIR": "1",
     # 2026-11-17: analyze_power_grid SIGSEGVs at _final on this netlist —
     # psm::IRSolver::solve -> Eigen SparseLU analyzePattern ->

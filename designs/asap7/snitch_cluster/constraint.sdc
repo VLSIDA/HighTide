@@ -2,7 +2,8 @@ current_design snitch_cluster_wrapper
 
 set clk_name  clk
 set clk_port_name clk_i
-set clk_period 6000
+# 2026-12-13: clock 6000 -> 6860 (reg2reg floor x 1.10) for the -100 ps slack target.
+set clk_period 6860
 set clk_io_pct 0.2
 
 set clk_port [get_ports $clk_port_name]

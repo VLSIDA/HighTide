@@ -4,8 +4,10 @@ hightide_design(
     name = "gemmini",
     platform = "asap7",
     verilog_files = ["//designs/src/gemmini:rtl"],
+    stage_data = {"cts": ["//designs/src/common:io_latency_shift.tcl", "//designs/src/common:io_latency_shift_ft.tcl"]},
     sources = {
         "SDC_FILE": [":constraint.sdc"],
+        "PRE_CTS_TCL": [":pre_cts.tcl"],
         "PDN_TCL": [":pdn.tcl"],
         "IO_CONSTRAINTS": [":io.tcl"],
         "FOOTPRINT_TCL": [":io.tcl"],

@@ -45,6 +45,9 @@ hightide_design(
         "//designs/src/common:io_latency_shift_ft.tcl",
     ]},
     arguments = {
+        # 2026-12-13 (-100 ps slack target): last finish left reg2reg hold at
+        # -0.38 ns (fakeram u_storage_15 -> dma1_reader_axi_tdata); repair to a margin so the routed result lands inside the band.
+        "HOLD_SLACK_MARGIN": "0.4",
         "VERILOG_DEFINES": "-D USE_SKY130HD_CELLS",
         # Real-FakeRAM build: dev/inline_fakeram.py wires the 20 large
         # DMA / TLP memories to explicit fakeram instances so STA sees

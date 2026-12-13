@@ -1,6 +1,7 @@
 current_design NyuziProcessor
 
-set clk_period 2841
+# 2026-12-13: clock 2841 -> 3530 (reg2reg floor x 1.10) for the -100 ps slack target.
+set clk_period 3530
 set clk_io_pct 0.2
 
 create_clock -name clk -period $clk_period [get_ports clk]

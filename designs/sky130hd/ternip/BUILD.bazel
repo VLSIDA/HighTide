@@ -20,6 +20,7 @@ hightide_design(
     ],
     sources = {
         "SDC_FILE": [":constraint.sdc"],
+        "PRE_CTS_TCL": [":pre_cts.tcl"],
         "ADDITIONAL_LEFS": [":sram_lefs"],
         "ADDITIONAL_LIBS": [":sram_libs"],
         "MACRO_PLACEMENT_TCL": [":macros.tcl"],
@@ -45,5 +46,5 @@ hightide_design(
         # ram_style="registers" array against this threshold.
         "SYNTH_MEMORY_MAX_BITS": "40960",
     },
-    stage_data = {"synth": ["//designs/src/ternip:rtl_data"]},
+    stage_data = {"cts": ["//designs/src/common:io_latency_shift.tcl", "//designs/src/common:io_latency_shift_ft.tcl"], "synth": ["//designs/src/ternip:rtl_data"]},
 )

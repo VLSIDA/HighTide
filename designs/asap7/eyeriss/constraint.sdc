@@ -2,7 +2,8 @@ current_design TOP
 
 set clk_name  clock
 set clk_port_name clock
-set clk_period 2500
+# 2026-12-13: clock 2500 -> 2890 (reg2reg floor x 1.10) for the -100 ps slack target.
+set clk_period 2890
 set clk_io_pct 0.2
 
 set clk_port [get_ports $clk_port_name]

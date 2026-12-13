@@ -6,7 +6,8 @@ set clk_port_name clk_i
 # path (icache tv_stage_reg -> data_mem fakeram) failed by 1572 ps at 3333,
 # a 4905 ps floor; 5400 = floor x 1.10. Both repair passes are skipped here
 # (see BUILD), so the clock has to cover the structural memory path.
-set clk_period 5400
+# 2026-12-13: clock 5400 -> 6000 (reg2reg floor x 1.10) for the -100 ps slack target.
+set clk_period 6000
 set clk_io_pct 0.2
 
 set clk_port [get_ports $clk_port_name]
