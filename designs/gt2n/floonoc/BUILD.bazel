@@ -17,6 +17,8 @@ hightide_design(
         # Clock wire RC at M6 and IO delays shifted by the clock-tree
         # latency (see pre_cts.tcl).
         "PRE_CTS_TCL": [":pre_cts.tcl"],
+        # Clock-layer capacity in global routing (see pre_global_route.tcl).
+        "PRE_GLOBAL_ROUTE_TCL": [":pre_global_route.tcl"],
     },
     stage_data = {
         "synth": ["//designs/src/floonoc:rtl_data"],
