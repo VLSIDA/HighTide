@@ -113,6 +113,15 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 ### Known issues / open questions
 - None.
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: the new global router tips util 35 into GRT-0116 (42 overflow violations, capacity 15 vs usage 17) -- same routability-trade class as litedram-sky130hd in the 2026-06 upgrade. Relaxed CORE_UTILIZATION 35->30: routes clean, WNS +0.86 ns, period_min 9.14 ns (Fmax 109 MHz), 16870 logic cells.
+- **2026-12-10 die-aspect experiment (GRT only, util 35, density 0.42, local)**: sky130hd has ~4.7 horizontal tracks/µm (met1/met3/met5) vs ~3.3 vertical (met2/met4), and met2 was the busiest layer in 15 of 16 finishing sky designs. Varying `CORE_ASPECT_RATIO` (height/width) at the util that overflows on a square die:
+
+  | aspect | H usage % | V usage % | met2 % | overflow viols | wirelength (µm) |
+  |---|---|---|---|---|---|
+  | 1.6 (tall) | 81.8 | 94.8 | 98.9 | 6649 | 2 163 543 |
+  | 1.0 (square) | 75.5 | 84.2 | 89.5 | 43 | 1 837 442 |
+  | **0.6 (wide)** | 76.7 | 75.1 | 81.4 | **0** | **1 725 579** |
+
+  A wide die balances H and V demand, routes util 35 clean, and shortens wire 6 %. Candidate for a sky130hd-wide default on std-cell-dominated designs (not yet applied to sha3's committed config, which is util 30 on a square die; adopt at the next sha3-sky rerun).
 
 
 ## gt2n

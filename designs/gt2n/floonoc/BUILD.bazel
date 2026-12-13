@@ -55,6 +55,9 @@ hightide_design(
         "CTS_BUF_DISTANCE": "100",
         "TNS_END_PERCENT": "100",
         "HOLD_SLACK_MARGIN": "10",
+        # Resistance-aware layer assignment with the M4-M11 derate lifted
+        # (pre_global_route.tcl): hold before repair -1113 -> -180 ps.
+        "ENABLE_RESISTANCE_AWARE": "1",
         # improve_placement (DPO) is single-threaded and ran 15+ h without
         # finishing on the restored mesh (1.7M movable, 6.1M fixed cells);
         # the liteeth-asap7 scout measured it at under 0.5 % PPA.

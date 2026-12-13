@@ -138,3 +138,4 @@ asap7 macros are 2–4× larger.
   `RTLMP_MIN_CHANNEL_SIZE "60 60"` the denser die no longer routes. Util 30 reproduces the
   37.5 mm² die that reached `_final` in the 2026-11-08 validation (GRT overflow 0, met2
   usage 24.5 %). Re-trying a tighter die (util 40, ~28 mm²) is a later PPA step.
+  **Result (NRP, `6e62e8b`, 2026-12-08):** reaches `_final` clean — setup WS +1.13 ns, TNS 0, hold WS +0.21 ns, 0 setup/hold violations, Fmax 41.9 MHz (`period_min` 23.87 ns at the 25 ns clock), skew 0.92 ns, power 601 mW; die 37.53 mm², util 32.1 %; 219,481 logic cells (48,036 sequential, 141,444 combinational, 30,001 buf/inv). Global route ~1 h 08 min (the util-50 try spent 5.2 h in GRT before failing).

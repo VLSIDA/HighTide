@@ -132,3 +132,9 @@ See the per-platform QoR captured after this port lands.
   5–7 ns late (skew 1.72 ns); the 2026-11 14.0 mm² die closed at +114.6 ps. New
   `pre_cts.tcl` opts into `designs/src/common/io_latency_shift.tcl` (base delay 0.2 ×
   period; `io_aresetn` excluded, it is false-pathed). Reruns from CTS.
+  **Result (NRP, `9e714af`, 2026-12-09): closes.** Setup WS **+0.06 ns**, TNS 0; hold WS
+  +0.29 ns, 0 violations; `period_min` 31.44 ns (31.8 MHz) at the 31.5 ns clock, so
+  set/period_min ≈ 1.002 (no guardband); skew 1.69 ns; power 80.9 mW. Worst path is now
+  reg2reg (`fetch/instructionBuffer` deqPtr → `csr/minstret`). Measured shift:
+  `IO_LATENCY_SHIFT clock io_aclk base 6.3: input capture 497 ports, 6.213..7.387; output
+  launch 1781 ports, 6.077..6.527` (ns; per-port values in `4_cts.sdc`).
