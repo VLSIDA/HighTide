@@ -97,3 +97,7 @@ Large macro-heavy ML accelerator with FakeRAM black-boxes for the accumulator an
 ### Known issues / open questions
 - None.
 - **2026-11 toolchain upgrade**: passes unchanged — WS +0.40 ns at the 13 ns clock (period_min 12.6 ns), 319 293 logic cells (−1.3 %), zero violations. (Also restored the `## sky130hd` header lost in an earlier edit — this section had been orphaned inside gt2n.)
+
+## 2026-12-13 — asap7: −100 ps slack target met (`5b232d78`)
+
+The −205 ps setup miss was register→output paths timed against an ideal clock. `pre_cts.tcl` now sources `io_latency_shift.tcl` + `io_latency_shift_ft.tcl` (`io_latency_shift clk [0.2 × period]`); clock unchanged at 1500 ps. NRP `_final`: setup WS **+84.3 ps** (TNS 0), hold WS **+14.4 ps** (TNS 0), Fmax 706.4 MHz (period_min 1416 ps, set/period_min 1.06), power 175.2 mW.
