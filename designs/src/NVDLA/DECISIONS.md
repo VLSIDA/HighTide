@@ -351,6 +351,10 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 Hold degraded after routing to −206 ps. `HOLD_SLACK_MARGIN 0.3` (ns) makes the repair passes overshoot so the post-route hold lands inside the target. NRP `_final`: setup WS **+570 ps** (TNS 0), hold WS **−22 ps** (TNS −84 ps), Fmax 98.5 MHz, power 106.3 mW.
 
+### partition_o: hold margin for the −100 ps target (2026-12-13, `5b232d78`)
+
+Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_final`: setup WS **+542 ps** (TNS 0), hold WS **+100 ps** (TNS 0), Fmax 387.9 MHz, power 185.1 mW.
+
 ## gt2n
 
 ### partition_a: repair_clock_inverters SEGV strip (2026-11 pin)
