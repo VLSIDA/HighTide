@@ -244,6 +244,9 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 - **partition_m**: hit the new-OpenSTA `write_sdc` bug — expanding `set_false_path -to [get_pin */SETN|/RESETN]` emits corrupted (invalid-UTF8) instance names into `1_synth.sdc`, which Tcl 9 rejects at floorplan. Removed those two redundant async-set/reset false-paths (reset sources are already `-from` false-pathed and the reset nets are `set_ideal_network`) on **both asap7 and sky130hd**; the new flow then closes clean — asap7 WNS +503 ps @1500 ps (util 56.8 %, 19 667 cells), sky130hd WNS +3324 ps (util 58.1 %, 11 022 cells). Timing healthy; the dropped false-paths carried no real timed path.
 - **partition_c** (asap7 + nangate45): same `write_sdc` SDC fix applied (the `*/SETN|/RESETN` removal). Both reach `_final` — asap7 WNS **−1245 → −183 ps** (improved; still setup-negative, util 30.6 %, 268 324 cells), nangate45 WNS +802 ps (util 30.8 %, 250 898 cells). No multibyte/floorplan failure after the fix. (sky130hd partition_c still does not finish — the documented GP plateau below.)
 
+### partition_o: clock to the reg2reg floor for the −100 ps target (2026-12-13, `5b232d78`)
+- Clock relaxed to 2120 ps (reg2reg floor x 1.10). NRP `_final`: setup WS **−57.4 ps** (TNS −115 ps), hold WS **+10.9 ps** (TNS 0), power 67.1 mW. Within the −100 ps target.
+
 ## nangate45
 
 **Status**: partitions `a`, `m`, `o`, `p` all reach `_final`; partition `c` finishing locally.
