@@ -126,6 +126,8 @@ None — ternip closes with RTLMP placement.
 
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68, asap7 now TC corner)**: all three platforms close clean at the frequency-pushed clocks, no knob changes — asap7 WS +14 ps at the 953 ps clock (period_min 939 ps, 19 359 logic cells, +2.8 % vs 18 833 — within the 5 % gate; note the corner moved BC→TC, so closing at the same pushed clock on *slower* libs is a strict improvement), nangate45 WS +0.37 ns at 1.86 ns (period_min 1.49 ns), sky130hd WS +0.46 ns at 8.43 ns (period_min 7.97 ns). TNS 0 and zero DRC/slew/cap violations everywhere. **Known issue (pre-existing, also on main), corrected 2026-11-24:** none of the three memories matched a wrapper branch, so they had no storage at all, not flops (0 macros, 0 memory flops). Fixed by the memory restoration at the top of this file; these QoR numbers are void.
 
+- **2026-12-13 — clock 953 -> 1160 ps for the -100 ps target (`5b232d78`).** 1160 ps is the reg2reg floor x 1.10. NRP `_final`: setup WS **-12.2 ps** (TNS -13.9 ps), hold WS **+30.5 ps** (TNS 0), Fmax 853 MHz, power 209.2 mW. Within the -100 ps target.
+
 ## gt2n
 
 **Status**: finishing
