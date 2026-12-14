@@ -61,6 +61,7 @@ See the per-platform QoR captured after this port lands.
 
 ### Known issues / open questions
 - None.
+- **2026-12-13 — clock to 4780 ps for the −100 ps target (`5b232d78`).** 4780 ps is the reg2reg floor x 1.10. NRP `_final`: setup WS **+41.3 ps** (TNS 0), hold WS **+46.9 ps** (TNS 0), Fmax 211 MHz, power 14.4 mW. Meets the −100 ps target.
 
 ## nangate45
 
