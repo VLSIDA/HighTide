@@ -384,3 +384,7 @@ hard-IP blackbox.
 ## 2026-12-13 — asap7: input hold fixed with the IO latency helper (`5b232d78`)
 
 The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` now sources `io_latency_shift.tcl` + `io_latency_shift_ft.tcl` (`io_latency_shift sys_clk [0.2 × period] {pcie_clk_p pcie_clk_n}`). NRP `_final`: setup WS **+1547 ps** (TNS 0), hold WS **−27.4 ps** (TNS −121 ps), Fmax 487.1 MHz, power 48.1 mW. Within the −100 ps target.
+
+## 2026-12-13 — sky130hd: hold margin for the −100 ps target (`5b232d78`)
+
+The previous `_final` closed setup but ended at hold −0.38 ns (TNS −9.99 ns). `HOLD_SLACK_MARGIN 0.4` (ns). NRP `_final`: setup WS **+6.01 ns** (TNS 0), hold WS **−16.6 ps** (one endpoint, TNS −16.6 ps), Fmax 71.5 MHz, power 209.5 mW. Within the −100 ps target.
