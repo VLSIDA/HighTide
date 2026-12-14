@@ -155,3 +155,7 @@ The hand-placed coordinates from #2 above were valid for the old enormous macros
 - **2026-05-20** (R4): banks experiment shrunk macros 94% — die from 400 mm² to 49 mm².
 
 cnn-asap7 and cnn-nangate45 pass with RTLMP; only sky130's coarse pitch needed the hand grid + spread.
+
+## 2026-12-13 — nangate45: −100 ps slack target met (`5b232d78`)
+
+Clock 2.5 → 3.15 ns (reg2reg floor × 1.10; the 2.5 ns build missed setup by −578 ps), plus the IO latency helper (`pre_cts.tcl`: `io_latency_shift.tcl` + `io_latency_shift_ft.tcl`, base 0.2 × period). NRP `_final`: setup WS **+432 ps** (TNS 0), hold WS **+19 ps** (TNS 0), Fmax 368.0 MHz (period_min 2.72 ns), power 1132.6 mW. set/period_min = 1.16, so there is room to tighten toward ~3.0 ns later.
