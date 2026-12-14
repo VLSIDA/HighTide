@@ -247,6 +247,9 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 ### partition_o: clock to the reg2reg floor for the −100 ps target (2026-12-13, `5b232d78`)
 - Clock relaxed to 2120 ps (reg2reg floor x 1.10). NRP `_final`: setup WS **−57.4 ps** (TNS −115 ps), hold WS **+10.9 ps** (TNS 0), power 67.1 mW. Within the −100 ps target.
 
+### partition_c: IO latency helper for the −100 ps target (2026-12-13, `5b232d78`)
+- The misses were IO paths timed against an ideal clock; `pre_cts.tcl` now sources `io_latency_shift.tcl` + the feedthrough add-on. NRP `_final`: setup WS **+262 ps** (TNS 0), hold WS **−33.9 ps** (TNS −1.14 ns), Fmax 426 MHz, power 49.1 mW. Within the −100 ps target.
+
 ## nangate45
 
 **Status**: partitions `a`, `m`, `o`, `p` all reach `_final`; partition `c` finishing locally.
