@@ -246,3 +246,9 @@ a cache `addr_tl_r` register into a `fakeram_128x256` address pin (−197 ps).
 was a −4.9 ns reg2reg path at the 3333 ps clock; the post-GRT violations are now ~−300 ps.
 GRT-stage knob, so synth/place/CTS stay cached.
 
+
+## nangate45 — bp_quad: −100 ps slack target (2026-12-15)
+
+- The earlier run missed hold by −4.43 ns on a spurious gated-clock path through the CLINT timer clock mux. `7039425f` false-paths the mux select and `rt_clk_i` (both platforms' SDCs).
+- NRP `_final` at the 9.0 ns clock (`c8dfe27`, includes `7039425f`) meets the target: setup WS 0 (TNS 0, 0 setup violators), hold WS **−85.4 ps** (TNS −3.15 ns, 141 violators), period_min 6.74 ns (Fmax 148 MHz), power 860 mW. Hold is within the target but has only 15 ps of margin. The report also lists 1944 max-cap and 146 max-slew violations, which are not part of the slack target.
+- Not tightened yet: 9.0 / 6.74 = 1.34, so ~7.4 ns is the next step if the clock is pushed.
