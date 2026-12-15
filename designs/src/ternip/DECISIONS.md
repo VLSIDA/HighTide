@@ -112,6 +112,7 @@ None — ternip closes with RTLMP placement.
 - **2026-12-13 (`5b232d78`)**: clock 8.43 -> 9.4 ns (the last finish's reg2reg floor x 1.10) plus the `io_latency_shift` helper and its feedthrough add-on in `pre_cts.tcl` (the worst path was register -> output, −0.37 ns). Measured shift: inputs 3.43–3.79 ns (734 ports), outputs 3.51–3.73 ns (278 ports), 0 feedthrough outputs.
 - **NRP `_final` at 9.4 ns misses**: setup WS **−1.33 ns** (TNS −6.67 ns), hold WS +48 ps, period_min 10.73 ns (93 MHz), power 717 mW. Detailed route took 17.5 h. The failing path is reg2reg (`vector_registers…final_buffer_data_q[80]` -> `rms.parallel_squares[5]…opA_r[28]`). Global-route repair had it at +0.026 ns, so the 1.36 ns gap comes from routed parasitics. The delay sits in an inv_1 (1.43 ns) and an o21ai_1 (1.22 ns) whose inputs hang off two buf_16 repeaters driving 1.1 mm and 2.2 mm HPWL nets. The path also doubles back across the die: (3490,2957) -> buffer at (2639,3433) -> (3445,2048) µm.
 - **2026-12-14**: clock 9.4 -> 11.8 ns (routed period_min 10.73 x 1.10). Requeued.
+- **2026-12-15**: the 11.8 ns run (`ffc939da`) meets the target: setup WS **+2.01 ns** (TNS 0), hold WS **+102 ps** (TNS 0), period_min 9.79 ns (Fmax 102 MHz), power 569 mW. The ratio 11.8 / 9.79 = 1.21 leaves room to tighten toward ~10.8 ns later; the long-wire paths that missed at 9.4 ns no longer limit it.
 
 ## asap7
 
