@@ -363,6 +363,14 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 
 ## gt2n
 
+### partition_c: hold margin sized to the GRT -> RCX swing (2026-12-15)
+
+- NRP `_final` at 15 ns with `HOLD_SLACK_MARGIN 0.4` and the IO latency helper (`5b232d78`, published @ `c94d136`) misses hold: setup WS +1.36 ns (TNS 0), hold WS **−569 ps** (TNS −3.17 ns), period_min 12.13 ns (82 MHz), 286 mW. The previous run's −0.40 ns got worse.
+- Worst hold path: `u_NV_NVDLA_cbuf/bank0_ram1_wr_data_d2[12]` -> `u_cbuf_ram_bank0_ram1/.../testInst_Data_reg_r0/Jreg_ff[12]` (RAM-wrapper data register behind a clock gate). Launch clock latency 10.80 ns, capture 12.41 ns.
+- Repair did its job at global route: 747 hold buffers took the worst endpoint (the same RAM-wrapper register, −622 ps) to ≥ +0.40 ns, and the GRT report shows hold WS +0.286 ns. The routed result is 0.85 ns worse, and this ORFS has no post-route repair.
+- Cause: the clock tree carries 11–12 ns of insertion delay on a 15 ns clock (2.8 ns setup skew; CTS splits the clock into ~30 gated subtrees, plus a 3.7 ns delay-buffer chain on the root for macro/register latency balancing). RCX extraction gives ~8 % less clock delay than the GRT estimate (source latency 12.14 -> 11.22 ns at the same sink), so a few percent of RC mismatch moves hold by most of a nanosecond.
+- Margin 0.4 -> 1.0 ns. Setup has +0.89 ns at GRT, and hold repair does not accept setup violations. Shrinking the tree itself (CTS knobs around the gated subtrees) is the better fix, but at ~33 h per run, try it only if the margin misses.
+
 ### partition_a: repair_clock_inverters SEGV strip (2026-11 pin)
 
 First k8s run on the 2026-11 pin SEGV'd in CTS (Signal 11 right after
