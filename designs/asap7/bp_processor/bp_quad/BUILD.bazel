@@ -26,9 +26,12 @@ _ARGS.update({
     # -215 ps reg2reg with no hold repair anywhere). The non-convergence above
     # was at the 3333 ps clock with a -4.9 ns reg2reg path; at 6000 ps
     # (period_min 5448 x 1.10) setup has margin. split_load is dropped for
-    # ODB-1200 (CLAUDE.md bug table). Post-GRT repair stays skipped.
+    # ODB-1200 (CLAUDE.md bug table).
+    # 2026-12-15: post-GRT repair re-enabled too. CTS repair closed setup and
+    # hold (hold +0.008 ns after 2766 buffers) in 50 min, but with no repair
+    # after global route the final run ended at setup -317 ps / hold -197 ps:
+    # global-route parasitics cost ~300 ps on paths CTS left at zero slack.
     "SETUP_MOVE_SEQUENCE": "unbuffer,sizeup,swap,buffer,clone",
-    "SKIP_INCREMENTAL_REPAIR": "1",
     # 2026-11-17: analyze_power_grid SIGSEGVs at _final on this netlist —
     # psm::IRSolver::solve -> Eigen SparseLU analyzePattern ->
     # COLAMDOrdering<int> faults on the VDD conductance matrix (2.8M nets;

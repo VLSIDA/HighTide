@@ -232,3 +232,17 @@ its earlier-clocked sinks. Worst reg2reg setup is −59 ps (`tv_stage_reg` →
 `catchup_reservation_reg`). Hold WS −215 ps is reg2reg (cache `data_tl_r` → `data_v_r`)
 and unchanged from before the IO work; both repair passes stay skipped (see BUILD).
 Closed at 5400 ps; moving on.
+
+**−100 ps target, 6000 ps run (2026-12-14, NRP, `e60cbd6`)**: clock 5400 -> 6000 ps
+(reg2reg floor x 1.10) and CTS repair re-enabled with `split_load` dropped. `_final`: setup WS
+**−317.5 ps** (TNS −64.2 ns), hold WS **−197.4 ps** (TNS −132.8 ns), period_min 5808.5 ps
+(172 MHz), power 318.7 mW. Misses the target on both. CTS repair worked: 1398 setup and 703 hold
+violators repaired, hold ended at +0.008 ns (2766 hold buffers, 50 min). The misses all come after
+global routing, where repair is still skipped: worst setup is `my_did_i[1]` into a gearbox FIFO
+register (−317 ps), worst reg2reg `tv_stage_reg` -> `catchup_reservation_reg` (−276 ps), worst hold
+a cache `addr_tl_r` register into a `fakeram_128x256` address pin (−197 ps).
+
+**Next run (2026-12-15)**: `SKIP_INCREMENTAL_REPAIR` removed. The non-convergence it worked around
+was a −4.9 ns reg2reg path at the 3333 ps clock; the post-GRT violations are now ~−300 ps.
+GRT-stage knob, so synth/place/CTS stay cached.
+
