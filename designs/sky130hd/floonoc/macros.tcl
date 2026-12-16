@@ -67,4 +67,41 @@ foreach inst [$block getInsts] {
   incr placed
 }
 if {$placed != 16} { error "floonoc macros.tcl: placed $placed macros, expected 16" }
+
+# No standard-cell rows in either memory-row band: the edge strip under the
+# row, the channels between memories, and a 20 um halo on the mesh side. The
+# fakeram blocks met1-met4 and GRT has no met5 capacity over it, so a cell
+# placed in the strip or a channel can only reach the mesh by routing across
+# a memory. On d2489a7c (rows everywhere) 95 % of the GRT overflow was such
+# crossings: 190 nets, many leaf clock nets with a sink under the row
+# (e.g. a flop at y = 95 um below gen_x[0].gen_y[1]), total congestion 19,398.
+# Pins still escape through the channels; only placement is removed. Rows are
+# trimmed rather than covered by a dbBlockage because tapcell ignores
+# blockages and check_placement then fails on the taps inside them (DPL-0041).
+# The west end of each band (x < west_keepout) keeps its rows.
+set halo [expr {20 * $dbu}]
+set mh0  0
+foreach inst [$block getInsts] {
+  if {[[$inst getMaster] isBlock]} { set mh0 [[$inst getMaster] getHeight]; break }
+}
+set bx0  [expr {$cx0 + $west_keepout - $halo}]
+set band [expr {$edge_gap + $mh0 + $halo}]
+set s_top [expr {$cy0 + $band}]
+set n_bot [expr {$cy1 - $band}]
+set trimmed 0
+foreach r [$block getRows] {
+  set ry0 [lindex [$r getOrigin] 1]
+  set ry1 [expr {$ry0 + [[$r getSite] getHeight]}]
+  if {!($ry0 < $s_top || $ry1 > $n_bot)} { continue }
+  set rx0 [lindex [$r getOrigin] 0]
+  set sw  [$r getSpacing]
+  set nsites [expr {($bx0 - $rx0) / $sw}]
+  set name [$r getName]; set site [$r getSite]; set orient [$r getOrient]
+  odb::dbRow_destroy $r
+  if {$nsites > 0} {
+    odb::dbRow_create $block $name $site $rx0 $ry0 $orient HORIZONTAL $nsites $sw
+  }
+  incr trimmed
+}
+puts "floonoc macros.tcl: $trimmed rows trimmed to x < [expr {$bx0 / double($dbu)}] um in the memory-row bands ([expr {$band / double($dbu)}] um deep)"
 puts "floonoc macros.tcl: 16 memories in south/north edge rows, pitch [expr {$pitch / double($dbu)}] um"
