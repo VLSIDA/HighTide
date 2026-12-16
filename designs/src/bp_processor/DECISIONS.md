@@ -246,6 +246,23 @@ a cache `addr_tl_r` register into a `fakeram_128x256` address pin (−197 ps).
 was a −4.9 ns reg2reg path at the 3333 ps clock; the post-GRT violations are now ~−300 ps.
 GRT-stage knob, so synth/place/CTS stay cached.
 
+**Post-GRT repair result (2026-12-16, `e7943dea`)**: still misses: setup WS **−311.4 ps** (TNS
+−71.0 ns), hold WS **−165.8 ps** (TNS −133.6 ns), period_min 5810 ps, 319 mW. Setup skew
+666 ps. The GRT log shows the stage ended clean: `repair_timing` found no setup violations,
+closed 38 hold endpoints with 60 buffers (`RSZ-0032`), and FLW-0009 reported slack 0.000. So
+the whole miss appears between global-route parasitics and the routed RCX result. That is the
+same swing partition_c-sky130hd showed (NVDLA DECISIONS.md), here on a ~3 ns clock tree (the
+worst hold path launches at 2955 ps clock arrival and captures at 3266 ps). Worst paths:
+setup `my_did_i[1]` -> gearbox FIFO register (−311 ps), reg2reg `tv_stage_reg` ->
+`catchup_reservation_reg` (−293 ps), hold `sbuf/q0/el1_snoop_o[3]` -> `fakeram_128x256`
+`rw0_wmask_in[23]` (−166 ps, 50 ps library hold time).
+
+**Next run**: `SETUP_SLACK_MARGIN 350` / `HOLD_SLACK_MARGIN 250` (ps), sized just above the
+measured swing, so CTS and GRT repair leave that much slack for detailed routing to eat.
+CTS-stage knobs, so synth/place stay cached. Risk: the hold margin raises the hold-buffer
+count; snitch_cluster-gt2n hit the `RSZ-0060` buffer cap at a 150 ps margin, but bp_quad's CTS
+hold repair needed only 2766 buffers at margin 0.
+
 
 ## nangate45 — bp_quad: −100 ps slack target (2026-12-15)
 

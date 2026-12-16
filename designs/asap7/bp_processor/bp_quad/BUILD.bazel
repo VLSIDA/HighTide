@@ -32,6 +32,14 @@ _ARGS.update({
     # after global route the final run ended at setup -317 ps / hold -197 ps:
     # global-route parasitics cost ~300 ps on paths CTS left at zero slack.
     "SETUP_MOVE_SEQUENCE": "unbuffer,sizeup,swap,buffer,clone",
+    # 2026-12-16: with post-GRT repair on, GRT ended clean (no setup
+    # violations, hold closed after 60 buffers, FLW-0009 slack 0.000) but the
+    # routed result was setup -311 ps / hold -166 ps (same GRT -> RCX swing as
+    # partition_c-sky130hd; the clock tree carries ~3 ns of insertion delay on a
+    # 3 mm die). No repair runs after detailed route on this pin, so repair to
+    # margins sized to the measured swing.
+    "SETUP_SLACK_MARGIN": "350",
+    "HOLD_SLACK_MARGIN": "250",
     # 2026-11-17: analyze_power_grid SIGSEGVs at _final on this netlist —
     # psm::IRSolver::solve -> Eigen SparseLU analyzePattern ->
     # COLAMDOrdering<int> faults on the VDD conductance matrix (2.8M nets;
