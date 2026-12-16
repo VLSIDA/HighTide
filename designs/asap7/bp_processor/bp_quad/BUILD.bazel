@@ -37,9 +37,9 @@ _ARGS.update({
     # routed result was setup -311 ps / hold -166 ps (same GRT -> RCX swing as
     # partition_c-sky130hd; the clock tree carries ~3 ns of insertion delay on a
     # 3 mm die). No repair runs after detailed route on this pin, so repair to
-    # margins sized to the measured swing.
-    "SETUP_SLACK_MARGIN": "350",
-    "HOLD_SLACK_MARGIN": "250",
+    # margins sized to the measured swing, set in pre_global_route.tcl so they
+    # reach only the GRT-stage repair (as arguments they also reran floorplan
+    # and CTS, and the margin-driven CTS repair failed after 14.9 h).
     # 2026-11-17: analyze_power_grid SIGSEGVs at _final on this netlist —
     # psm::IRSolver::solve -> Eigen SparseLU analyzePattern ->
     # COLAMDOrdering<int> faults on the VDD conductance matrix (2.8M nets;
@@ -61,6 +61,7 @@ hightide_design(
     sources = {
         "SDC_FILE": [":constraint.sdc"],
         "PRE_CTS_TCL": [":pre_cts.tcl"],
+        "PRE_GLOBAL_ROUTE_TCL": [":pre_global_route.tcl"],
         "IO_CONSTRAINTS": [":io.tcl"],
         "ADDITIONAL_LEFS": ["//designs/asap7/bp_processor:sram_lefs"],
         "ADDITIONAL_LIBS": ["//designs/asap7/bp_processor:sram_libs"],

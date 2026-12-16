@@ -204,6 +204,8 @@ shifts each register-less output by the largest latency among the inputs that fe
 two shifts cancel on feedthroughs; clock 3333 → **5400 ps** (reg2reg floor × 1.10); the
 CRLF `constraint.sdc` / `io.tcl` converted to LF since this reruns from synthesis anyway.
 
+**2026-12-16 — margin run failed in CTS; margins moved to a GRT-only hook.** `SETUP_SLACK_MARGIN`/`HOLD_SLACK_MARGIN` are scoped to floorplan, CTS and GRT in ORFS `variables.yaml`, so as BUILD arguments (1524b9ca) they invalidated the flow from floorplan. On NRP the floorplan and placement reran, then the CTS stage ran 14 h 52 min (peak 60 GB of the 128 Gi pod) and failed with exit 2; its stdout (6.1 MB) exceeded Bazel's display cap and the failed action left no log, so the error itself is not recorded (most likely the 350/250 ps margin-driven CTS repair on 4.2M instances: RSZ-0060 hold-buffer cap or ODB-1200). The automatic retry pod died in 1 min on an apt mirror failure (`curl: command not found`). Now the margins are set in `pre_global_route.tcl` (`PRE_GLOBAL_ROUTE_TCL`), which reaches only the post-GRT `repair_timing`; `bp_processor_cts` is a cache hit again (checked locally), so the requeued job reruns GRT only.
+
 **Result of the 5400 ps run (2026-12-11, NRP, `f7d017bd`)**: setup WS −2787 ps, period_min
 8187 ps. The add-on did nothing: in-flow the timing graph after CTS was stale (see the
 "Stale timing graph after CTS" note in `io_latency_shift_ft.tcl`), and the one feedthrough
