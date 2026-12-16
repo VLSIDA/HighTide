@@ -16,6 +16,9 @@ hightide_design(
         "MACRO_PLACEMENT_TCL": [":macros.tcl"],
         # IO delays shifted by the measured clock-tree latency (see pre_cts.tcl).
         "PRE_CTS_TCL": [":pre_cts.tcl"],
+        # HBM IOs on the west side (all four HBM ports attach to the west
+        # router column); see io.tcl.
+        "IO_CONSTRAINTS": [":io.tcl"],
     },
     stage_data = {
         "synth": ["//designs/src/floonoc:rtl_data"],
@@ -31,8 +34,13 @@ hightide_design(
         # asap7/nangate45/gt2n, computed from the utilization-driven core;
         # 45 % counts the 12.2 mm2 of macros, leaving the logic roughly a
         # third of the free area on sky130hd's coarse routing.
-        "CORE_UTILIZATION": "35",
-        "PLACE_DENSITY": "0.25",
+        # 2026-12-16 probe: memories in south/north edge rows (macros.tcl),
+        # mesh logic in the obstacle-free interior (~21 % std-cell density).
+        "CORE_UTILIZATION": "30",
+        "PLACE_DENSITY": "0.30",
+        # Failing GRT probes ran for days at the default 30 congestion
+        # iterations per NDR-disable round; 10 brings a verdict sooner.
+        "GLOBAL_ROUTE_ARGS": "-congestion_iterations 10 -congestion_report_iter_step 5 -verbose",
         "TNS_END_PERCENT": "100",
     },
 )

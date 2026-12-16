@@ -1,117 +1,35 @@
-# Explicit IO pin placement for floonoc_mesh_top (sky130hd)
-# This file is invoked via FOOTPRINT_TCL, which makes ORFS skip the default
-# place_pins annealer (see flow/scripts/io_placement.tcl). All 6395 pins
-# are placed by this script — the annealer never runs.
+# floonoc sky130hd IO regions (2026-12-16), sourced through IO_CONSTRAINTS
+# before place_pins; place_pins still chooses positions inside each region.
 #
-# Banking strategy (~1599 pins/edge): bits walk clockwise around the perimeter
-# so every corner connects numerically-adjacent bits of the same bus. Starting
-# at top-left and walking clockwise the index strictly decreases:
+# FlooGen attaches all four HBM ports to the west router column
+# (mesh_config.yml: hbm -> router [0, 0..3], dst_dir West), so every
+# data IO belongs on the west side. The wide buses (5092 pins) take the
+# west edge (~6700 met3 slots at the 2-track minimum). The narrow buses go
+# on the west ends of the south (HBM ports 0, 1) and north (ports 2, 3)
+# edges, which macros.tcl keeps free of memories for 1500 um.
 #
-#   TOP    (1599): hbm_wide_out_req_o    [2987] @ top-left → [1389] @ top-right
-#   RIGHT  (1599): hbm_wide_out_req_o    [1388] @ top-right → [0] mid-right,
-#                  hbm_narrow_out_req_o  [979]  → [770] @ bottom-right
-#   BOTTOM (1598): hbm_narrow_out_req_o  [769]  @ bottom-right → [0] mid-bottom,
-#                  hbm_wide_out_rsp_i    [2103] → [1276] @ bottom-left
-#   LEFT   (1599): hbm_wide_out_rsp_i    [1275] @ bottom-left → [0] mid-left,
-#                  hbm_narrow_out_rsp_i  [319]  → [0],
-#                  clk_i, rst_ni, test_enable_i (wraparound; not bus-continuous
-#                  with top-left corner — unavoidable since bus indices terminate)
-#
-# Pins are placed 5 um INSIDE the die boundary (not exactly on it) so the
-# pin shape is fully contained — earlier attempts with -force_to_die_boundary
-# triggered GRT-0209 "pin completely outside die" on bigger-pin platforms.
-
-# ── sky130hd layer config (from platforms/sky130hd/config.mk + make_tracks.tcl) ──
-set hor_layer  met3    ;# IO_PLACER_H — pins on left/right edges
-set ver_layer  met2    ;# IO_PLACER_V — pins on top/bottom edges
-set hor_offset 0.34  ;# met3 y_offset
-set hor_pitch  0.68  ;# met3 y_pitch
-set ver_offset 0.23  ;# met2 x_offset
-set ver_pitch  0.46  ;# met2 x_pitch
-
-set edge_margin 4.37     ;# distance from die edge; must keep met2 obstruction top
-                         ;# below row-0 VSS via area (y=5200 nm). At 5.0 um the
-                         ;# met2 spacing-expanded obstruction reaches y=5381 nm,
-                         ;# blocking every met1-met4 via at row 0. At 4.37 um it
-                         ;# reaches y=4751 nm, clearing the via area.
-set end_margin  5.0      ;# distance from corner along the edge
+# Port widths (per HBM port: wide req 747, wide rsp 526, narrow req 245,
+# narrow rsp 80): the packed [3:0] arrays put port i in bits
+# [i*w, (i+1)*w-1].
 
 proc bus_pins {name high {low 0}} {
-    set pins {}
-    for {set i $low} {$i <= $high} {incr i} {
-        lappend pins "${name}\[${i}\]"
-    }
-    return $pins
+  set pins {}
+  for {set i $low} {$i <= $high} {incr i} {
+    lappend pins "${name}\[${i}\]"
+  }
+  return $pins
 }
 
-proc snap {val offset pitch} {
-    set k [expr {round(($val - $offset) / $pitch)}]
-    return [expr {$offset + $k * $pitch}]
-}
-
-proc place_pins_on_edge {edge layer pins} {
-    upvar edge_margin em end_margin sm
-    upvar hor_offset ho hor_pitch hp ver_offset vo ver_pitch vp
-
-    set n [llength $pins]
-    if {$n == 0} return
-    lassign [ord::get_die_area] lx ly ux uy
-
-    switch $edge {
-        left - right {
-            set fixed_x [expr {$edge eq "left" ? $lx + $em : $ux - $em}]
-            set lo [expr {$ly + $sm}]
-            set hi [expr {$uy - $sm}]
-            for {set i 0} {$i < $n} {incr i} {
-                set frac [expr {($i + 0.5) / double($n)}]
-                set raw_y [expr {$lo + $frac * ($hi - $lo)}]
-                set y [snap $raw_y $ho $hp]
-                place_pin -pin_name [lindex $pins $i] -layer $layer \
-                    -location [list $fixed_x $y]
-            }
-        }
-        top - bottom {
-            set fixed_y [expr {$edge eq "top" ? $uy - $em : $ly + $em}]
-            set lo [expr {$lx + $sm}]
-            set hi [expr {$ux - $sm}]
-            for {set i 0} {$i < $n} {incr i} {
-                set frac [expr {($i + 0.5) / double($n)}]
-                set raw_x [expr {$lo + $frac * ($hi - $lo)}]
-                set x [snap $raw_x $vo $vp]
-                place_pin -pin_name [lindex $pins $i] -layer $layer \
-                    -location [list $x $fixed_y]
-            }
-        }
-    }
-}
-
-# ── Per-edge pin lists ──
-# place_pins_on_edge places list[0] at the LOW-coord end (left for top/bottom,
-# bottom for left/right) and list[n-1] at the HIGH end. We construct each list
-# so the perimeter walk reads in clockwise order with corners aligned.
-#
-# TOP (left → right): index 2987 down to 1389
-set top_pins [lreverse [bus_pins hbm_wide_out_req_o 2987 1389]]
-# RIGHT (bottom → top): narrow_req[770..979] then wide_req[0..1388]
-# (puts [770] at bottom-right corner adjacent to [769] on bottom edge,
-#  and [1388] at top-right corner adjacent to [1389] on top edge)
-set right_pins [concat \
-    [bus_pins hbm_narrow_out_req_o 979 770] \
-    [bus_pins hbm_wide_out_req_o 1388 0]]
-# BOTTOM (left → right): wide_rsp[1276..2103] then narrow_req[0..769]
-# ([1276] at bottom-left adjacent to [1275] on left edge,
-#  [769] at bottom-right adjacent to [770] on right edge)
-set bottom_pins [concat \
-    [bus_pins hbm_wide_out_rsp_i 2103 1276] \
-    [bus_pins hbm_narrow_out_req_o 769 0]]
-# LEFT (bottom → top): wide_rsp[1275..0] then narrow_rsp[319..0] then ctrl
-# ([1275] at bottom-left adjacent to [1276] on bottom edge)
-set left_pins [concat \
-    [lreverse [bus_pins hbm_wide_out_rsp_i 1275 0]] \
-    [lreverse [bus_pins hbm_narrow_out_rsp_i 319 0]] \
-    {clk_i rst_ni test_enable_i}]
-
-place_pins_on_edge top    $ver_layer $top_pins
-place_pins_on_edge right  $hor_layer $right_pins
-place_pins_on_edge bottom $ver_layer $bottom_pins
-place_pins_on_edge left   $hor_layer $left_pins
+set_io_pin_constraint -region left:* -pin_names [list \
+  {*}[bus_pins hbm_wide_out_req_o 2987] \
+  {*}[bus_pins hbm_wide_out_rsp_i 2103] \
+  clk_i rst_ni test_enable_i \
+]
+set_io_pin_constraint -region bottom:0-1400 -pin_names [list \
+  {*}[bus_pins hbm_narrow_out_req_o 489] \
+  {*}[bus_pins hbm_narrow_out_rsp_i 159] \
+]
+set_io_pin_constraint -region top:0-1400 -pin_names [list \
+  {*}[bus_pins hbm_narrow_out_req_o 979 490] \
+  {*}[bus_pins hbm_narrow_out_rsp_i 319 160] \
+]
