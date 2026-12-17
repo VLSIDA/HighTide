@@ -36,6 +36,8 @@ hightide_design(
         # macros.tcl centres each memory in its tile, so the gaps follow.
         # The 2863 um die gave 3.0-3.7 ns insertion delay, 1.1 ns skew,
         # setup WS -1239 ps / hold WS -552 ps.
+        # probe: GRT capped at 10 congestion iterations for a congestion map.
+        "GLOBAL_ROUTE_ARGS": "-congestion_iterations 10 -congestion_report_iter_step 5 -verbose",
         "DIE_AREA": "0 0 2452.356 1703.16",
         "CORE_AREA": "1.026 1.08 2451.33 1702.08",
         # analyze_power_grid SIGSEGVs (Eigen COLAMD int overflow) on this
