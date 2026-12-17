@@ -40,6 +40,14 @@ hightide_design(
         # congestion, all beside the memory rows; default 30 iterations here.
         "CORE_UTILIZATION": "30",
         "PLACE_DENSITY": "0.30",
+        # 2026-12-16: GRT converges (0 overflow) but finds 52,114 antenna
+        # violations (2-3 mm router-to-router links); 5 repair rounds insert
+        # 47,935 jumpers and ~190k diodes and every round's re-legalization
+        # leaves stuck cells (7 after round 1), so check_placement fails
+        # DPL-0033 at the end of the GRT stage. Antenna repair is skipped and
+        # the violations waived, as on partition_o/litepci/partition_c sky.
+        "SKIP_ANTENNA_REPAIR": "1",
+        "SKIP_ANTENNA_REPAIR_POST_DRT": "1",
         "TNS_END_PERCENT": "100",
     },
 )
