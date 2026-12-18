@@ -4,18 +4,18 @@ load("//designs/src/bp_processor:defs.bzl", "BP_COMMON_ARGS")
 _ARGS = dict(BP_COMMON_ARGS)
 
 _ARGS.update({
-    # Floorplan tuning history for bp_uno-nangate45 (560 macros instances,
-    # 414k cells):
-    #   - util=35/halo=40: MPL-0040 (RTLMP can't anneal in tight die)
-    #   - util=25/halo=60: MPL-0040 (halo too wide)
-    #   - DIE 2500/halo=60: MPL-0065 (movable cells don't fit)
-    #   - DIE 3500/halo=6:  PDN-0179 (no channel room for power stripes)
-    # Middle ground: keep 3500x3500 die but bump halo to 25 so PDN has
-    # channel room between macros without over-constraining RTLMP.
-    "DIE_AREA": "0 0 3500 3500",
-    "CORE_AREA": "10 10 3490 3490",
-    "PLACE_PINS_ARGS": "-min_distance 20 -min_distance_in_tracks",
-    "RTLMP_MIN_CHANNEL_SIZE": "50 50",  # was MACRO_PLACE_HALO 25 25 (halo x,y ~ channel 2x,2y)
+    # 2026-12-18: utilization-driven floorplan (was a fixed 3500x3500 um
+    # die, 9.1 % utilized). Its tuning history (MPL-0040 at util 35/25,
+    # MPL-0065 at DIE 2500, PDN-0179 at halo 6) predates the byte-mask
+    # macro rebind (560 -> 22 macros). Util 35 for nangate45's coarser
+    # pitch; pins at 10 tracks because 20 overflows the util-sized
+    # perimeter (PPL-0024: 1389 pins need 7778 um vs 7053 um). Same config
+    # as the 2026-11-17 experiment (411f83f8), reverted then only to finish
+    # the upgrade validation first.
+    "CORE_UTILIZATION": "35",
+    "CORE_ASPECT_RATIO": "1",
+    "RTLMP_MIN_CHANNEL_SIZE": "50 50",
+    "PLACE_PINS_ARGS": "-min_distance 10 -min_distance_in_tracks",
     "PLACE_DENSITY_LB_ADDON": "0.10",
 })
 

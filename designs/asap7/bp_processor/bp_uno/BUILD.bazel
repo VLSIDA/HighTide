@@ -4,8 +4,11 @@ load("//designs/src/bp_processor:defs.bzl", "BP_COMMON_ARGS")
 _ARGS = dict(BP_COMMON_ARGS)
 
 _ARGS.update({
-    "DIE_AREA": "0 0 900 900",
-    "CORE_AREA": "10 10 890 890",
+    # 2026-12-18: utilization-driven floorplan (was a fixed 900x900 um die,
+    # 22.5 % utilized). Util 40 as in the 2026-11-17 experiment (7248a4be),
+    # reverted then only to finish the upgrade validation first.
+    "CORE_UTILIZATION": "40",
+    "CORE_ASPECT_RATIO": "1",
     "PLACE_PINS_ARGS": "-min_distance 20 -min_distance_in_tracks",
     "RTLMP_MIN_CHANNEL_SIZE": "12 12",  # was MACRO_PLACE_HALO 6 6 (halo x,y ~ channel 2x,2y)
     "PLACE_DENSITY_LB_ADDON": "0.10",

@@ -271,3 +271,17 @@ hold repair needed only 2766 buffers at margin 0.
 - The earlier run missed hold by −4.43 ns on a spurious gated-clock path through the CLINT timer clock mux. `7039425f` false-paths the mux select and `rt_clk_i` (both platforms' SDCs).
 - NRP `_final` at the 9.0 ns clock (`c8dfe27`, includes `7039425f`) meets the target: setup WS 0 (TNS 0, 0 setup violators), hold WS **−85.4 ps** (TNS −3.15 ns, 141 violators), period_min 6.74 ns (Fmax 148 MHz), power 860 mW. Hold is within the target but has only 15 ps of margin. The report also lists 1944 max-cap and 146 max-slew violations, which are not part of the slack target.
 - Not tightened yet: 9.0 / 6.74 = 1.34, so ~7.4 ns is the next step if the clock is pushed.
+
+## bp_uno asap7 / nangate45: utilization-driven dies (2026-12-18)
+
+Both still ran the fixed dies sized for the pre-rebind 560-macro netlist:
+asap7 900 x 900 um at 22.5 % utilization, nangate45 3500 x 3500 um at 9.1 %
+(26Q4 rows). The nangate45 die's tuning history (MPL-0040 at util 35/25,
+MPL-0065 at a 2500 um die, PDN-0179 at halo 6) was all on 560 macros; the
+netlist now has 22. Re-applied the 2026-11-17 experiment configs (7248a4be,
+411f83f8), which 72c5cfa4 reverted untested so the upgrade validation could
+finish first:
+- asap7: `CORE_UTILIZATION` 40, aspect 1, RTLMP channel 12 12 kept.
+- nangate45: `CORE_UTILIZATION` 35, aspect 1, RTLMP channel 50 50, pins at
+  10 tracks (20 overflows the util-sized perimeter, PPL-0024).
+Both rerun from floorplan on NRP.
