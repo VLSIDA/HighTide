@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="format-detection" content="telephone=no">
+  <title>HighTide — Build Results</title>
+  <link rel="icon" type="image/png" href="../../lighthouse.png">
+  <style>
+    :root {
+      --navy: #1b2a6b;
+      --navy-dark: #0f1a4a;
+      --yellow: #fdd835;
+      --yellow-glow: #fef9e7;
+      --sea-light: #81badd;
+      --sea-blue: #4a90d9;
+      --white: #ffffff;
+      --gray-50: #f8f9fa;
+      --gray-100: #e9ecef;
+      --gray-600: #6c757d;
+      --gray-800: #343a40;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      color: var(--gray-800);
+      line-height: 1.6;
+      background: var(--gray-50);
+    }
+
+    nav {
+      background: var(--navy-dark);
+      padding: 0.75rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    nav .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: var(--white);
+      font-weight: 700;
+      font-size: 1.25rem;
+    }
+
+    nav .brand img {
+      height: 36px;
+      width: 36px;
+      border-radius: 50%;
+    }
+
+    nav .links {
+      display: flex;
+      gap: 2rem;
+      list-style: none;
+    }
+
+    nav .links a {
+      color: var(--sea-light);
+      text-decoration: none;
+      font-size: 0.95rem;
+      font-weight: 500;
+      transition: color 0.2s;
+    }
+
+    nav .links a:hover { color: var(--yellow); }
+
+    .container {
+      width: 90%;
+      max-width: none;
+      margin: 0 auto;
+      padding: 2.5rem 0;
+    }
+
+    h1 {
+      font-size: 2rem;
+      color: var(--navy);
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      color: var(--gray-600);
+      font-size: 1.05rem;
+      margin-bottom: 2rem;
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+      margin-bottom: 2rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--white);
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+
+    thead { background: var(--navy); color: var(--white); }
+
+    th {
+      padding: 0.85rem 1rem;
+      text-align: right;
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+    }
+
+    th:hover { background: rgba(255, 255, 255, 0.08); }
+
+    th .unit {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: 0;
+      opacity: 0.7;
+      margin-top: 0.1rem;
+    }
+
+    th .sort-arrow {
+      display: inline-block;
+      margin-left: 0.3rem;
+      opacity: 0.35;
+      font-size: 0.7rem;
+    }
+
+    th.sort-asc .sort-arrow,
+    th.sort-desc .sort-arrow { opacity: 1; color: var(--yellow); }
+
+    th:first-child, th:nth-child(2) { text-align: left; }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      padding: 1rem 1.25rem;
+      background: var(--white);
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+      align-items: center;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .filter-group label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--gray-600);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .filter-toggle {
+      padding: 0.3rem 0.75rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      cursor: pointer;
+      border: 2px solid transparent;
+      background: var(--gray-100);
+      color: var(--gray-600);
+      transition: all 0.15s;
+    }
+
+    .filter-toggle.active.asap7 { background: #e3f2fd; color: #1565c0; border-color: #1565c0; }
+    .filter-toggle.active.nangate45 { background: #e8f5e9; color: #2e7d32; border-color: #2e7d32; }
+    .filter-toggle.active.sky130hd { background: #fff3e0; color: #e65100; border-color: #e65100; }
+    .filter-toggle.active.gt2n { background: #f3e5f5; color: #6a1b9a; border-color: #6a1b9a; }
+
+    .filter-input {
+      padding: 0.35rem 0.6rem;
+      border: 1px solid var(--gray-100);
+      border-radius: 4px;
+      font-size: 0.85rem;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+    }
+
+    .filter-input:focus { outline: 2px solid var(--sea-blue); border-color: var(--sea-blue); }
+
+    .filter-input.numeric { width: 7rem; }
+
+    .filter-reset {
+      margin-left: auto;
+      padding: 0.35rem 0.85rem;
+      border: 1px solid var(--gray-100);
+      background: var(--white);
+      border-radius: 4px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      color: var(--gray-600);
+    }
+
+    .filter-reset:hover { background: var(--gray-50); color: var(--navy); }
+
+    .row-count {
+      font-size: 0.85rem;
+      color: var(--gray-600);
+      margin-bottom: 1rem;
+    }
+
+    td {
+      padding: 0.7rem 1rem;
+      border-bottom: 1px solid var(--gray-100);
+      text-align: right;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 0.85rem;
+    }
+
+    td:first-child, td:nth-child(2) {
+      text-align: left;
+      font-family: inherit;
+      font-weight: 500;
+    }
+
+    tbody tr:hover { background: var(--yellow-glow); }
+
+    .platform-badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+    }
+
+    .badge-asap7 { background: #e3f2fd; color: #1565c0; }
+    .badge-nangate45 { background: #e8f5e9; color: #2e7d32; }
+    .badge-sky130hd { background: #fff3e0; color: #e65100; }
+    .badge-gt2n { background: #f3e5f5; color: #6a1b9a; }
+
+    .note {
+      color: var(--gray-600);
+      font-size: 0.85rem;
+      font-style: italic;
+    }
+
+    footer {
+      background: var(--navy-dark);
+      color: var(--sea-light);
+      padding: 2rem;
+      text-align: center;
+      font-size: 0.85rem;
+    }
+
+    footer a { color: var(--yellow); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <a href="../../index.html" class="brand">
+      <img src="../../lighthouse.png" alt="HighTide logo">
+      HighTide
+    </a>
+    <ul class="links">
+      <li><a href="../../index.html#motivation">Motivation</a></li>
+      <li><a href="../../index.html#designs">Designs</a></li>
+      <li><a href="gallery.html">Gallery</a></li>
+      <li><a href="index.html">Results</a></li>
+      <li><a href="../../index.html#ai-skills">AI Skills</a></li>
+      <li><a href="../../index.html#quickstart">Get Started</a></li>
+      <li><a href="https://github.com/VLSIDA/HighTide">GitHub</a></li>
+    </ul>
+  </nav>
+
+  <div class="container">
+    <div class="version-bar" style="display:flex;justify-content:flex-end;align-items:center;gap:.5rem;margin:.25rem 0 1rem;font-size:.9rem;">
+      <label for="version-select" style="color:var(--navy);font-weight:600;">Version</label>
+      <select id="version-select" onchange="if(this.value)location.href=this.value" style="padding:.35rem .6rem;border:1px solid var(--sea-light);border-radius:6px;background:#fff;color:var(--navy);font:inherit;cursor:pointer;">
+        <option value="../../results.html">main (latest)</option>
+        <option value="index.html" selected>26Q4</option>
+        <option value="../26Q3/index.html">26Q3</option>
+      </select>
+    </div>
+    <h1>Build Results</h1>
+    <p class="subtitle">
+      <strong>26Q4</strong> &mdash; tagged release on the 2026-11 toolchain
+      (bazel-orfs <code>805ffd6</code> / OpenROAD <code>687848dd</code> / yosys 0.68).
+      Lists only the (platform, design) pairs that reach <code>_final</code> at this tag; earlier
+      results remain in <a href="../26Q3/index.html">26Q3</a>.
+      QoR is read from each pair's final report (global-route report on gt2n, which has no RC extraction rules)
+      at the commit linked in the rightmost column.
+    </p>
+
+    <div class="filters">
+      <div class="filter-group">
+        <label>Platform</label>
+        <button class="filter-toggle asap7 active" data-platform="asap7">asap7</button>
+        <button class="filter-toggle nangate45 active" data-platform="nangate45">nangate45</button>
+        <button class="filter-toggle sky130hd active" data-platform="sky130hd">sky130hd</button>
+        <button class="filter-toggle gt2n active" data-platform="gt2n">gt2n</button>
+      </div>
+      <div class="filter-group">
+        <label>Design</label>
+        <input type="text" class="filter-input" id="design-filter" placeholder="filter by name…">
+      </div>
+      <div class="filter-group">
+        <label>Cells</label>
+        <input type="number" class="filter-input numeric" id="cells-min" placeholder="min">
+        <input type="number" class="filter-input numeric" id="cells-max" placeholder="max">
+      </div>
+      <button class="filter-reset" id="filter-reset">Reset</button>
+    </div>
+    <p class="row-count" id="row-count"></p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th data-sort="text" data-col="0">Platform<span class="sort-arrow">⇅</span></th>
+            <th data-sort="text" data-col="1">Design<span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="2">Die Area<span class="unit">μm²</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="3">Core Area<span class="unit">μm²</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="4">Inst Area<span class="unit">μm²</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="5">Util<span class="unit">%</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="6">Cells<span class="unit">count</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="7">Sequential<span class="unit">count</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="8">Combinational<span class="unit">count</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="9">Buf/Inv<span class="unit">count</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="10">Macros<span class="unit">count</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="11">IOs<span class="unit">count</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="12">Slack<span class="unit">ps</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="13">Skew<span class="unit">ps</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="14">Fmax<span class="unit">GHz</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="15">Power<span class="unit">mW</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="num" data-col="16">Clk Power<span class="unit">mW</span><span class="sort-arrow">⇅</span></th>
+            <th data-sort="text" data-col="17">Commit<span class="sort-arrow">⇅</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- RESULTS_START -->
+          <tr data-design="bp_uno" data-platform="asap7" data-commit="b88b81b9">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>bp_uno</td>
+            <td>810000.0</td>
+            <td>774039.0</td>
+            <td>51346.8</td>
+            <td>22.5</td>
+            <td>419758</td>
+            <td>39634</td>
+            <td>290166</td>
+            <td>89958</td>
+            <td>22</td>
+            <td>1391</td>
+            <td>17.26</td>
+            <td>122.92</td>
+            <td>0.31</td>
+            <td>64.152</td>
+            <td>20.393</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/b88b81b9">b88b81b9</a></td>
+          </tr>
+          <tr data-design="cnn" data-platform="asap7" data-commit="5b232d78">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>cnn</td>
+            <td>2732400.0</td>
+            <td>2718170.0</td>
+            <td>27397.3</td>
+            <td>62.9</td>
+            <td>171145</td>
+            <td>28453</td>
+            <td>105899</td>
+            <td>36793</td>
+            <td>65</td>
+            <td>367</td>
+            <td>64.59</td>
+            <td>669.21</td>
+            <td>0.52</td>
+            <td>231.061</td>
+            <td>29.303</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="coralnpu" data-platform="asap7" data-commit="5b232d78">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>coralnpu</td>
+            <td>215750.0</td>
+            <td>213766.0</td>
+            <td>21234.5</td>
+            <td>40.4</td>
+            <td>169445</td>
+            <td>10034</td>
+            <td>130172</td>
+            <td>29239</td>
+            <td>2</td>
+            <td>2955</td>
+            <td>41.32</td>
+            <td>90.27</td>
+            <td>0.21</td>
+            <td>14.446</td>
+            <td>3.171</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="eyeriss" data-platform="asap7" data-commit="5b232d78">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>eyeriss</td>
+            <td>423302.0</td>
+            <td>420429.0</td>
+            <td>41039.5</td>
+            <td>30.6</td>
+            <td>306028</td>
+            <td>45542</td>
+            <td>206025</td>
+            <td>54461</td>
+            <td>193</td>
+            <td>59</td>
+            <td>22.34</td>
+            <td>76.63</td>
+            <td>0.35</td>
+            <td>364.391</td>
+            <td>24.603</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="gemmini" data-platform="asap7" data-commit="5b232d78">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>gemmini</td>
+            <td>160266.0</td>
+            <td>158625.0</td>
+            <td>69088.3</td>
+            <td>43.6</td>
+            <td>647437</td>
+            <td>40000</td>
+            <td>329358</td>
+            <td>278079</td>
+            <td>0</td>
+            <td>2756</td>
+            <td>84.28</td>
+            <td>40.05</td>
+            <td>0.71</td>
+            <td>175.229</td>
+            <td>34.502</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="lfsr" data-platform="asap7" data-commit="4e90e6ac">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>lfsr</td>
+            <td>64.1</td>
+            <td>33.7</td>
+            <td>22.4</td>
+            <td>66.5</td>
+            <td>159</td>
+            <td>31</td>
+            <td>101</td>
+            <td>27</td>
+            <td>0</td>
+            <td>13</td>
+            <td>-35.56</td>
+            <td>4.25</td>
+            <td>1.36</td>
+            <td>0.095</td>
+            <td>0.030</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/4e90e6ac">4e90e6ac</a></td>
+          </tr>
+          <tr data-design="litedram" data-platform="asap7" data-commit="fb248d01">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>litedram</td>
+            <td>7533.2</td>
+            <td>7160.2</td>
+            <td>3311.6</td>
+            <td>46.3</td>
+            <td>24729</td>
+            <td>4442</td>
+            <td>16577</td>
+            <td>3710</td>
+            <td>0</td>
+            <td>568</td>
+            <td>46.26</td>
+            <td>16.94</td>
+            <td>1.00</td>
+            <td>12.681</td>
+            <td>4.680</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/fb248d01">fb248d01</a></td>
+          </tr>
+          <tr data-design="liteeth" data-platform="asap7" data-commit="d41cd3d0">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>liteeth</td>
+            <td>96110.1</td>
+            <td>94749.8</td>
+            <td>2951.1</td>
+            <td>82.8</td>
+            <td>20375</td>
+            <td>3295</td>
+            <td>12614</td>
+            <td>4466</td>
+            <td>5</td>
+            <td>295</td>
+            <td>11.58</td>
+            <td>98.12</td>
+            <td>2.04</td>
+            <td>37.839</td>
+            <td>4.650</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/d41cd3d0">d41cd3d0</a></td>
+          </tr>
+          <tr data-design="litepci" data-platform="asap7" data-commit="5b232d78">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>litepci</td>
+            <td>652447.0</td>
+            <td>648903.0</td>
+            <td>12074.5</td>
+            <td>75.5</td>
+            <td>75846</td>
+            <td>12730</td>
+            <td>44607</td>
+            <td>18509</td>
+            <td>21</td>
+            <td>875</td>
+            <td>1547.23</td>
+            <td>431.76</td>
+            <td>0.49</td>
+            <td>48.063</td>
+            <td>10.192</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="minimax" data-platform="asap7" data-commit="c321e0b9">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>minimax</td>
+            <td>4063.9</td>
+            <td>3096.6</td>
+            <td>2176.2</td>
+            <td>70.3</td>
+            <td>17627</td>
+            <td>2251</td>
+            <td>11471</td>
+            <td>3905</td>
+            <td>0</td>
+            <td>135</td>
+            <td>-134.12</td>
+            <td>14.87</td>
+            <td>0.97</td>
+            <td>6.428</td>
+            <td>2.790</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/c321e0b9">c321e0b9</a></td>
+          </tr>
+          <tr data-design="nyuzi" data-platform="asap7" data-commit="5b232d78">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>nyuzi</td>
+            <td>1176710.0</td>
+            <td>1171950.0</td>
+            <td>48731.1</td>
+            <td>65.6</td>
+            <td>378120</td>
+            <td>41852</td>
+            <td>216521</td>
+            <td>119747</td>
+            <td>55</td>
+            <td>286</td>
+            <td>464.98</td>
+            <td>345.30</td>
+            <td>0.33</td>
+            <td>161.215</td>
+            <td>28.045</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="partition_a" data-platform="asap7" data-commit="2ac0c2b2">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>partition_a</td>
+            <td>14850.8</td>
+            <td>14332.4</td>
+            <td>8906.3</td>
+            <td>62.1</td>
+            <td>66619</td>
+            <td>12120</td>
+            <td>43937</td>
+            <td>10562</td>
+            <td>0</td>
+            <td>365</td>
+            <td>199.32</td>
+            <td>41.82</td>
+            <td>1.05</td>
+            <td>22.394</td>
+            <td>5.711</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/2ac0c2b2">2ac0c2b2</a></td>
+          </tr>
+          <tr data-design="partition_c" data-platform="asap7" data-commit="5b232d78">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>partition_c</td>
+            <td>1647240.0</td>
+            <td>1641690.0</td>
+            <td>42925.7</td>
+            <td>30.6</td>
+            <td>263187</td>
+            <td>46452</td>
+            <td>148047</td>
+            <td>68688</td>
+            <td>65</td>
+            <td>799</td>
+            <td>261.89</td>
+            <td>267.49</td>
+            <td>0.43</td>
+            <td>49.099</td>
+            <td>20.175</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="partition_m" data-platform="asap7" data-commit="2ac0c2b2">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>partition_m</td>
+            <td>4247.4</td>
+            <td>3971.3</td>
+            <td>2261.9</td>
+            <td>57.0</td>
+            <td>19599</td>
+            <td>1616</td>
+            <td>10912</td>
+            <td>7071</td>
+            <td>0</td>
+            <td>359</td>
+            <td>100.18</td>
+            <td>20.31</td>
+            <td>0.71</td>
+            <td>5.279</td>
+            <td>1.178</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/2ac0c2b2">2ac0c2b2</a></td>
+          </tr>
+          <tr data-design="partition_o" data-platform="asap7" data-commit="5b232d78">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>partition_o</td>
+            <td>125251.0</td>
+            <td>123789.0</td>
+            <td>34650.3</td>
+            <td>42.3</td>
+            <td>235636</td>
+            <td>38483</td>
+            <td>155038</td>
+            <td>42115</td>
+            <td>17</td>
+            <td>1752</td>
+            <td>-57.38</td>
+            <td>78.58</td>
+            <td>2.37</td>
+            <td>67.061</td>
+            <td>20.233</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="partition_p" data-platform="asap7" data-commit="969668b5">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>partition_p</td>
+            <td>59444.3</td>
+            <td>58420.8</td>
+            <td>13539.2</td>
+            <td>47.4</td>
+            <td>105287</td>
+            <td>14623</td>
+            <td>60577</td>
+            <td>30087</td>
+            <td>6</td>
+            <td>709</td>
+            <td>-40.60</td>
+            <td>198.09</td>
+            <td>0.69</td>
+            <td>47.111</td>
+            <td>13.851</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/969668b5">969668b5</a></td>
+          </tr>
+          <tr data-design="sha3" data-platform="asap7" data-commit="3752cdad">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>sha3</td>
+            <td>3791.6</td>
+            <td>3534.8</td>
+            <td>2457.8</td>
+            <td>69.5</td>
+            <td>18136</td>
+            <td>1600</td>
+            <td>12904</td>
+            <td>3632</td>
+            <td>0</td>
+            <td>338</td>
+            <td>25.54</td>
+            <td>15.92</td>
+            <td>0.99</td>
+            <td>8.233</td>
+            <td>1.987</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/3752cdad">3752cdad</a></td>
+          </tr>
+          <tr data-design="snitch_cluster" data-platform="asap7" data-commit="5b232d78">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>snitch_cluster</td>
+            <td>2250000.0</td>
+            <td>2219840.0</td>
+            <td>215150.0</td>
+            <td>16.3</td>
+            <td>1535390</td>
+            <td>147649</td>
+            <td>1122669</td>
+            <td>265072</td>
+            <td>38</td>
+            <td>8577</td>
+            <td>-52.05</td>
+            <td>183.42</td>
+            <td>0.14</td>
+            <td>106.247</td>
+            <td>57.321</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="ternip" data-platform="asap7" data-commit="5b232d78">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>ternip</td>
+            <td>231505.0</td>
+            <td>229474.0</td>
+            <td>56889.4</td>
+            <td>71.9</td>
+            <td>419545</td>
+            <td>71708</td>
+            <td>267224</td>
+            <td>80613</td>
+            <td>9</td>
+            <td>1171</td>
+            <td>-12.17</td>
+            <td>198.13</td>
+            <td>0.85</td>
+            <td>209.228</td>
+            <td>92.505</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="vortex" data-platform="asap7" data-commit="5b232d78">
+            <td><span class="platform-badge badge-asap7">asap7</span></td>
+            <td>vortex</td>
+            <td>253366.0</td>
+            <td>251202.0</td>
+            <td>27842.1</td>
+            <td>57.0</td>
+            <td>205649</td>
+            <td>33042</td>
+            <td>129380</td>
+            <td>43227</td>
+            <td>24</td>
+            <td>455</td>
+            <td>32.56</td>
+            <td>118.46</td>
+            <td>0.73</td>
+            <td>143.481</td>
+            <td>37.803</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="bp_quad" data-platform="nangate45" data-commit="7039425f">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>bp_quad</td>
+            <td>25000000.0</td>
+            <td>24791900.0</td>
+            <td>3870130.0</td>
+            <td>24.1</td>
+            <td>2577207</td>
+            <td>339842</td>
+            <td>1807496</td>
+            <td>429869</td>
+            <td>88</td>
+            <td>3199</td>
+            <td>0.00</td>
+            <td>282.34</td>
+            <td>0.15</td>
+            <td>859.677</td>
+            <td>232.580</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/7039425f">7039425f</a></td>
+          </tr>
+          <tr data-design="bp_uno" data-platform="nangate45" data-commit="b88b81b9">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>bp_uno</td>
+            <td>12250000.0</td>
+            <td>12101500.0</td>
+            <td>580439.0</td>
+            <td>9.1</td>
+            <td>426767</td>
+            <td>39634</td>
+            <td>307339</td>
+            <td>79794</td>
+            <td>22</td>
+            <td>1391</td>
+            <td>287.79</td>
+            <td>200.76</td>
+            <td>0.20</td>
+            <td>233.692</td>
+            <td>59.570</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/b88b81b9">b88b81b9</a></td>
+          </tr>
+          <tr data-design="cnn" data-platform="nangate45" data-commit="5b232d78">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>cnn</td>
+            <td>49000000.0</td>
+            <td>48931400.0</td>
+            <td>344141.0</td>
+            <td>18.9</td>
+            <td>179487</td>
+            <td>26891</td>
+            <td>116980</td>
+            <td>35616</td>
+            <td>65</td>
+            <td>367</td>
+            <td>432.46</td>
+            <td>704.91</td>
+            <td>0.37</td>
+            <td>1132.600</td>
+            <td>66.730</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="coralnpu" data-platform="nangate45" data-commit="8fdb02b3">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>coralnpu</td>
+            <td>1249860.0</td>
+            <td>1243310.0</td>
+            <td>243925.0</td>
+            <td>40.4</td>
+            <td>149843</td>
+            <td>9990</td>
+            <td>114797</td>
+            <td>25056</td>
+            <td>2</td>
+            <td>2955</td>
+            <td>-85.65</td>
+            <td>125.52</td>
+            <td>0.11</td>
+            <td>53.677</td>
+            <td>6.137</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/8fdb02b3">8fdb02b3</a></td>
+          </tr>
+          <tr data-design="eyeriss" data-platform="nangate45" data-commit="0b88d9ad">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>eyeriss</td>
+            <td>8419600.0</td>
+            <td>8402460.0</td>
+            <td>558439.0</td>
+            <td>38.4</td>
+            <td>300951</td>
+            <td>50435</td>
+            <td>204320</td>
+            <td>46196</td>
+            <td>193</td>
+            <td>59</td>
+            <td>219.31</td>
+            <td>142.62</td>
+            <td>0.23</td>
+            <td>626.618</td>
+            <td>65.846</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/0b88d9ad">0b88d9ad</a></td>
+          </tr>
+          <tr data-design="floonoc" data-platform="nangate45" data-commit="b88b81b9">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>floonoc</td>
+            <td>11946300.0</td>
+            <td>11930100.0</td>
+            <td>2792650.0</td>
+            <td>56.7</td>
+            <td>1154915</td>
+            <td>278482</td>
+            <td>629194</td>
+            <td>247239</td>
+            <td>16</td>
+            <td>6397</td>
+            <td>1357.60</td>
+            <td>257.47</td>
+            <td>0.38</td>
+            <td>1615.300</td>
+            <td>384.290</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/b88b81b9">b88b81b9</a></td>
+          </tr>
+          <tr data-design="gemmini" data-platform="nangate45" data-commit="b88b81b9">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>gemmini</td>
+            <td>2124480.0</td>
+            <td>2117020.0</td>
+            <td>922926.0</td>
+            <td>43.6</td>
+            <td>368041</td>
+            <td>40000</td>
+            <td>296963</td>
+            <td>31078</td>
+            <td>0</td>
+            <td>2756</td>
+            <td>100.72</td>
+            <td>42.10</td>
+            <td>0.35</td>
+            <td>347.024</td>
+            <td>68.625</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/b88b81b9">b88b81b9</a></td>
+          </tr>
+          <tr data-design="lfsr" data-platform="nangate45" data-commit="4e90e6ac">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>lfsr</td>
+            <td>1452.0</td>
+            <td>1256.8</td>
+            <td>281.4</td>
+            <td>22.4</td>
+            <td>123</td>
+            <td>31</td>
+            <td>71</td>
+            <td>21</td>
+            <td>0</td>
+            <td>13</td>
+            <td>39.39</td>
+            <td>1.11</td>
+            <td>3.22</td>
+            <td>1.027</td>
+            <td>0.349</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/4e90e6ac">4e90e6ac</a></td>
+          </tr>
+          <tr data-design="litedram" data-platform="nangate45" data-commit="fb248d01">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>litedram</td>
+            <td>45118.0</td>
+            <td>44129.4</td>
+            <td>40443.2</td>
+            <td>91.6</td>
+            <td>17843</td>
+            <td>4442</td>
+            <td>11175</td>
+            <td>2226</td>
+            <td>0</td>
+            <td>568</td>
+            <td>139.53</td>
+            <td>9.31</td>
+            <td>0.54</td>
+            <td>27.961</td>
+            <td>8.966</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/fb248d01">fb248d01</a></td>
+          </tr>
+          <tr data-design="liteeth" data-platform="nangate45" data-commit="18e270d4">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>liteeth</td>
+            <td>473221.0</td>
+            <td>468965.0</td>
+            <td>34653.7</td>
+            <td>70.6</td>
+            <td>18990</td>
+            <td>3295</td>
+            <td>12841</td>
+            <td>2854</td>
+            <td>5</td>
+            <td>295</td>
+            <td>209.30</td>
+            <td>54.52</td>
+            <td>1.35</td>
+            <td>114.273</td>
+            <td>8.757</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/18e270d4">18e270d4</a></td>
+          </tr>
+          <tr data-design="litepci" data-platform="nangate45" data-commit="8fdb02b3">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>litepci</td>
+            <td>4170790.0</td>
+            <td>4161250.0</td>
+            <td>125750.0</td>
+            <td>60.4</td>
+            <td>61047</td>
+            <td>12731</td>
+            <td>36880</td>
+            <td>11436</td>
+            <td>21</td>
+            <td>875</td>
+            <td>5831.53</td>
+            <td>540.03</td>
+            <td>0.24</td>
+            <td>241.271</td>
+            <td>8.945</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/8fdb02b3">8fdb02b3</a></td>
+          </tr>
+          <tr data-design="minimax" data-platform="nangate45" data-commit="c321e0b9">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>minimax</td>
+            <td>50057.4</td>
+            <td>44408.7</td>
+            <td>27605.5</td>
+            <td>62.2</td>
+            <td>15487</td>
+            <td>2251</td>
+            <td>11210</td>
+            <td>2026</td>
+            <td>0</td>
+            <td>135</td>
+            <td>9.46</td>
+            <td>22.60</td>
+            <td>0.63</td>
+            <td>18.975</td>
+            <td>6.235</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/c321e0b9">c321e0b9</a></td>
+          </tr>
+          <tr data-design="nyuzi" data-platform="nangate45" data-commit="7b9cdc01">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>nyuzi</td>
+            <td>8616750.0</td>
+            <td>8603130.0</td>
+            <td>598024.0</td>
+            <td>57.5</td>
+            <td>373445</td>
+            <td>41784</td>
+            <td>239084</td>
+            <td>92577</td>
+            <td>55</td>
+            <td>286</td>
+            <td>124.67</td>
+            <td>650.10</td>
+            <td>0.28</td>
+            <td>1051.220</td>
+            <td>73.327</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/7b9cdc01">7b9cdc01</a></td>
+          </tr>
+          <tr data-design="partition_a" data-platform="nangate45" data-commit="969668b5">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>partition_a</td>
+            <td>262503.0</td>
+            <td>259972.0</td>
+            <td>113859.0</td>
+            <td>43.8</td>
+            <td>56146</td>
+            <td>11545</td>
+            <td>28632</td>
+            <td>15969</td>
+            <td>0</td>
+            <td>365</td>
+            <td>85.61</td>
+            <td>380.28</td>
+            <td>0.63</td>
+            <td>56.547</td>
+            <td>21.291</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/969668b5">969668b5</a></td>
+          </tr>
+          <tr data-design="partition_c" data-platform="nangate45" data-commit="eb822da9">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>partition_c</td>
+            <td>9647450.0</td>
+            <td>9629350.0</td>
+            <td>474211.0</td>
+            <td>30.6</td>
+            <td>227693</td>
+            <td>45815</td>
+            <td>117489</td>
+            <td>64389</td>
+            <td>65</td>
+            <td>799</td>
+            <td>704.28</td>
+            <td>252.13</td>
+            <td>0.31</td>
+            <td>193.354</td>
+            <td>54.859</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/eb822da9">eb822da9</a></td>
+          </tr>
+          <tr data-design="partition_m" data-platform="nangate45" data-commit="2ac0c2b2">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>partition_m</td>
+            <td>58385.1</td>
+            <td>56977.2</td>
+            <td>28988.1</td>
+            <td>50.9</td>
+            <td>12953</td>
+            <td>1616</td>
+            <td>9950</td>
+            <td>1387</td>
+            <td>0</td>
+            <td>359</td>
+            <td>295.31</td>
+            <td>21.69</td>
+            <td>0.52</td>
+            <td>14.616</td>
+            <td>3.073</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/2ac0c2b2">2ac0c2b2</a></td>
+          </tr>
+          <tr data-design="partition_o" data-platform="nangate45" data-commit="2ac0c2b2">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>partition_o</td>
+            <td>1823900.0</td>
+            <td>1815810.0</td>
+            <td>406066.0</td>
+            <td>36.1</td>
+            <td>192976</td>
+            <td>37874</td>
+            <td>119160</td>
+            <td>35942</td>
+            <td>17</td>
+            <td>1752</td>
+            <td>8.97</td>
+            <td>179.44</td>
+            <td>1.71</td>
+            <td>127.092</td>
+            <td>38.013</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/2ac0c2b2">2ac0c2b2</a></td>
+          </tr>
+          <tr data-design="partition_p" data-platform="nangate45" data-commit="2ac0c2b2">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>partition_p</td>
+            <td>731384.0</td>
+            <td>727191.0</td>
+            <td>148457.0</td>
+            <td>35.7</td>
+            <td>69992</td>
+            <td>14024</td>
+            <td>44121</td>
+            <td>11847</td>
+            <td>6</td>
+            <td>709</td>
+            <td>58.34</td>
+            <td>187.65</td>
+            <td>0.51</td>
+            <td>124.641</td>
+            <td>31.022</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/2ac0c2b2">2ac0c2b2</a></td>
+          </tr>
+          <tr data-design="sha3" data-platform="nangate45" data-commit="b88b81b9">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>sha3</td>
+            <td>59477.5</td>
+            <td>58196.5</td>
+            <td>26588.0</td>
+            <td>45.7</td>
+            <td>16932</td>
+            <td>1600</td>
+            <td>12807</td>
+            <td>2525</td>
+            <td>0</td>
+            <td>338</td>
+            <td>329.10</td>
+            <td>24.31</td>
+            <td>0.57</td>
+            <td>21.371</td>
+            <td>3.973</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/b88b81b9">b88b81b9</a></td>
+          </tr>
+          <tr data-design="snitch_cluster" data-platform="nangate45" data-commit="e9022d3d">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>snitch_cluster</td>
+            <td>10550800.0</td>
+            <td>10533800.0</td>
+            <td>2421390.0</td>
+            <td>30.8</td>
+            <td>1295693</td>
+            <td>147412</td>
+            <td>945221</td>
+            <td>203060</td>
+            <td>38</td>
+            <td>8577</td>
+            <td>5974.86</td>
+            <td>253.80</td>
+            <td>0.08</td>
+            <td>249.714</td>
+            <td>60.530</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/e9022d3d">e9022d3d</a></td>
+          </tr>
+          <tr data-design="ternip" data-platform="nangate45" data-commit="3453b447">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>ternip</td>
+            <td>1592830.0</td>
+            <td>1585700.0</td>
+            <td>682748.0</td>
+            <td>71.1</td>
+            <td>311026</td>
+            <td>71708</td>
+            <td>197026</td>
+            <td>42292</td>
+            <td>9</td>
+            <td>1171</td>
+            <td>33.90</td>
+            <td>136.95</td>
+            <td>0.55</td>
+            <td>589.217</td>
+            <td>159.846</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/3453b447">3453b447</a></td>
+          </tr>
+          <tr data-design="vortex" data-platform="nangate45" data-commit="034c7cc2">
+            <td><span class="platform-badge badge-nangate45">nangate45</span></td>
+            <td>vortex</td>
+            <td>2651620.0</td>
+            <td>2643240.0</td>
+            <td>336167.0</td>
+            <td>35.5</td>
+            <td>149304</td>
+            <td>33042</td>
+            <td>95531</td>
+            <td>20731</td>
+            <td>24</td>
+            <td>455</td>
+            <td>227.80</td>
+            <td>129.44</td>
+            <td>0.45</td>
+            <td>357.462</td>
+            <td>65.148</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/034c7cc2">034c7cc2</a></td>
+          </tr>
+          <tr data-design="bp_uno" data-platform="sky130hd" data-commit="b88b81b9">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>bp_uno</td>
+            <td>41577300.0</td>
+            <td>41532900.0</td>
+            <td>3469340.0</td>
+            <td>27.2</td>
+            <td>358905</td>
+            <td>39634</td>
+            <td>248315</td>
+            <td>70956</td>
+            <td>22</td>
+            <td>1391</td>
+            <td>5803.21</td>
+            <td>705.89</td>
+            <td>0.04</td>
+            <td>145.665</td>
+            <td>61.400</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/b88b81b9">b88b81b9</a></td>
+          </tr>
+          <tr data-design="cnn" data-platform="sky130hd" data-commit="3bae75f3">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>cnn</td>
+            <td>64000000.0</td>
+            <td>63827200.0</td>
+            <td>2190690.0</td>
+            <td>44.2</td>
+            <td>155759</td>
+            <td>28359</td>
+            <td>108108</td>
+            <td>19292</td>
+            <td>65</td>
+            <td>367</td>
+            <td>342.56</td>
+            <td>1011.83</td>
+            <td>0.10</td>
+            <td>679.125</td>
+            <td>155.400</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/3bae75f3">3bae75f3</a></td>
+          </tr>
+          <tr data-design="coralnpu" data-platform="sky130hd" data-commit="9e714af3">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>coralnpu</td>
+            <td>26929600.0</td>
+            <td>26890900.0</td>
+            <td>1858170.0</td>
+            <td>22.4</td>
+            <td>158527</td>
+            <td>10054</td>
+            <td>116907</td>
+            <td>31566</td>
+            <td>2</td>
+            <td>2955</td>
+            <td>56.22</td>
+            <td>1691.39</td>
+            <td>0.03</td>
+            <td>80.898</td>
+            <td>22.930</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/9e714af3">9e714af3</a></td>
+          </tr>
+          <tr data-design="eyeriss" data-platform="sky130hd" data-commit="6e62e8b3">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>eyeriss</td>
+            <td>37528700.0</td>
+            <td>37475900.0</td>
+            <td>3372680.0</td>
+            <td>32.1</td>
+            <td>219481</td>
+            <td>48036</td>
+            <td>141444</td>
+            <td>30001</td>
+            <td>193</td>
+            <td>59</td>
+            <td>1134.75</td>
+            <td>916.32</td>
+            <td>0.04</td>
+            <td>601.183</td>
+            <td>106.000</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/6e62e8b3">6e62e8b3</a></td>
+          </tr>
+          <tr data-design="floonoc" data-platform="sky130hd" data-commit="2c7ecc10">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>floonoc</td>
+            <td>83605800.0</td>
+            <td>83542500.0</td>
+            <td>16162700.0</td>
+            <td>34.0</td>
+            <td>1232774</td>
+            <td>278446</td>
+            <td>763238</td>
+            <td>191090</td>
+            <td>16</td>
+            <td>6397</td>
+            <td>4693.85</td>
+            <td>602.34</td>
+            <td>0.07</td>
+            <td>1741.070</td>
+            <td>746.001</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/2c7ecc10">2c7ecc10</a></td>
+          </tr>
+          <tr data-design="gemmini" data-platform="sky130hd" data-commit="b88b81b9">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>gemmini</td>
+            <td>14434200.0</td>
+            <td>14406700.0</td>
+            <td>4803970.0</td>
+            <td>33.3</td>
+            <td>319293</td>
+            <td>40000</td>
+            <td>256231</td>
+            <td>23062</td>
+            <td>0</td>
+            <td>2756</td>
+            <td>403.52</td>
+            <td>213.23</td>
+            <td>0.08</td>
+            <td>505.182</td>
+            <td>144.000</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/b88b81b9">b88b81b9</a></td>
+          </tr>
+          <tr data-design="lfsr" data-platform="sky130hd" data-commit="4e90e6ac">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>lfsr</td>
+            <td>3229.1</td>
+            <td>2805.2</td>
+            <td>1340.0</td>
+            <td>47.8</td>
+            <td>124</td>
+            <td>31</td>
+            <td>71</td>
+            <td>22</td>
+            <td>0</td>
+            <td>13</td>
+            <td>94.60</td>
+            <td>10.54</td>
+            <td>0.77</td>
+            <td>1.838</td>
+            <td>0.708</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/4e90e6ac">4e90e6ac</a></td>
+          </tr>
+          <tr data-design="litedram" data-platform="sky130hd" data-commit="fb248d01">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>litedram</td>
+            <td>302143.0</td>
+            <td>297535.0</td>
+            <td>201864.0</td>
+            <td>67.8</td>
+            <td>11373</td>
+            <td>4442</td>
+            <td>5133</td>
+            <td>1798</td>
+            <td>0</td>
+            <td>568</td>
+            <td>2079.16</td>
+            <td>72.93</td>
+            <td>0.13</td>
+            <td>40.663</td>
+            <td>17.550</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/fb248d01">fb248d01</a></td>
+          </tr>
+          <tr data-design="liteeth" data-platform="sky130hd" data-commit="5c58ca05">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>liteeth</td>
+            <td>7863970.0</td>
+            <td>7837310.0</td>
+            <td>216835.0</td>
+            <td>64.4</td>
+            <td>15781</td>
+            <td>3295</td>
+            <td>10494</td>
+            <td>1992</td>
+            <td>5</td>
+            <td>295</td>
+            <td>2770.54</td>
+            <td>881.79</td>
+            <td>0.24</td>
+            <td>68.567</td>
+            <td>20.070</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5c58ca05">5c58ca05</a></td>
+          </tr>
+          <tr data-design="litepci" data-platform="sky130hd" data-commit="5b232d78">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>litepci</td>
+            <td>94808800.0</td>
+            <td>94737900.0</td>
+            <td>2029380.0</td>
+            <td>25.6</td>
+            <td>57485</td>
+            <td>12366</td>
+            <td>27781</td>
+            <td>17338</td>
+            <td>21</td>
+            <td>875</td>
+            <td>6014.61</td>
+            <td>3229.00</td>
+            <td>0.07</td>
+            <td>209.511</td>
+            <td>98.100</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="minimax" data-platform="sky130hd" data-commit="c321e0b9">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>minimax</td>
+            <td>300244.0</td>
+            <td>273382.0</td>
+            <td>125653.0</td>
+            <td>46.0</td>
+            <td>6915</td>
+            <td>2251</td>
+            <td>3467</td>
+            <td>1197</td>
+            <td>0</td>
+            <td>135</td>
+            <td>-7.81</td>
+            <td>83.85</td>
+            <td>0.12</td>
+            <td>25.148</td>
+            <td>10.730</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/c321e0b9">c321e0b9</a></td>
+          </tr>
+          <tr data-design="partition_a" data-platform="sky130hd" data-commit="2ac0c2b2">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>partition_a</td>
+            <td>1233150.0</td>
+            <td>1223230.0</td>
+            <td>594871.0</td>
+            <td>48.6</td>
+            <td>35070</td>
+            <td>12120</td>
+            <td>18039</td>
+            <td>4911</td>
+            <td>0</td>
+            <td>365</td>
+            <td>1102.83</td>
+            <td>242.53</td>
+            <td>0.15</td>
+            <td>87.414</td>
+            <td>38.600</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/2ac0c2b2">2ac0c2b2</a></td>
+          </tr>
+          <tr data-design="partition_c" data-platform="sky130hd" data-commit="dd475629">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>partition_c</td>
+            <td>128887000.0</td>
+            <td>128798000.0</td>
+            <td>5337430.0</td>
+            <td>27.0</td>
+            <td>288581</td>
+            <td>54082</td>
+            <td>153005</td>
+            <td>81494</td>
+            <td>65</td>
+            <td>799</td>
+            <td>952.08</td>
+            <td>2522.70</td>
+            <td>0.08</td>
+            <td>288.649</td>
+            <td>169.500</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/dd475629">dd475629</a></td>
+          </tr>
+          <tr data-design="partition_m" data-platform="sky130hd" data-commit="2ac0c2b2">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>partition_m</td>
+            <td>270717.0</td>
+            <td>266036.0</td>
+            <td>153041.0</td>
+            <td>57.5</td>
+            <td>11098</td>
+            <td>1648</td>
+            <td>8532</td>
+            <td>918</td>
+            <td>0</td>
+            <td>359</td>
+            <td>1225.96</td>
+            <td>121.08</td>
+            <td>0.11</td>
+            <td>17.809</td>
+            <td>6.660</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/2ac0c2b2">2ac0c2b2</a></td>
+          </tr>
+          <tr data-design="partition_o" data-platform="sky130hd" data-commit="5b232d78">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>partition_o</td>
+            <td>15790100.0</td>
+            <td>15759500.0</td>
+            <td>2565300.0</td>
+            <td>23.5</td>
+            <td>182873</td>
+            <td>39208</td>
+            <td>113428</td>
+            <td>30237</td>
+            <td>17</td>
+            <td>1752</td>
+            <td>542.50</td>
+            <td>1433.09</td>
+            <td>0.39</td>
+            <td>185.132</td>
+            <td>88.800</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="partition_p" data-platform="sky130hd" data-commit="5b232d78">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>partition_p</td>
+            <td>6070040.0</td>
+            <td>6051300.0</td>
+            <td>969253.0</td>
+            <td>31.0</td>
+            <td>65237</td>
+            <td>15124</td>
+            <td>40494</td>
+            <td>9619</td>
+            <td>6</td>
+            <td>709</td>
+            <td>570.28</td>
+            <td>964.57</td>
+            <td>0.10</td>
+            <td>106.338</td>
+            <td>49.800</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/5b232d78">5b232d78</a></td>
+          </tr>
+          <tr data-design="sha3" data-platform="sky130hd" data-commit="b88b81b9">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>sha3</td>
+            <td>417723.0</td>
+            <td>413101.0</td>
+            <td>157505.0</td>
+            <td>38.1</td>
+            <td>16870</td>
+            <td>1600</td>
+            <td>12946</td>
+            <td>2324</td>
+            <td>0</td>
+            <td>338</td>
+            <td>860.77</td>
+            <td>86.51</td>
+            <td>0.11</td>
+            <td>33.787</td>
+            <td>9.390</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/b88b81b9">b88b81b9</a></td>
+          </tr>
+          <tr data-design="ternip" data-platform="sky130hd" data-commit="ffc939da">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>ternip</td>
+            <td>15329600.0</td>
+            <td>15285200.0</td>
+            <td>3549420.0</td>
+            <td>68.2</td>
+            <td>222056</td>
+            <td>71708</td>
+            <td>122714</td>
+            <td>27634</td>
+            <td>9</td>
+            <td>1171</td>
+            <td>2012.82</td>
+            <td>521.85</td>
+            <td>0.10</td>
+            <td>568.938</td>
+            <td>237.000</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/ffc939da">ffc939da</a></td>
+          </tr>
+          <tr data-design="vortex" data-platform="sky130hd" data-commit="eba0aefc">
+            <td><span class="platform-badge badge-sky130hd">sky130hd</span></td>
+            <td>vortex</td>
+            <td>18504800.0</td>
+            <td>18476100.0</td>
+            <td>1912650.0</td>
+            <td>50.3</td>
+            <td>110823</td>
+            <td>33042</td>
+            <td>58803</td>
+            <td>18978</td>
+            <td>24</td>
+            <td>455</td>
+            <td>-34.05</td>
+            <td>432.91</td>
+            <td>0.10</td>
+            <td>418.058</td>
+            <td>142.800</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/eba0aefc">eba0aefc</a></td>
+          </tr>
+          <tr data-design="bp_uno" data-platform="gt2n" data-commit="b88b81b9">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>bp_uno</td>
+            <td>299880.0</td>
+            <td>297599.0</td>
+            <td>197546.0</td>
+            <td>96.2</td>
+            <td>498147</td>
+            <td>39634</td>
+            <td>394622</td>
+            <td>63891</td>
+            <td>22</td>
+            <td>1391</td>
+            <td>75.71</td>
+            <td>143.08</td>
+            <td>0.24</td>
+            <td>46.340</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/b88b81b9">b88b81b9</a></td>
+          </tr>
+          <tr data-design="gemmini" data-platform="gt2n" data-commit="ac3508a0">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>gemmini</td>
+            <td>34611.4</td>
+            <td>33862.3</td>
+            <td>33862.3</td>
+            <td>100.0</td>
+            <td>915107</td>
+            <td>40000</td>
+            <td>810536</td>
+            <td>64571</td>
+            <td>0</td>
+            <td>2756</td>
+            <td>431.24</td>
+            <td>30.98</td>
+            <td>0.98</td>
+            <td>116.774</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/ac3508a0">ac3508a0</a></td>
+          </tr>
+          <tr data-design="lfsr" data-platform="gt2n" data-commit="6fefbd34">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>lfsr</td>
+            <td>26.8</td>
+            <td>10.0</td>
+            <td>10.0</td>
+            <td>100.0</td>
+            <td>208</td>
+            <td>31</td>
+            <td>132</td>
+            <td>45</td>
+            <td>0</td>
+            <td>13</td>
+            <td>17.26</td>
+            <td>4.73</td>
+            <td>7.01</td>
+            <td>0.265</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/6fefbd34">6fefbd34</a></td>
+          </tr>
+          <tr data-design="liteeth" data-platform="gt2n" data-commit="91727fe0">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>liteeth</td>
+            <td>91140.0</td>
+            <td>88536.1</td>
+            <td>30331.9</td>
+            <td>95.8</td>
+            <td>29218</td>
+            <td>3295</td>
+            <td>20727</td>
+            <td>5196</td>
+            <td>5</td>
+            <td>295</td>
+            <td>99.84</td>
+            <td>148.24</td>
+            <td>1.30</td>
+            <td>16.714</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/91727fe0">91727fe0</a></td>
+          </tr>
+          <tr data-design="minimax" data-platform="gt2n" data-commit="934f62f7">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>minimax</td>
+            <td>1896.2</td>
+            <td>1257.2</td>
+            <td>1257.2</td>
+            <td>100.0</td>
+            <td>20236</td>
+            <td>2251</td>
+            <td>16081</td>
+            <td>1904</td>
+            <td>0</td>
+            <td>135</td>
+            <td>1.82</td>
+            <td>16.65</td>
+            <td>1.29</td>
+            <td>3.988</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/934f62f7">934f62f7</a></td>
+          </tr>
+          <tr data-design="partition_a" data-platform="gt2n" data-commit="969668b5">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>partition_a</td>
+            <td>4504.7</td>
+            <td>4237.2</td>
+            <td>4237.2</td>
+            <td>100.0</td>
+            <td>101155</td>
+            <td>11545</td>
+            <td>65286</td>
+            <td>24324</td>
+            <td>0</td>
+            <td>365</td>
+            <td>77.21</td>
+            <td>188.90</td>
+            <td>1.22</td>
+            <td>11.927</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/969668b5">969668b5</a></td>
+          </tr>
+          <tr data-design="partition_c" data-platform="gt2n" data-commit="2098690f">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>partition_c</td>
+            <td>613541.0</td>
+            <td>610170.0</td>
+            <td>238512.0</td>
+            <td>93.4</td>
+            <td>369345</td>
+            <td>45815</td>
+            <td>255153</td>
+            <td>68377</td>
+            <td>65</td>
+            <td>799</td>
+            <td>-95.55</td>
+            <td>257.36</td>
+            <td>0.77</td>
+            <td>84.272</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/2098690f">2098690f</a></td>
+          </tr>
+          <tr data-design="partition_m" data-platform="gt2n" data-commit="2ac0c2b2">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>partition_m</td>
+            <td>1352.3</td>
+            <td>1205.4</td>
+            <td>1205.4</td>
+            <td>100.0</td>
+            <td>31424</td>
+            <td>1616</td>
+            <td>26461</td>
+            <td>3347</td>
+            <td>0</td>
+            <td>359</td>
+            <td>100.92</td>
+            <td>25.07</td>
+            <td>1.79</td>
+            <td>5.198</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/2ac0c2b2">2ac0c2b2</a></td>
+          </tr>
+          <tr data-design="partition_o" data-platform="gt2n" data-commit="e9022d3d">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>partition_o</td>
+            <td>54247.1</td>
+            <td>53293.1</td>
+            <td>37770.3</td>
+            <td>94.9</td>
+            <td>306204</td>
+            <td>37874</td>
+            <td>218821</td>
+            <td>49509</td>
+            <td>17</td>
+            <td>1752</td>
+            <td>117.05</td>
+            <td>123.80</td>
+            <td>1.00</td>
+            <td>30.175</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/e9022d3d">e9022d3d</a></td>
+          </tr>
+          <tr data-design="partition_p" data-platform="gt2n" data-commit="e9022d3d">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>partition_p</td>
+            <td>33239.1</td>
+            <td>32507.0</td>
+            <td>20258.7</td>
+            <td>93.7</td>
+            <td>131487</td>
+            <td>13896</td>
+            <td>86147</td>
+            <td>31444</td>
+            <td>6</td>
+            <td>709</td>
+            <td>36.82</td>
+            <td>39.76</td>
+            <td>0.64</td>
+            <td>22.953</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/e9022d3d">e9022d3d</a></td>
+          </tr>
+          <tr data-design="sha3" data-platform="gt2n" data-commit="b88b81b9">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>sha3</td>
+            <td>989.7</td>
+            <td>864.9</td>
+            <td>864.9</td>
+            <td>100.0</td>
+            <td>20657</td>
+            <td>1600</td>
+            <td>16960</td>
+            <td>2097</td>
+            <td>0</td>
+            <td>338</td>
+            <td>67.55</td>
+            <td>13.02</td>
+            <td>2.80</td>
+            <td>8.315</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/b88b81b9">b88b81b9</a></td>
+          </tr>
+          <tr data-design="snitch_cluster" data-platform="gt2n" data-commit="3944e8ac">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>snitch_cluster</td>
+            <td>308549.0</td>
+            <td>306266.0</td>
+            <td>184391.0</td>
+            <td>94.5</td>
+            <td>1937931</td>
+            <td>147251</td>
+            <td>1383645</td>
+            <td>407035</td>
+            <td>38</td>
+            <td>8577</td>
+            <td>473.93</td>
+            <td>445.13</td>
+            <td>0.18</td>
+            <td>133.475</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/3944e8ac">3944e8ac</a></td>
+          </tr>
+          <tr data-design="ternip" data-platform="gt2n" data-commit="501dfd25">
+            <td><span class="platform-badge badge-gt2n">gt2n</span></td>
+            <td>ternip</td>
+            <td>124105.0</td>
+            <td>122441.0</td>
+            <td>37779.6</td>
+            <td>94.2</td>
+            <td>564395</td>
+            <td>71708</td>
+            <td>404305</td>
+            <td>88382</td>
+            <td>9</td>
+            <td>1171</td>
+            <td>0.15</td>
+            <td>190.28</td>
+            <td>0.70</td>
+            <td>110.070</td>
+            <td>—</td>
+            <td><a href="https://github.com/VLSIDA/HighTide/commit/501dfd25">501dfd25</a></td>
+          </tr>
+          <!-- RESULTS_END -->
+        </tbody>
+      </table>
+    </div>
+
+    <p class="note">
+      This table is regenerated by the <code>/update-results</code> skill, which
+      fetches each row's cached <code>6_report.json</code> via
+      <code>./tools/fetch_cache.sh</code> and rebuilds the corresponding
+      <code>:&lt;design&gt;_gallery</code> target for the figure.
+    </p>
+  </div>
+
+  <footer>
+    <a href="../../index.html">Back to HighTide</a>
+  </footer>
+
+  <script>
+    (function () {
+      const tbody = document.querySelector('table tbody');
+      const allRows = Array.from(tbody.querySelectorAll('tr[data-design]'));
+      const platformBtns = document.querySelectorAll('.filter-toggle[data-platform]');
+      const designFilter = document.getElementById('design-filter');
+      const cellsMin = document.getElementById('cells-min');
+      const cellsMax = document.getElementById('cells-max');
+      const reset = document.getElementById('filter-reset');
+      const rowCount = document.getElementById('row-count');
+      const headers = document.querySelectorAll('th[data-sort]');
+
+      let sortCol = null;
+      let sortDir = 1;
+
+      function getCellValue(row, col, type) {
+        const cell = row.children[col];
+        const text = cell.textContent.trim();
+        if (type === 'num') {
+          const n = parseFloat(text.replace(/,/g, ''));
+          return Number.isNaN(n) ? -Infinity : n;
+        }
+        return text.toLowerCase();
+      }
+
+      function applyFilters() {
+        const activePlatforms = new Set(
+          Array.from(platformBtns).filter(b => b.classList.contains('active'))
+            .map(b => b.dataset.platform)
+        );
+        const nameQuery = designFilter.value.trim().toLowerCase();
+        const minCells = cellsMin.value === '' ? -Infinity : Number(cellsMin.value);
+        const maxCells = cellsMax.value === '' ?  Infinity : Number(cellsMax.value);
+
+        let visibleCount = 0;
+        for (const row of allRows) {
+          const platform = row.dataset.platform;
+          const design = row.dataset.design.toLowerCase();
+          const cells = parseFloat(row.children[6].textContent) || 0;
+          const visible =
+            activePlatforms.has(platform) &&
+            (nameQuery === '' || design.includes(nameQuery)) &&
+            cells >= minCells && cells <= maxCells;
+          row.style.display = visible ? '' : 'none';
+          if (visible) visibleCount++;
+        }
+        rowCount.textContent = `${visibleCount} of ${allRows.length} rows shown`;
+      }
+
+      function applySort() {
+        if (sortCol === null) return;
+        const type = headers[sortCol].dataset.sort;
+        const visibleRows = allRows.slice().sort((a, b) => {
+          const av = getCellValue(a, sortCol, type);
+          const bv = getCellValue(b, sortCol, type);
+          if (av < bv) return -1 * sortDir;
+          if (av > bv) return  1 * sortDir;
+          return 0;
+        });
+        for (const row of visibleRows) tbody.appendChild(row);
+      }
+
+      headers.forEach((h, idx) => {
+        h.addEventListener('click', () => {
+          if (sortCol === idx) {
+            sortDir *= -1;
+          } else {
+            sortCol = idx;
+            sortDir = 1;
+          }
+          headers.forEach(o => o.classList.remove('sort-asc', 'sort-desc'));
+          h.classList.add(sortDir === 1 ? 'sort-asc' : 'sort-desc');
+          h.querySelector('.sort-arrow').textContent = sortDir === 1 ? '▲' : '▼';
+          headers.forEach(o => {
+            if (o !== h) o.querySelector('.sort-arrow').textContent = '⇅';
+          });
+          applySort();
+        });
+      });
+
+      platformBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          btn.classList.toggle('active');
+          applyFilters();
+        });
+      });
+
+      [designFilter, cellsMin, cellsMax].forEach(el => {
+        el.addEventListener('input', applyFilters);
+      });
+
+      reset.addEventListener('click', () => {
+        platformBtns.forEach(b => b.classList.add('active'));
+        designFilter.value = '';
+        cellsMin.value = '';
+        cellsMax.value = '';
+        sortCol = null;
+        sortDir = 1;
+        headers.forEach(o => {
+          o.classList.remove('sort-asc', 'sort-desc');
+          o.querySelector('.sort-arrow').textContent = '⇅';
+        });
+        for (const row of allRows) tbody.appendChild(row);
+        applyFilters();
+      });
+
+      applyFilters();
+    })();
+  </script>
+
+</body>
+</html>
