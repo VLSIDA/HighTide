@@ -65,6 +65,8 @@ its macros with the new names after this lands.
 - **2026-12-07 — result on the clk_io_pct + io_latency_shift constraint (NRP, b68522e): finishes, setup regressed.** 6000 ps: setup WS −234.7 ps / TNS −860.7 ns, hold WS −16.1 ps, period_min 6235 ps (160 MHz; was +253 ps in 2026-07). Worst path is reg-to-reg (core 0 FPU multi-format lane → FP regfile), not IO; hold is a DMA-xbar spill register. With `SKIP_CTS_REPAIR_TIMING` and `SKIP_INCREMENTAL_REPAIR` both set, the result is whatever synthesis gives, and the SDC change re-ran synthesis. Next: clock to ~6.9 ns (period_min × 1.10), or retry timing repair on this pin. Pod sizing: the final stage needs >96 Gi (killed at 96, finished at 128).
 - **2026-12-16 — 6860 ps clock (period_min × 1.10): meets the −100 ps target.** NRP, a9a1802: setup WS **−52.0 ps** / TNS −2.67 ns, hold WS **+25.2 ps** / TNS 0, period_min 6912 ps (144.7 MHz). The final stage was OOM-killed at 96 Gi twice with route cached and finished at 160 Gi / 4 CPU (`k8s/design_resources.conf`; restore 16 CPU if route reruns). Open: 15 850 max-slew and 12 max-cap violations are reported; both repair passes are skipped, so nothing fixes them after CTS.
 
+- **2026-12-18 — die 1500 -> 1100 um.** The 26Q4 result (setup -52 ps, hold +25 ps) used 16.3 % of a 2.22 mm2 core: 0.215 mm2 of std cells and 0.146 mm2 of macros. 1100 um gives ~30 % utilization, std-cell density ~18 %; RTLMP re-places the macros. Reruns from floorplan.
+
 ## nangate45
 
 **Status**: **PASS on bazel-orfs 6c1bbca / OpenROAD b65c274c** (the 553c1c3 GP hang is resolved).

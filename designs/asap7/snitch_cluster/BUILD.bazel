@@ -34,8 +34,11 @@ hightide_design(
         "SYNTH_MEMORY_MAX_BITS": "8193",
         "SYNTH_HIERARCHICAL": "1",
         "SYNTH_ARGS": "-noshare",
-        "DIE_AREA": "0 0 1500 1500",
-        "CORE_AREA": "5 5 1495 1495",
+        # 2026-12-18: die 1500 -> 1100 um. At 1500 the core was 16.3 %
+        # utilized (0.215 mm2 std cells + 0.146 mm2 macros on 2.22 mm2);
+        # 1100 gives ~30 % (std-cell density ~18 %).
+        "DIE_AREA": "0 0 1100 1100",
+        "CORE_AREA": "5 5 1095 1095",
         "PLACE_DENSITY": "0.35",
         "RTLMP_MIN_CHANNEL_SIZE": "4 4",  # was MACRO_PLACE_HALO 2 2 (halo x,y ~ channel 2x,2y)
         "SKIP_CTS_REPAIR_TIMING": "1",
