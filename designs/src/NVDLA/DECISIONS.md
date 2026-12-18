@@ -378,6 +378,8 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 
 partitions a and m close on gt2n at 80-82 % utilization; partition_p sat at 45 (26Q4: setup +36.8 ps, hold +47.9 ps, GRT report). Raised to 60 as the first step; 6 macros, RTLMP channel 10 10 kept. Reruns from floorplan on NRP.
 
+NRP `_final` at 60 (`51262ba2`): die 33239 -> 25014 µm² (−25 %), GRT-report setup WS **+209.3 ps**, hold WS +49.4 ps, Fmax 701 MHz (was 640), power 23.1 mW. Setup improved because the macros sit closer to the logic. Next step 75 with `PLACE_DENSITY` 0.82 (partitions a/m pattern: density ~7 points above util).
+
 ### partition_a: repair_clock_inverters SEGV strip (2026-11 pin)
 
 First k8s run on the 2026-11 pin SEGV'd in CTS (Signal 11 right after
