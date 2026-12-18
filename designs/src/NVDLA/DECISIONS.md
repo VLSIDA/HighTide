@@ -380,7 +380,7 @@ partitions a and m close on gt2n at 80-82 % utilization; partition_p sat at 45 (
 
 NRP `_final` at 60 (`51262ba2`): die 33239 -> 25014 µm² (−25 %), GRT-report setup WS **+209.3 ps**, hold WS +49.4 ps, Fmax 701 MHz (was 640), power 23.1 mW. Setup improved because the macros sit closer to the logic. Next step 75 with `PLACE_DENSITY` 0.82 (partitions a/m pattern: density ~7 points above util).
 
-Utilization 75 (`9c66e24b`) failed at floorplan: `MPL-0065 The movable cells do not fit in the macro placement area` (die 14631 µm² of std-cell area at 75 %, with RTLMP's 10 µm channels around 6 macros). Next step 68 with density 0.75.
+Utilization 75 (`9c66e24b`) failed at floorplan: `MPL-0065 The movable cells do not fit in the macro placement area` (14631 µm² of synthesized cell area, with RTLMP 10 µm channels around 6 macros). Next step 68 with density 0.75.
 
 ### partition_a: repair_clock_inverters SEGV strip (2026-11 pin)
 
