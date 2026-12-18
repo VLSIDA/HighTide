@@ -388,3 +388,20 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 ## 2026-12-13 — sky130hd: hold margin for the −100 ps target (`5b232d78`)
 
 The previous `_final` closed setup but ended at hold −0.38 ns (TNS −9.99 ns). `HOLD_SLACK_MARGIN 0.4` (ns). NRP `_final`: setup WS **+6.01 ns** (TNS 0), hold WS **−16.6 ps** (one endpoint, TNS −16.6 ps), Fmax 71.5 MHz, power 209.5 mW. Within the −100 ps target.
+
+## 2026-12-18 — sky130hd: hand macro floorplan, die 95 -> 35.7 mm²
+
+`CORE_UTILIZATION 24` sized a 9737 µm square die (94.8 mm²) for 22.2 mm² of
+macros and 2.0 mm² of std cells; RTLMP piled the macros into one corner band
+and left most of the die empty. `macros.tcl` now places the 21 macros
+(20 fakeram + `pcie_us`) in four R0 rows on a 7061 x 5059 µm die (35.7 mm²):
+300 µm channels between rows, 150 µm margin to the core edge, at least 100 µm
+between macros in a row, the two 130w1024d macros spanning two rows.
+fakeram pins sit on all four edges (mostly N/S), so every channel faces pins
+on both sides; `pcie_us` has all 1303 pins on its N edge. `post_macro_place.tcl`
+cuts rows 10 µm around each macro (`cut_rows -halo_width_x/y 10`).
+`RTLMP_MIN_CHANNEL_SIZE` dropped (macros arrive placed).
+
+Local run through `_grt`: GRT converges (no GRT-0116), final usage 17.5 %
+(met1 21.9 %, met2 21.5 %), 21217 congested gcells reported, nearly all on
+met1/met2. GRT took 2 h 18 min. Detailed route on NRP.

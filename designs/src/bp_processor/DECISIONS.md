@@ -289,3 +289,9 @@ Both rerun from floorplan on NRP.
 ## gt2n — bp_uno: utilization 35 -> 45 (2026-12-18)
 
 PLACE_DENSITY 0.42 -> 0.52 to keep density ~7 points above utilization. BSPDN keeps M1/M2 free of followpins and stripes, so gt2n should route at a higher utilization than asap7 (bp_uno-asap7 moves to 40 the same day). 26Q4 baseline at 35: setup +75.7 ps, hold +3.0 ps (GRT report). Reruns from floorplan on NRP.
+
+### bp_uno-nangate45 result (NRP, 2026-12-18)
+
+`_final` on the utilization-35 die: 1763 x 1763 µm (3.11 mm²) vs 12.25 mm²
+(−75 %), utilization 34.9 % (std cells 21.6 %). Setup WS +0.619 ns, hold WS
+−5.3 ps, Fmax 214.1 MHz, power 211.8 mW. Within the −100 ps target.
