@@ -18,7 +18,9 @@ hightide_design(
     arguments = {
         "SYNTH_HIERARCHICAL": "1",
         "VERILOG_INCLUDE_DIRS": "bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/include bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/vlibs",
-        "CORE_UTILIZATION": "45",
+        # 2026-12-18: util 45 -> 60 (partitions a/m close at 80-82; 26Q4 at 45:
+        # setup +36.8 ps, hold +47.9 ps).
+        "CORE_UTILIZATION": "60",
         "MAX_ROUTING_LAYER": "M11",
         "MIN_CLK_ROUTING_LAYER": "M6",
         "RTLMP_MIN_CHANNEL_SIZE": "10 10",  # was MACRO_PLACE_HALO 5 5 (halo x,y ~ channel 2x,2y)

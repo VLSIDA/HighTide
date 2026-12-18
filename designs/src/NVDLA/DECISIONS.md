@@ -374,6 +374,10 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 - Cause: the clock tree carries 11–12 ns of insertion delay on a 15 ns clock (2.8 ns setup skew; CTS splits the clock into ~30 gated subtrees, plus a 3.7 ns delay-buffer chain on the root for macro/register latency balancing). RCX extraction gives ~8 % less clock delay than the GRT estimate (source latency 12.14 -> 11.22 ns at the same sink), so a few percent of RC mismatch moves hold by most of a nanosecond.
 - Margin 0.4 -> 1.0 ns. Setup has +0.89 ns at GRT, and hold repair does not accept setup violations. Shrinking the tree itself (CTS knobs around the gated subtrees) is the better fix, but at ~33 h per run, try it only if the margin misses.
 
+### partition_p: utilization 45 -> 60 (2026-12-18)
+
+partitions a and m close on gt2n at 80-82 % utilization; partition_p sat at 45 (26Q4: setup +36.8 ps, hold +47.9 ps, GRT report). Raised to 60 as the first step; 6 macros, RTLMP channel 10 10 kept. Reruns from floorplan on NRP.
+
 ### partition_a: repair_clock_inverters SEGV strip (2026-11 pin)
 
 First k8s run on the 2026-11 pin SEGV'd in CTS (Signal 11 right after
