@@ -199,6 +199,8 @@ Use `report_clock_min_period` from the finish report as the starting target, the
 
 **Set `TNS_END_PERCENT = 100`** in the design's `BUILD.bazel` `arguments` dict to ensure the flow tries hard to close timing.
 
+**Large dies: check the IO constraint before tightening.** If hold fails on input->register paths by about the clock insertion delay (or setup on register->output paths), no clock period fixes it — opt in to `designs/src/common/io_latency_shift.tcl` first (shared timing-analysis `(b)`, "IO paths failing by the clock insertion delay"). Changing the floorplan or clock later needs no edit: the helper re-measures at each CTS run.
+
 **Remember the util/clock coupling:** after tightening the clock significantly, re-check that the design still fits. CTS repair_timing inserts buffers that increase cell area. You may need to lower utilization when the clock gets aggressive.
 
 ### 3b. Watch for runtime blowup during clock tightening

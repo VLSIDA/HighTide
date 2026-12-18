@@ -68,7 +68,7 @@ Scale the clock period using the ratio derived in step 2. Keep the same clock na
 
 Use the standard SDC template matching the target platform's conventions (ns-based periods, `[expr $clk_period * $clk_io_pct]` for IO delays).
 
-**Important:** asap7 SDC files sometimes use fixed input/output delays (e.g., `set_input_delay 10`). For other platforms, use the `[expr $clk_period * $clk_io_pct]` pattern instead.
+**Important:** use the `[expr $clk_period * $clk_io_pct]` pattern for IO delays on every platform. No literal input/output delay values without a stated, derived justification in the SDC (the old asap7 `set_input_delay 10` convention was removed 2026-12-05). If IO paths fail hold/setup by about the clock insertion delay, opt in to `designs/src/common/io_latency_shift.tcl` (see shared/timing-analysis.md) — never hand-pick a latency as a `-min` input or negative output delay.
 
 ### 6. Create BUILD.bazel
 

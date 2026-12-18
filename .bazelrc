@@ -22,6 +22,17 @@ build --@openroad//:platform=gui
 #   build --remote_upload_local_results=true
 build --remote_cache=https://cache.hightide-benchmarks.dev
 build --remote_upload_local_results=false
+# Cache-key parity between local and k8s builds (2026-12-05). rules_python
+# replaces every __pycache__ in its hermetic interpreter repo with a symlink:
+# to a directory under a writable pycache root (XDG_CACHE_HOME, TMP, /tmp)
+# if it can create one, else to /dev/null. Pods get directories (empty, so
+# not action inputs); this shared machine had a /dev/null copy (from Bazel's
+# repo contents cache, 2026-11-06), which Bazel hashes as 100 empty-file
+# inputs on every action that runs the bundled Python - so no local stage
+# ever matched a pod-built cache entry. A relative pycache dir resolves
+# inside each Python repo, which is always writable, so both sides get
+# directory symlinks and the pods' existing keys are unchanged.
+common --repo_env=RULES_PYTHON_PYCACHE_DIR=.rules_python_pycache
 # Do NOT enable --remote_cache_compression against this endpoint: the Worker
 # stores bytes verbatim, and mixing zstd-compressed and raw clients on one
 # bucket corrupts reads.  Blobs over the 100 MB Worker PUT cap are published

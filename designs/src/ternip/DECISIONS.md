@@ -40,6 +40,44 @@ gt2n 117.39 × 73.44 µm. Expect a much larger design than the 2,399-flop
 numbers below, since logic downstream of the memories was likely pruned
 too; every platform needs re-closing and its old QoR is void.
 
+Re-close so far:
+- **nangate45**: closes unchanged at util 70 / 1.86 ns — setup WS +0.034 ns,
+  hold +0.027 ns, TNS 0; 71,708 flops, 9 macros, 197K comb cells; period_min
+  1.83 ns (548 MHz, vs 1.49 ns on the memoryless design).
+- **sky130hd — manual floorplan, utilization unchanged**: RTLMP at util 65
+  packed the 9 macros 20 µm apart (sky130 fakeram pins sit on all four edges:
+  N 67, S 128, W 37, E 36) and split the vector-register banks across the die
+  → GRT-0116 on met1/met2. Lowering util was the wrong fix (it was briefly
+  tried, `3e3a4fa1`, and reverted before it ran). `macros.tcl` now places banks
+  0–3 + the export buffer in a top row (R0) and banks 4–7 in a bottom row (MX),
+  all 128-pin S edges facing the middle band that holds the bank read mux;
+  200 µm channels, 100 µm outer margins; `tapcell.tcl` adds a 30 µm row-cut
+  halo per macro. Die 4400 × 3484 µm = the util-65 die's area (15.33 mm²),
+  made wider so no S edges face each other; PLACE_DENSITY back to 0.70.
+  **Closed 2026-11-25 (k8s, `8a6acf5`)**: `_final` at the unchanged 8.43 ns
+  clock with setup WS −0.37 ns, TNS −1.82 ns (accepted baseline, PPA done
+  separately), hold +0.030 ns; Fmax 113.7 MHz vs 125 MHz published
+  (−9 %); 71,708 flops, 9 macros, util 0.68, 0.80 W. Worst path is inside
+  the flop-array import buffer (`tmatmul.importvector.read_data_q2` →
+  `read_data_o`), not a macro path. Detailed route took ~16 h on 4 cores.
+- **gt2n — manual floorplan at the util-80 area**: at util 80 the 9 macros
+  are 63% of the core and RTLMP fails MPL-0003; the brief util 80 → 60
+  workaround (`9d7053c6`) let RTLMP place them but scattered the banks (bank
+  → read-mux max 321 µm, banks 0/1 and 3/5 with S edges 8 µm apart). Same
+  two-row layout as sky130hd: die 630.9 × 196.7 µm (124,107 µm² = the util-80
+  area; 3.2:1 because 5 macros must fit in a row), 8 µm channels, 40 µm
+  middle band; bank → mux max 208 µm. PLACE_DENSITY back to 0.85.
+- **asap7 — accepted baseline at the old 953 ps clock (2026-11-24, `0bd6b8e8`,
+  knobs unchanged; PPA done separately)**: closes to `_final` with setup WS
+  −102 ps, TNS −19.3 ns, hold +24 ps; 71,708 flops, 9 macros, 267K comb
+  cells, die 231,505 µm² (published memoryless build: 3,677 µm²), 235 mW.
+  System Fmax 0.948 GHz vs 1.17 GHz published (−19 %, matching nangate45's
+  −18 %: the real memory paths and datapath are back). RTLMP's placement is
+  reasonable here, unlike sky130hd: banks 0–3 down the left edge, 4–7 down
+  the right, export buffer top-right, datapath in the central column between
+  them, i.e. the bank-aware arrangement rotated 90°. For the PPA pass:
+  ~1,160 ps (1.1 × the ~1,054 ps achieved) closes it as is.
+
 ## SRAM macro rename to platform-neutral `fakeram_*` (2026-10)
 
 Renamed `fakeram7_512x16` → `fakeram_512x16` on all three platforms (same
@@ -70,6 +108,12 @@ All three platforms' cached results invalidate and rebuild.
 
 None — ternip closes with RTLMP placement.
 
+## sky130hd: −100 ps slack target (2026-12-13/14)
+- **2026-12-13 (`5b232d78`)**: clock 8.43 -> 9.4 ns (the last finish's reg2reg floor x 1.10) plus the `io_latency_shift` helper and its feedthrough add-on in `pre_cts.tcl` (the worst path was register -> output, −0.37 ns). Measured shift: inputs 3.43–3.79 ns (734 ports), outputs 3.51–3.73 ns (278 ports), 0 feedthrough outputs.
+- **NRP `_final` at 9.4 ns misses**: setup WS **−1.33 ns** (TNS −6.67 ns), hold WS +48 ps, period_min 10.73 ns (93 MHz), power 717 mW. Detailed route took 17.5 h. The failing path is reg2reg (`vector_registers…final_buffer_data_q[80]` -> `rms.parallel_squares[5]…opA_r[28]`). Global-route repair had it at +0.026 ns, so the 1.36 ns gap comes from routed parasitics. The delay sits in an inv_1 (1.43 ns) and an o21ai_1 (1.22 ns) whose inputs hang off two buf_16 repeaters driving 1.1 mm and 2.2 mm HPWL nets. The path also doubles back across the die: (3490,2957) -> buffer at (2639,3433) -> (3445,2048) µm.
+- **2026-12-14**: clock 9.4 -> 11.8 ns (routed period_min 10.73 x 1.10). Requeued.
+- **2026-12-15**: the 11.8 ns run (`ffc939da`) meets the target: setup WS **+2.01 ns** (TNS 0), hold WS **+102 ps** (TNS 0), period_min 9.79 ns (Fmax 102 MHz), power 569 mW. The ratio 11.8 / 9.79 = 1.21 leaves room to tighten toward ~10.8 ns later; the long-wire paths that missed at 9.4 ns no longer limit it.
+
 ## asap7
 
 **Status**: finishing
@@ -88,6 +132,8 @@ None — ternip closes with RTLMP placement.
 
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68, asap7 now TC corner)**: all three platforms close clean at the frequency-pushed clocks, no knob changes — asap7 WS +14 ps at the 953 ps clock (period_min 939 ps, 19 359 logic cells, +2.8 % vs 18 833 — within the 5 % gate; note the corner moved BC→TC, so closing at the same pushed clock on *slower* libs is a strict improvement), nangate45 WS +0.37 ns at 1.86 ns (period_min 1.49 ns), sky130hd WS +0.46 ns at 8.43 ns (period_min 7.97 ns). TNS 0 and zero DRC/slew/cap violations everywhere. **Known issue (pre-existing, also on main), corrected 2026-11-24:** none of the three memories matched a wrapper branch, so they had no storage at all, not flops (0 macros, 0 memory flops). Fixed by the memory restoration at the top of this file; these QoR numbers are void.
 
+- **2026-12-13 — clock 953 -> 1160 ps for the -100 ps target (`5b232d78`).** 1160 ps is the reg2reg floor x 1.10. NRP `_final`: setup WS **-12.2 ps** (TNS -13.9 ps), hold WS **+30.5 ps** (TNS 0), Fmax 853 MHz, power 209.2 mW. Within the -100 ps target.
+
 ## gt2n
 
 **Status**: finishing
@@ -103,5 +149,10 @@ None — ternip closes with RTLMP placement.
 - **2026-11-16 first gt2n port (NRP k8s, results under `2cc59c5`)**: ported from asap7 per the port-design skill. BSPDN frees the frontside routing tracks, so high utilization is the intended design point — started at util 80 / density 0.85 (asap7 runs 45) and it closed first try. QoR (grt_report — gt2n has no OpenRCX rules, so `_final_report` fails STA-1670 and global-route parasitics are the reporting basis): setup WS +269 ps at the 850 ps clock, **Fmax 1.72 GHz** (vs 1.06 GHz asap7 — a 2nm-vs-7nm datapoint, not a tuning delta), hold WS +17.7 ps, TNS 0, zero setup/hold/slew/cap/fanout violations. 1080 µm² core, ~41.4k instances. Clock scaled 953→850 ps as the initial guess and was already conservative; a frequency push (period_min ≈ 581 ps) is deferred to the post-release PPA pass.
 - **0-macro caveat, corrected 2026-11-24**: the port replicated the other platforms' state, in which none of the three memories matched a wrapper branch and all three had no storage (not flops). Fixed suite-wide by the memory restoration at the top of this file; this port's QoR is void.
 
+- **2026-12-05 — first routed run with the restored memories, clock 850 -> 1420 ps, IO shift.** On the patched platform (clock really on M4) ternip routed clean locally (0 DRC, 0 antenna; DRT 1 h 54 m, **135 GB peak** at 128 threads), but timing was far off: setup WS -576 ps (TNS -1,582 ns), hold WS -545 ps (TNS -6,765 ns) with 85K hold buffers inserted. Both were IO-latency effects: the clock reaches registers ~0.84 ns late (817-981 ps), but the SDC times the ports against an ideal clock, so every input->register path failed hold and register->output paths failed setup. `pre_cts.tcl` now shifts inputs by 940 ps and outputs by 815 ps (input-capture latency 819-935, output-launch 818-914), the floonoc-gt2n fix. The reg2reg `period_min` was 1294 ps, so the 850 ps clock (sized on the hollowed netlist) moved to 1420 ps (period_min x 1.10). The NRP pods never hit a DRT bug: ternip stalled at its 24Gi default limit (log frozen 8 h, one thread) instead of being OOM-killed.
+- **2026-12-05 — closed at 1420 ps.** Rerouted with the IO shift: 0 DRC (7 -> 0 at DRT iteration 6), 0 antenna, DRT 1 h 27 m at a 125 GB peak. Global-route timing: setup WS +0.15 ps / TNS 0, hold WS +257 ps / TNS 0, period_min 1419.85 ps (704 MHz). 53 hold buffers vs 85K before the shift. Die 124,105 um2, 1.87M std cells, std-cell utilization 84 %. Timing closes, so this is the gt2n result.
+- **2026-12-05 — IO shift moved to the shared helper.** `pre_cts.tcl` now calls `designs/src/common/io_latency_shift.tcl`, which measures the latency from the tree CTS builds, instead of the probe constants (+940 / -815 ps) that closed 1420 ps. Rerun from CTS (2026-12-05): measured shift inputs +864.3 ps (latest of 3000 input-capture registers), outputs -806.7 ps (earliest of 278 output-launch registers), vs the +940 / -815 constants. Same close: 0 DRC, 0 antenna, setup WS +0.15 ps / TNS 0, hold WS +0.26 ps / TNS 0, period_min 1419.85 ps (704 MHz) - the worst paths are reg2reg on an unchanged tree - with 9 hold buffers instead of 53.
+
 ### Known issues / open questions
-- Frequency push to ~640 ps (period_min 581 × 1.10) queued for the PPA pass.
+- Route is local-only (135 GB DRT); stages through GRT can run on NRP (`run.sh --stage grt`).
+- **2026-12-05 — rerun on the per-port helper (c7a12368, local):** measured input capture latency 806–862 ps (734 ports), output launch 807–899 ps (278 ports; 114 outputs have no register driver and keep the 284 ps base). QoR unchanged from the design-wide shift: 0 DRC, setup +0.15 ps, hold +0.26 ps, 704 MHz (GRT report). ternip's clock has no gated branches, so the arrival_max_rise bug did not affect it.

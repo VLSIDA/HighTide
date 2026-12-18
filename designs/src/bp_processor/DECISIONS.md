@@ -161,3 +161,113 @@ earlier today was replaced by the shared reference). Rationale: the bp
 netlist family shares its clock-inverter structure, each un-stripped
 CTS costs a multi-hour run, and a strip on an unaffected netlist is a
 no-op (FLW-9902 = 0).
+
+- **bp_uno sky130hd — pin-aware RTLMP channels validated, grid retired
+  (2026-11-19, NRP, config `5defa597`)**: clean `_final` on the 2026-11 pin
+  with `RTLMP_MIN_CHANNEL_SIZE "300 300"` (enables the native
+  `-pin_aware_channels` plumbing) at CORE_UTILIZATION 25, replacing the
+  hand-generated fixed macro grid that this pin's GRT-0116 had disproven.
+  QoR: setup WS +5.80 ns / TNS 0, hold WS +0.205 ns / TNS 0, 0 setup/hold
+  violation endpoints, Fmax 37.4 MHz (period_min ≈ 26.8 ns vs the 2026-07
+  grid baseline's +3.49 ns WS — comparable class), 826 809 std cells,
+  22 macros (byte-mask rebind), util 27.2 %, power 146 mW. Advisories:
+  6 716 slew / 87 cap DRVs, 17 834 antenna cells inserted. The CLAUDE.md
+  RTLMP row now records pin-aware channels as the preferred fix on this
+  pin; cnn-sky and partition_c-sky still run their grids (retry pin-aware
+  there when next rebuilt).
+
+## asap7 — bp_quad: IO ports timed against the measured clock latency (2026-12-09)
+
+The 2026-12-08 rebuild (NRP, `b88b81b9`) reached `_final` with setup WS **−2729.6 ps** /
+TNS −13.6 µs and hold WS −2510.5 ps at the 3333 ps clock. Both worst paths are IO paths:
+register → `dma_data_o[904]` (setup; the launching register sits behind ~3–3.6 ns of
+clock-tree insertion delay that the output port, timed against an ideal clock, does not
+see) and `mem_rev_header_i[3]` → register (hold, the mirror image). `period_min`
+(6062.6 ps) is the same IO path, so it hides the reg2reg floor. bp_quad now has its own
+`pre_cts.tcl`: it sources the shared `designs/src/bp_processor/pre_cts.tcl` (modnet strip)
+and opts into `designs/src/common/io_latency_shift.tcl` (base delay = `clk_io_pct` 0.2).
+bp_uno keeps the shared file unchanged, so its cached results stand. Reruns from CTS.
+Expect the reg2reg path to remain: both repair passes are skipped here (structural memory
+path, see BUILD), so the next step after this run is the clock, at `period_min` × 1.10.
+`constraint.sdc` and `io.tcl` are still CRLF; convert them on the next full rerun.
+
+**Result (2026-12-10, NRP, `9e714af3`)**: `_final` with setup WS **−3682.8 ps** (worse),
+hold WS −152.9 ps, period_min 7015.8 ps. The shift worked on the register-facing ports,
+but the worst path is now the combinational feedthrough `my_did_i[0]` →
+`mem_rev_data_o[10]`: the helper moved the input by its registers' latency (667 + 3787 ps)
+and left the output at the base 667 ps because no register launches it, so the feedthrough
+lost the whole latency. The reg2reg floor is now visible: worst reg2reg setup −1571.9 ps
+(icache `tv_stage_reg` → `data_mems[3]` fakeram), a 4905 ps floor at the 3333 ps clock.
+
+**Next run (2026-12-10)**: `designs/src/common/io_latency_shift_ft.tcl` (new opt-in add-on)
+shifts each register-less output by the largest latency among the inputs that feed it, so the
+two shifts cancel on feedthroughs; clock 3333 → **5400 ps** (reg2reg floor × 1.10); the
+CRLF `constraint.sdc` / `io.tcl` converted to LF since this reruns from synthesis anyway.
+
+**Result of the 5400 ps run (2026-12-11, NRP, `f7d017bd`)**: setup WS −2787 ps, period_min
+8187 ps. The add-on did nothing: in-flow the timing graph after CTS was stale (see the
+"Stale timing graph after CTS" note in `io_latency_shift_ft.tcl`), and the one feedthrough
+output that mattered, `mem_rev_data_o[22]`, is also launched by router registers, so the
+add-on skipped it as register-launched.
+
+**Fix and result (2026-12-12, NRP, `c57d8542`)**: the add-on now calls
+`sta::network_changed_non_sdc` after CTS and shifts mixed outputs (registers + feedthrough
+inputs) to the larger of the two latencies. CTS log: `IO_LATENCY_SHIFT clock CLK base 1080:
+input capture 1449 ports, 3697..4240; output launch 1617 ports, 3704..4077`;
+`feedthrough outputs: 258 ports, 3739..3739` (e.g. `mem_rev_data_o[22] 3739 (registers 3705)`).
+`_final` at 5400 ps:
+
+| metric | `f7d017bd` | `c57d8542` |
+|---|---|---|
+| setup WS | −2787.4 ps | **−476.7 ps** |
+| setup TNS | −335.3 ns | −4.8 ns |
+| hold WS | −216.3 ps | −215.3 ps |
+| period_min / Fmax | 8187 ps / 122 MHz | **5448 ps / 183.6 MHz** |
+| power | 356.7 mW | 356.7 mW |
+
+period_min is within 0.9 % of the 5400 ps target, so the clock is converged. The worst
+setup path is now `my_did_i[2]` → an early-clocked gearbox FIFO register: each input
+gets one shift (the latest capture latency of its registers), which is pessimistic for
+its earlier-clocked sinks. Worst reg2reg setup is −59 ps (`tv_stage_reg` →
+`catchup_reservation_reg`). Hold WS −215 ps is reg2reg (cache `data_tl_r` → `data_v_r`)
+and unchanged from before the IO work; both repair passes stay skipped (see BUILD).
+Closed at 5400 ps; moving on.
+
+**−100 ps target, 6000 ps run (2026-12-14, NRP, `e60cbd6`)**: clock 5400 -> 6000 ps
+(reg2reg floor x 1.10) and CTS repair re-enabled with `split_load` dropped. `_final`: setup WS
+**−317.5 ps** (TNS −64.2 ns), hold WS **−197.4 ps** (TNS −132.8 ns), period_min 5808.5 ps
+(172 MHz), power 318.7 mW. Misses the target on both. CTS repair worked: 1398 setup and 703 hold
+violators repaired, hold ended at +0.008 ns (2766 hold buffers, 50 min). The misses all come after
+global routing, where repair is still skipped: worst setup is `my_did_i[1]` into a gearbox FIFO
+register (−317 ps), worst reg2reg `tv_stage_reg` -> `catchup_reservation_reg` (−276 ps), worst hold
+a cache `addr_tl_r` register into a `fakeram_128x256` address pin (−197 ps).
+
+**Next run (2026-12-15)**: `SKIP_INCREMENTAL_REPAIR` removed. The non-convergence it worked around
+was a −4.9 ns reg2reg path at the 3333 ps clock; the post-GRT violations are now ~−300 ps.
+GRT-stage knob, so synth/place/CTS stay cached.
+
+**Post-GRT repair result (2026-12-16, `e7943dea`)**: still misses: setup WS **−311.4 ps** (TNS
+−71.0 ns), hold WS **−165.8 ps** (TNS −133.6 ns), period_min 5810 ps, 319 mW. Setup skew
+666 ps. The GRT log shows the stage ended clean: `repair_timing` found no setup violations,
+closed 38 hold endpoints with 60 buffers (`RSZ-0032`), and FLW-0009 reported slack 0.000. So
+the whole miss appears between global-route parasitics and the routed RCX result. That is the
+same swing partition_c-sky130hd showed (NVDLA DECISIONS.md), here on a ~3 ns clock tree (the
+worst hold path launches at 2955 ps clock arrival and captures at 3266 ps). Worst paths:
+setup `my_did_i[1]` -> gearbox FIFO register (−311 ps), reg2reg `tv_stage_reg` ->
+`catchup_reservation_reg` (−293 ps), hold `sbuf/q0/el1_snoop_o[3]` -> `fakeram_128x256`
+`rw0_wmask_in[23]` (−166 ps, 50 ps library hold time).
+
+**Next run**: `SETUP_SLACK_MARGIN 350` / `HOLD_SLACK_MARGIN 250` (ps), sized just above the
+measured swing, so CTS and GRT repair leave that much slack for detailed routing to eat.
+CTS-stage knobs, so synth/place stay cached. Risk: the hold margin raises the hold-buffer
+count; snitch_cluster-gt2n hit the `RSZ-0060` buffer cap at a 150 ps margin, but bp_quad's CTS
+hold repair needed only 2766 buffers at margin 0.
+
+**2026-12-16 — margin run failed in CTS; margins moved to a GRT-only hook.** `SETUP_SLACK_MARGIN`/`HOLD_SLACK_MARGIN` are scoped to floorplan, CTS and GRT in ORFS `variables.yaml`, so as BUILD arguments (1524b9ca) they invalidated the flow from floorplan. On NRP the floorplan and placement reran, then the CTS stage ran 14 h 52 min (peak 60 GB of the 128 Gi pod) and failed with exit 2; its stdout (6.1 MB) exceeded Bazel's display cap and the failed action left no log, so the error itself is not recorded (most likely the 350/250 ps margin-driven CTS repair on 4.2M instances: RSZ-0060 hold-buffer cap or ODB-1200). The automatic retry pod died in 1 min on an apt mirror failure (`curl: command not found`). Now the margins are set in `pre_global_route.tcl` (`PRE_GLOBAL_ROUTE_TCL`), which reaches only the post-GRT `repair_timing`; `bp_processor_cts` is a cache hit again (checked locally), so the requeued job reruns GRT only.
+
+
+## nangate45 — bp_quad: −100 ps slack target (2026-12-15)
+
+- The earlier run missed hold by −4.43 ns on a spurious gated-clock path through the CLINT timer clock mux. `7039425f` false-paths the mux select and `rt_clk_i` (both platforms' SDCs).
+- NRP `_final` at the 9.0 ns clock (`c8dfe27`, includes `7039425f`) meets the target: setup WS 0 (TNS 0, 0 setup violators), hold WS **−85.4 ps** (TNS −3.15 ns, 141 violators), period_min 6.74 ns (Fmax 148 MHz), power 860 mW. Hold is within the target but has only 15 ps of margin. The report also lists 1944 max-cap and 146 max-slew violations, which are not part of the slack target.
+- Not tightened yet: 9.0 / 6.74 = 1.34, so ~7.4 ns is the next step if the clock is pushed.

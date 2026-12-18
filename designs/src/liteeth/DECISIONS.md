@@ -5,6 +5,137 @@ Per-platform notes for the `liteeth` design (Verilog top
 configured with a UDP endpoint over the Xilinx UltraScale+ GTH-SerDes
 SGMII PHY.
 
+## GTH transceiver moved off chip (2026-11-24) — all earlier QoR is void
+
+**What was wrong.** The generated core instantiates a Xilinx GTHE4_CHANNEL (FPGA
+hard IP). Since `b6e9cf94` (2025-11) it was replaced by
+`libraries/xilinx/GTHE4_CHANNEL_DUMMY.v`, which has no serializer/deserializer:
+its `TXDATA` was declared 5 bits (the core connects 16) and fed nothing, its
+serial output just echoed the serial input, and with `LOOPBACK`/`RXPRBSSEL`
+tied 0 by the generator its `RXDATA` was constant 0. Synthesis therefore pruned
+the PCS (8b/10b encode/decode and PCS state machines): asap7 2,991 flops →
+3,295 once fixed (+10 %; the UDP/IP/MAC/DHCP logic was always present). Found
+by the 2026-11-24 memory/pruning audit; the macro count was unaffected because
+the FIFO macros carry `(* keep *)`, though the RX CDC FIFO's write port was
+tied to constants.
+
+A second, older bug: LiteX instantiates `BUFG_GT` with only `DIV/I/O`. The
+stand-in's unconnected `CE/CEMASK/CLR/CLRMASK` floated, synthesis held its
+divider in reset, and the `DIV=1` half-rate TX/RX clocks were **constant 0** —
+the PCS half-rate domains were never clocked in any build.
+
+**Fix (`dev/gth_offchip.py`, run by the `gen_liteeth_core` genrule).** The GTH
+instance is deleted and its PCS-side interface becomes 21 `gth_*` chip ports,
+as in an ASIC with an external SerDes: 12 outputs (`gth_txdata[15:0]`,
+`gth_txctrl0/1`, GT resets, PLL power-down, comma-align enables, forwarded
+TX/RX user clocks) and 9 inputs (`gth_rxdata[15:0]`, `gth_rxctrl0/1`,
+`gth_cplllock`, `gth_gtpowergood`, `gth_rx/txresetdone`, `gth_rx/txoutclk`).
+Constant tie-offs and GTH outputs nothing reads are dropped; the serial pins
+and `sgmii_refclk` (which only fed the GTH) leave the chip. The script also
+ties `BUFG_GT`'s `CE/CEMASK/CLR/CLRMASK` to the Xilinx defaults, and
+`BUFG_GT.v`'s divider now divides by `DIV+1` (it divided by `2*(DIV+1)`).
+`GTHE4_CHANNEL_DUMMY.v` is no longer synthesized (kept for port directions).
+
+**SDC (all platforms).** Clocks `gth_tx`/`gth_rx` on `gth_txoutclk`/
+`gth_rxoutclk` and generated `/2` clocks `gth_tx_half`/`gth_rx_half` on the
+`BUFG_GT_1`/`BUFG_GT_3` divider outputs, all asynchronous to `clk`. They are
+constrained at standard gigabit rates (1000BASE-X, 1.25 Gbaud): `gth_period` =
+8 ns (125 MHz) full rate, 16 ns (62.5 MHz) half rate, on every platform and
+independent of the system clock (maintainer's call, 2026-11-24; an earlier
+draft used the system period as a stress test). RX data/ctrl inputs are timed against `gth_rx_half`, TX
+data/ctrl outputs against `gth_tx_half`; resets, comma-align and status ports
+are false-pathed. Checked on asap7 at floorplan: 0 unclocked registers, all
+four GTH clock groups time real paths; the only unconstrained endpoints are
+those false paths, the forwarded user-clock outputs, and `sys_reset`.
+
+Every platform's earlier liteeth QoR, including the 2026-11 bazeltuner result
+(asap7 900 ps / util 45 / density 0.55), measured the pruned design and must be
+re-established.
+
+**Accepted baseline (2026-11-24, `abd15446`, knobs unchanged).** These closes
+are the new liteeth baseline, including the timing loss; PPA is being done
+separately. Use the per-clock `finish__timing__fmax__clock:clk` — the headline
+`finish__timing__fmax` now reports the fastest of the five clocks (a GTH clock)
+and overstates liteeth about 2×.
+
+| platform | flops | sys-clock Fmax | setup WS | hold WS | vs published (webpage) |
+|---|---:|---:|---:|---:|---|
+| asap7 (810 ps) | 3,295 | **1.252 GHz** | +11.6 ps (TNS 0) | −16 ps | 1.09 → 1.25 GHz (+15 %): 2026-11-25 PPA scout config (below) on the manual floorplan. At 900 ps before the scout: 1.088 GHz / −19 ps (TNS −49 ps) / hold −122 ps; manual floorplan (`18e270d4`): die 175,046 → 96,110 µm² (−45 %; published 206,690), repair buffers 954 → 771, power 0.0357 → 0.0343 W. Worst path is now `core_ip_rx_depacketizer_header[79]` → the RX CDC FIFO `u_storage_64w64d_1` (the 575 ps wire is gone). (RTLMP util 0.45: 1.051 GHz / −51 ps / hold −216 ps) |
+| nangate45 (1.66 ns) | 3,295 | 0.689 GHz | +0.21 ns | +0.016 ns | 0.68 → 0.69 GHz; manual floorplan (`18e270d4`): die 551,938 → 473,221 µm² (−14 %), power 0.124 → 0.114 W, repair buffers 873 → 789, hold now clean. (RTLMP at util 0.60: 0.673 GHz, hold −0.027 ns) |
+| sky130hd (10 ns) | 3,295 | 0.138 GHz | +2.77 ns | −0.016 ns | 0.10 → 0.14 GHz (+38 %); manual floorplan (`5c58ca05`): die 11.09 → 7.86 mm² (−29 %; published 9.58 mm²), repair buffers 1,017 → 856, power unchanged (0.069 W). (RTLMP at util 0.45: 0.121 GHz, +1.57 ns, hold +0.13 ns) |
+| gt2n (1450 ps, GRT parasitics) | 3,295 | 0.731 GHz | +82 ps | +0.01 ps | vs `c352728` (no webpage build): 697 → 731 MHz (+4.9 %); manual macros.tcl, so placement unchanged. Gigabit PHY clocks (`91727fe0`); the stress-clock run was 0.722 GHz / +65 ps |
+
+Starting points for the PPA pass:
+- asap7 worst path: `udpcore_tx_fifo_consume[3]` → `u_storage_64w1024d_5/r0_addr_in[3]`,
+  575 ps of it one buffered wire (logic cluster bottom-left, that FIFO top-left)
+  plus ~140 ps of clock skew (the macro's clock arrives earlier than the
+  register tree's). Macro setup is 50 ps; splitting the FIFOs into smaller banks
+  would not fix it (it adds periphery area and a read mux, and the address bus
+  still fans out to every bank). A floorplan keeping the logic next to its
+  FIFOs, and balancing the macro clock pins, are the levers; relaxing the
+  clock to ~1,080 ps (1.1 × the 983 ps achieved) closes it as is.
+- asap7 manual floorplan — DONE 2026-11-24 (`designs/asap7/liteeth/macros.tcl`),
+  adapted from the bt-study-fp sweep agent's layout: the two 64w1024d FIFOs
+  stacked with a 70 µm logic band between, north edges (clk/ce/we + 63
+  rd_out) facing the band (bottom R0, top MX), the three 64w64d FIFOs in a row
+  inside the band at the left; side margins 10 µm (address pins, where the
+  critical path ends, sit on the W/E edges). Die 255.0 × 376.9 µm = util 0.82
+  incl. macros (was RTLMP at util 0.45, core 0.173 mm²).
+- asap7 PPA on the manual floorplan — 2026-11-25 scout wave (bazeltuner, 41
+  one-parameter trials + reference at global route, then stepwise
+  combinations, then `_final`). With the macros fixed the placement-seed noise
+  band is 1.9 % of PPA (fmax / (core area × energy)); under RTLMP the same
+  design had a 10 % floorplan band and most single-parameter verdicts were
+  macro-placement luck. Adopted: **clock 900 → 810 ps, `SYNTH_HIERARCHICAL=1`,
+  `SKIP_CTS_REPAIR_TIMING` and `SKIP_INCREMENTAL_REPAIR` removed,
+  `PLACE_DENSITY` 0.55 → 0.65.** `_final`, same die (core 94,750 µm²):
+
+  | | before (900 ps) | after (810 ps) |
+  |---|---:|---:|
+  | system-clock Fmax | 1.088 GHz | **1.252 GHz (+15.1 %)** |
+  | setup WS / TNS | −19 ps / −49 ps | **+11.6 ps / 0** |
+  | hold WS / violations | −122 ps / 217 | −16 ps / 20 |
+  | power | 34.3 mW | 37.8 mW (energy per cycle 30.9 → 30.6 pJ) |
+  | std cells | 25,768 | 27,156 (+5.4 %) |
+  | DRC / antenna | 0 / 0 | 0 / 0 |
+
+  Each of the three main changes is needed: at global route, repair on alone
+  is +6.5 % PPA, + clock 810 is +9.7 %, + hierarchical synthesis is +17.7 %;
+  removing any one from the set costs 4–9 %. Density 0.65 / 0.75 is within
+  the noise band at global route, but at `_final` the 0.55 variant of the same
+  config missed setup (1.168 GHz, WS −46 ps), so 0.65 is the committed value.
+  The remaining hold violations are the system-clock IO → FIFO-macro paths
+  noted above. Tried and dropped: `GPL_KEEP_OVERFLOW=0.2` (+5 % alone, −3 %
+  in combination), clock 760 ps (no better than 810), `ABC_AREA=1` (−2.7 %),
+  density 0.45 (−2.5 %), `CTS_CLUSTER_SIZE=10` (−5 %), relaxing the clock
+  (−5 % at 990 ps); `GPL_TIMING_DRIVEN=0` is −60 %.
+- nangate45 manual floorplan — DONE 2026-11-24: the two 64w1024d FIFOs side by
+  side along the bottom (MX, 96-pin S edges up), the three 64w64d FIFOs along
+  the top (R0), 84 µm logic band; 40 µm channels, 20 µm margins. Die 624.9 ×
+  757.2 µm at util 0.70 (core 0.547 → 0.473 mm²).
+- sky130hd manual floorplan — DONE 2026-11-24 (`designs/sky130hd/liteeth/macros.tcl`,
+  `tapcell.tcl`): the two 64w1024d buffers along the bottom (MX, 96-pin S edges
+  up), the three 64w64d FIFOs centered along the top (R0, S edges down), a 365 µm
+  logic band between, 150 µm channels, 100 µm outer margins, 30 µm row-cut halo;
+  die 2678.5 × 2935.9 µm at util 0.65 (core 7.86 mm², −29 %), PLACE_DENSITY
+  0.65. Original note: sky130hd wants a manual floorplan at higher utilization (maintainer,
+  2026-11-24). The core is 11.06 mm² for 4.83 mm² of macros (2 ×
+  `fakeram_1rw1r_64w1024d` 1164 × 1896 µm + 3 × `64w64d` 291 × 476 µm) and
+  0.28 mm² of std cells, i.e. 54 % empty: RTLMP stacks the small FIFOs down
+  the left edge, squeezes the logic into a strip beside them, and leaves the
+  top-right empty. Sketch: util ~65–70 % (core ~7.3–7.9 mm², −30 %), the two
+  large FIFOs side by side along one edge, the three CDC FIFOs on the
+  opposite edge, logic in the band between; sky130 fakeram pins sit on all
+  four edges, so keep ≥100–200 µm channels and a row-cut halo (see
+  ternip-sky130hd's `macros.tcl`/`tapcell.tcl`). The same idea likely helps
+  nangate45 and asap7.
+- RTLMP's placement got worse on both platforms after the change (nangate45:
+  logic squeezed into a thin channel between the two large FIFOs, top-left
+  quadrant empty, +28 % repair buffers).
+- Hold violations are on system-clock IO into FIFO macros (`udp0_sink_last` on
+  nangate45; −315 ps already on the published asap7 build): ideal-clock input
+  delays against propagated macro clocks.
+
 ## Hermetic RTL generation (2026-07, gallery-style)
 
 `liteeth_udp_usp_gth_sgmii.v` is generated hermetically by Bazel, not a
@@ -57,12 +188,28 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
   OpenROAD 299f3015 upgrade (2026-06-04).
   - **nangate45 / sky130hd**: `SKIP_INCREMENTAL_REPAIR` **removed** — post-GRT repair now
     runs without crashing and QoR is unchanged.
-  - **asap7**: `SKIP_CTS_REPAIR_TIMING` + `SKIP_INCREMENTAL_REPAIR` **kept** — not because
-    of the crash (it no longer crashes) but because re-enabling repair_timing on this design
-    makes the new resizer over-buffer (cells +37%, buf/inv ×3.3) for only a marginal close.
-    Skipping repair gives strictly better QoR. See [HighTide#75](https://github.com/VLSIDA/HighTide/issues/75).
+  - **asap7**: `SKIP_CTS_REPAIR_TIMING` + `SKIP_INCREMENTAL_REPAIR` **removed 2026-11-25**.
+    They had been kept because repair_timing over-buffered the old (GTH-stub, RTLMP) design
+    (cells +37%, buf/inv ×3.3) for only a marginal close. On the GTH-off-chip netlist with
+    the manual floorplan, repair on is +6.5 % PPA alone and, with the 810 ps clock and
+    hierarchical synthesis, closes setup at 1.252 GHz for +5.4 % cells. See
+    [HighTide#75](https://github.com/VLSIDA/HighTide/issues/75).
 
 ## asap7
+
+
+- **bazeltuner TPE campaign — 900 ps / util 45 / density 0.55 / 4 µm RTLMP
+  channels (2026-11-19)**: 47-trial TPE (4×12, fmax objective, spec
+  `suites/hightide/specs/liteeth_asap7.json`; baseline seed skipped — the
+  1022 ps clock is off the 850–1250/50 grid) replacing the post-migration
+  fallback 1022/38/0.30. Winner verified at final: fmax 1.134 GHz
+  (period_min 882 ps), WS +18 ps / TNS 0, core 172 777 µm², 33.4 mW —
+  **dominates the baseline on every axis** (0.978 GHz / WS −0.3 ps /
+  204 652 µm² / 33.4 mW): +15.9 % Fmax, −15.6 % area, equal power.
+  Tight 4 µm channels won decisively (12/20 µm consistently slower), and
+  density 0.55 — abandoned in 2026-05 to RSZ-0074 routing failures — is
+  routable again on the 2026-11 pin with them. Committed; both ODB-1200
+  family skips retained.
 
 **Status**: finishing
 **Last updated**: 2026-11-16 (2026-11 pin validation)

@@ -66,6 +66,8 @@ All three platforms re-validated 2026-11-16 on NRP (first jobs through the new
   accepted** — the macro read path is intrinsic, not flow-recoverable; don't re-flag it
   in later validation passes (fixing it would be an RTL pipeline/clock change, out of
   scope for upgrades).
+- **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (the SDC's existing clk_io_pct 0.1, previously unused). Reruns from synthesis.
+- **2026-12-05 — result on the clk_io_pct IO budget (NRP, e9022d3):** finishes; setup WS −171.6 ps at 1100 ps (period_min 1271.6 ps, 786 MHz), hold +18.3 ps. Worst path is reg-to-reg (issue dispatch buffer → muldiv pipe), not IO, so the IO change only moved it through resynthesis: −134.8 → −171.6 ps (+3 % period_min). Same SRAM/datapath-bound degradation signed off 2026-11-16; no clock change.
 
 ### Known issues / open questions
 - Setup WNS negative (−134.82 ps); SRAM-bound critical path. Recovering it needs an RTL
@@ -104,3 +106,43 @@ All three platforms re-validated 2026-11-16 on NRP (first jobs through the new
   121 621 logic cells (+28.5 %)** — same yosys-0.64 FF-fallback growth as nangate45;
   `ABC_AREA=1` reverted (made it 159 164). Reaches `_final`; flagged QoR regression (cells +
   setup), neither recoverable via flow knobs without RTL/SDC changes.
+
+### PPA: util 30 -> 48 (2026-11-25)
+
+Found by a one-parameter scout wave from the committed config (probes read at
+global route, judged against a noise band measured from replicates of the
+baseline: 9.5 % up to placement, 0.4 % after), a stepwise combination round,
+and `_final` builds. Clock stays at 10 ns.
+
+| at `_final` | before (util 30) | after (util 48) |
+|---|---:|---:|
+| Fmax | 100.0 MHz | 99.7 MHz |
+| Core area | 29.55 mm2 | 18.48 mm2 (-37.5 %) |
+| Power | 430.5 mW | 418.1 mW |
+| Setup WS / TNS / endpoints | -0.4 ps / -0.4 ps / 1 | -34 ps / -81 ps / 6 |
+| Hold WS / violations | +59 ps / 0 | +160 ps / 0 |
+| Detailed-route violations | 0 | 0 |
+
+- **Setup is 34 ps short on 6 endpoints** (the baseline is 0.4 ps short on 1).
+  Tightening or relaxing the target does not close it at util 48: 9.5 ns gives
+  104.3 MHz with WS -92 ps (9 endpoints), 9.25 ns 106.6 MHz with -135 ps (13),
+  9.0 ns 109.3 MHz with -146 ps (26). The flow tracks the target and stays
+  about 1 % short each time.
+- **Util 54** routes clean but loses setup at `_final` (94.8 MHz, WS -553 ps
+  at 10 ns; -281 ps at 9.5 ns; -508 ps at 9 ns) although it met setup at global
+  route. **Util 60** fails global route (GRT-0116 congestion); **66 and 72**
+  fail RTLMP (MPL-0065).
+- Nothing else cleared the noise band. `GLOBAL_ROUTE_USE_CUGR=1` hurt (-17.8 %).
+
+## 2026-12-13 — asap7: −100 ps slack target met (`5b232d78`)
+
+Clock 1100 → 1400 ps (reg2reg floor × 1.10; the 1100 ps build missed setup by −172 ps). NRP `_final`:
+
+| metric | 1100 ps | 1400 ps |
+|---|---|---|
+| setup WS | −172 ps | **+32.6 ps** (TNS 0) |
+| hold WS | — | **+25.7 ps** (TNS 0) |
+| Fmax (1/period_min) | — | 731.3 MHz (1367 ps) |
+| power | — | 143.5 mW |
+
+period_min 1367 ps vs the 1400 ps target (ratio 1.02): converged; a tighter clock would re-open setup.

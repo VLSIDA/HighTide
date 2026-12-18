@@ -19,7 +19,9 @@ hightide_design(
         "SDC_FILE": [":constraint.sdc"],
         "ADDITIONAL_LEFS": [":sram_lefs"],
         "ADDITIONAL_LIBS": [":sram_libs"],
+        "PRE_CTS_TCL": [":pre_cts.tcl"],
     },
+    stage_data = {"cts": ["//designs/src/common:io_latency_shift.tcl"]},
     arguments = {
         # coralnpu is now Chisel-7 SystemVerilog (via firtool) → yosys-slang.
         "SYNTH_HDL_FRONTEND": "slang",

@@ -613,6 +613,12 @@ orfs.source(
         # the declared 6_final.spef output exists (rebased onto
         # final_outputs.tcl at this pin; was final_report.tcl).
         "//patches:orfs-no-rcx-spef-stub.patch",
+        # gt2n's config.mk set MIN_ROUTING_LAYER / MIN_CLK_ROUTING_LAYER
+        # with a plain `=`, overriding every design's value (designs pass
+        # `?=`), so gt2n clock trees all routed from M3 regardless of the
+        # BUILD (floonoc: 2x routed clock latency, -1.7 ns hold). `?=`
+        # like asap7/sky130hd. Upstream candidate.
+        "//patches:orfs-gt2n-routing-layer-overridable.patch",
     ],
     # HighTide's 4th platform.  ORFS upstream carries flow/platforms/gt2n
     # but bazel-orfs's generated flow/BUILD only emits orfs_pdk targets

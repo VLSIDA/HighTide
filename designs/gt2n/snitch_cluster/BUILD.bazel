@@ -17,13 +17,23 @@ hightide_design(
     verilog_files = ["//designs/src/snitch_cluster:rtl"],
     sources = {
         "SDC_FILE": [":constraint.sdc"],
+        "PRE_CTS_TCL": [":pre_cts.tcl"],
         "IO_CONSTRAINTS": [":io.tcl"],
         "FOOTPRINT_TCL": [":io.tcl"],
         "ADDITIONAL_LEFS": [":sram_lefs"],
         "ADDITIONAL_LIBS": [":sram_libs"],
     },
-    stage_data = {"synth": ["//designs/src/snitch_cluster:rtl_data"]},
+    stage_data = {
+        "synth": ["//designs/src/snitch_cluster:rtl_data"],
+        "cts": ["//designs/src/common:io_latency_shift.tcl"],
+    },
     arguments = {
+        # 2026-12-13 (-100 ps slack target): last finish left reg2reg hold at
+        # -131 ps; repair to a margin so the routed result lands inside the band.
+        # 2026-12-15: 150 aborted CTS (RSZ-0060 max buffer count: 147k hold
+        # endpoints inside the margin, 424k buffers in 4 h, worst endpoint an
+        # SRAM wd_in stuck at -351 ps incl. margin) -> 50.
+        "HOLD_SLACK_MARGIN": "50",
         "SYNTH_HDL_FRONTEND": "slang",
         "VERILOG_INCLUDE_DIRS": "external/+http_archive+snitch_common_cells_src/include external/+http_archive+pulp_apb_src/include external/+http_archive+snitch_axi_src/include external/+http_archive+pulp_axi_stream_src/include external/+http_archive+pulp_obi_src/include external/+http_archive+pulp_register_interface_src/include external/+http_archive+pulp_idma_src/src/include external/+http_archive+pulp_idma_src/target/rtl/include external/+http_archive+snitch_cluster_src/hw/dca_interface/include external/+http_archive+snitch_cluster_src/hw/mem_interface/include external/+http_archive+snitch_cluster_src/hw/reqrsp_interface/include external/+http_archive+snitch_cluster_src/hw/snitch/include external/+http_archive+snitch_cluster_src/hw/snitch_fp_ss/include external/+http_archive+snitch_cluster_src/hw/snitch_ssr/include external/+http_archive+snitch_cluster_src/hw/tcdm_interface/include",
         "VERILOG_DEFINES": "-D VERILATOR",
@@ -36,5 +46,10 @@ hightide_design(
         "TNS_END_PERCENT": "100",
         "MIN_CLK_ROUTING_LAYER" : "M4",
         "MAX_ROUTING_LAYER" : "M11",
+        # SKIP_INCREMENTAL_REPAIR removed 2026-12-04: the 87 h post-GRT
+        # repair_timing spin on the 2026-11 pin ran with the clock tree
+        # silently on M3 (gt2n platform `=` override, fixed in 402fd2ff) —
+        # the same pathology that kept floonoc-gt2n's post-GRT hold repair
+        # from converging. Retried with the clock on M4 as the BUILD asks.
     },
 )

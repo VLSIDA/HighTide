@@ -13,9 +13,12 @@
 #   ./k8s/run.sh --delete --design lfsr # delete lfsr across all platforms
 #
 # Options:
-#   --branch BRANCH    Git branch to build (default: current branch)
+#   --branch BRANCH    Git branch to build (default: main, NOT the checked-out
+#                      branch — pass --branch when building any other branch,
+#                      or the pod builds main and cache-replays its results)
 #   --cpu NUM          CPU request per job (overrides design_resources.conf)
 #   --mem SIZE         Memory request per job (overrides design_resources.conf)
+#   --stage STAGE      Build :<name>_<STAGE> (e.g. grt) instead of :<name>_gallery
 #   --upload-artifacts Save build artifacts (bazel-bin) to the hightide-artifacts PVC for debug
 #   --dry-run          Print generated YAML without submitting
 #   --status           Show status of submitted jobs
@@ -77,6 +80,13 @@ while [[ $# -gt 0 ]]; do
     ;;
   --mem)
     CLI_MEM="$2"
+    shift 2
+    ;;
+  --stage)
+    # Stop at a stage instead of the gallery, e.g. --stage grt pre-runs
+    # synth..global route on NRP so a big design's DRT can resume locally
+    # from the cache. The job name gets a -<stage> suffix.
+    STAGE="$2"
     shift 2
     ;;
   --upload-artifacts)
@@ -198,7 +208,7 @@ discover_designs() {
     # src=:<name>_final, so this runs the whole RTL-to-GDS flow AND
     # renders+caches the gallery PNG. That makes update-results a pure
     # fast cache fetch instead of re-rendering every design locally.
-    local target="//designs/$relpath:${name}_gallery"
+    local target="//designs/$relpath:${name}_${STAGE:-gallery}"
 
     echo "$platform|$name|$relpath|$target"
   done
@@ -257,22 +267,24 @@ for entry in "${DESIGNS[@]}"; do
 
   # Create a DNS-safe job name with username prefix
   leaf_name="${relpath##*/}"
-  job_name="${USER}-hightide-${platform}-${leaf_name}"
+  job_name="${USER}-hightide-${platform}-${leaf_name}${STAGE:+-$STAGE}"
   job_name=$(echo "$job_name" | tr '[:upper:]' '[:lower:]' | tr '_' '-' | cut -c1-63)
 
   # Resolve resources: CLI flag > design entry > defaults entry > fallback.
   design_id="$platform/$leaf_name"
   if [[ -n "$CLI_CPU" ]]; then
+    # limit == request: NRP policy (limits within 20% of requests), and an
+    # integer request == limit gives Guaranteed QoS, i.e. an exclusive
+    # cpuset, so OpenROAD's thread count == the request.
     cpu_request="$CLI_CPU"
-    cpu_limit="$((CLI_CPU * 2))"
+    cpu_limit="$CLI_CPU"
   else
     cpu_request=$(read_resource cpu_req "$design_id" 4)
-    cpu_limit=$(read_resource cpu_lim "$design_id" "$((cpu_request * 2))")
+    cpu_limit=$(read_resource cpu_lim "$design_id" "$cpu_request")
   fi
   if [[ -n "$CLI_MEM" ]]; then
     mem_request="$CLI_MEM"
-    mem_num="${CLI_MEM%Gi}"
-    mem_limit="$((mem_num * 2))Gi"
+    mem_limit="$CLI_MEM"   # NRP: limit within 20% of request (as --cpu)
   else
     mem_request=$(read_resource mem_req "$design_id" 32Gi)
     mem_default_lim="${mem_request%Gi}"

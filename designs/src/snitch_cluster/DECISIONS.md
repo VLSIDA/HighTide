@@ -61,6 +61,9 @@ its macros with the new names after this lands.
   optimization passes (337 k → 53 k → 30 k → 973 → 41 → 0 violations) and the report/STA
   stage took ~3 h; the whole flow ~16 h and briefly overran a 16 h wall-clock cap mid-report
   (re-run from the cached route to finish). Workarounds kept, no SDC/RTL/flow change.
+- **2026-12-05 — measured IO latency replaces the hand-picked -min input delay.** The 1500 ps `-min` input delay stood in for the capture-side clock-tree latency. `constraint.sdc` now uses the plain `clk_io_pct` budget on both sides (0.2) and `pre_cts.tcl` calls `designs/src/common/io_latency_shift.tcl`, which measures the latency after CTS. Reruns from synthesis.
+- **2026-12-07 — result on the clk_io_pct + io_latency_shift constraint (NRP, b68522e): finishes, setup regressed.** 6000 ps: setup WS −234.7 ps / TNS −860.7 ns, hold WS −16.1 ps, period_min 6235 ps (160 MHz; was +253 ps in 2026-07). Worst path is reg-to-reg (core 0 FPU multi-format lane → FP regfile), not IO; hold is a DMA-xbar spill register. With `SKIP_CTS_REPAIR_TIMING` and `SKIP_INCREMENTAL_REPAIR` both set, the result is whatever synthesis gives, and the SDC change re-ran synthesis. Next: clock to ~6.9 ns (period_min × 1.10), or retry timing repair on this pin. Pod sizing: the final stage needs >96 Gi (killed at 96, finished at 128).
+- **2026-12-16 — 6860 ps clock (period_min × 1.10): meets the −100 ps target.** NRP, a9a1802: setup WS **−52.0 ps** / TNS −2.67 ns, hold WS **+25.2 ps** / TNS 0, period_min 6912 ps (144.7 MHz). The final stage was OOM-killed at 96 Gi twice with route cached and finished at 160 Gi / 4 CPU (`k8s/design_resources.conf`; restore 16 CPU if route reruns). Open: 15 850 max-slew and 12 max-cap violations are reported; both repair passes are skipped, so nothing fixes them after CTS.
 
 ## nangate45
 
@@ -76,6 +79,9 @@ its macros with the new names after this lands.
   flow ~14 h. Detail route converged cleanly (0 violations in 4 passes). Result: 1 333 473
   logic cells (+2.1 %), WNS **+5801 ps** (met; base +6035), Fmax 0.082 GHz (+2.5 %),
   power 368 mW. No SDC/RTL/flow change.
+- **2026-12-05 — measured IO latency replaces the hand-picked -min input delay.** The 4.0 ns `-min` input delay stood in for the capture-side clock-tree latency. `constraint.sdc` now uses the plain `clk_io_pct` budget on both sides (0.2) and `pre_cts.tcl` calls `designs/src/common/io_latency_shift.tcl`, which measures the latency after CTS. Reruns from synthesis.
+- **2026-12-06 — closes on io_latency_shift (NRP, 9c35ce0):** the hand-picked `-min 4.0` input delay is gone; the per-port helper times the IO against the measured clock latency. Finishes at 18 ns: setup WS +5.97 ns, hold WS +0.06 ns, TNS 0/0, period_min 12.03 ns (83 MHz). Synth on a 2-CPU/16Gi pod (~11 h), place..GRT 4/32Gi, DRT 16/48Gi. Fmax headroom: ~13.2 ns (period_min × 1.10) is the next PPA step.
+
 
 ## gt2n
 
@@ -108,3 +114,12 @@ its macros with the new names after this lands.
   "finishing" gt2n designs in this repo carry (e.g. gemmini's 15 violations / -9.83 ps),
   and each build attempt on this design costs 20+ hours with a real chance of the same
   non-monotonic side effects `HOLD_SLACK_MARGIN` produced on gemmini's tuning.
+- **2026-12-05 — measured IO latency replaces the hand-picked -min input delay.** The 1500 ps `-min` input delay stood in for the capture-side clock-tree latency. `constraint.sdc` now uses the plain `clk_io_pct` budget on both sides (0.2) and `pre_cts.tcl` calls `designs/src/common/io_latency_shift.tcl`, which measures the latency after CTS. Reruns from synthesis.
+- **2026-12-08 — reaches `_final` on the io_latency_shift constraint (NRP, `fac038b`).** From `snitch_cluster_grt_report.json` (GRT parasitics; no RCX on gt2n): 6000 ps clock, setup WS **+540.7 ps**, TNS 0, Fmax 183.2 MHz (`period_min` ≈ 5459 ps, set/period_min 1.10, already at the guardband); hold WS **−130.9 ps**, TNS −647 ps, 17 endpoints; skew 511 ps; power 133 mW. Die 0.309 mm², utilization 94.5 %. Logic cells 1,779,796 (147,251 sequential, 1,383,645 combinational, 248,900 buf/inv); 38 macros, 8,577 IOs. Detailed routing needed a 16-CPU / 192Gi pod (~94 GB resident at the start of DRT; a 96Gi pod thrashed). Setup closes, so per the move-on rule: note and move on. The 17 hold endpoints are a later cleanup.
+
+### gt2n: hold margin 150 -> 50 ps (2026-12-15)
+
+- The `HOLD_SLACK_MARGIN 150` added for the −100 ps target (`5b232d78`) aborted CTS twice on NRP and once locally with `[ERROR RSZ-0060] Max buffer count reached`. CTS repair found 147 241 hold endpoints inside the 150 ps margin (WNS −419 ps incl. margin, TNS −30.7 ns) and inserted 424 240 buffers (+4.4 % area) in 4 h before hitting the cap, with TNS still −10.1 ns.
+- The worst endpoint, an icache data SRAM `rw0_wd_in[102]` pin, stalled at −351 ps including margin (−201 ps true). The fakeram hold requirement is 7 ps, so the violation is clock skew, and the repair couldn't add delay on that path.
+- Margin lowered to 50 ps. The run before the margin was added ended at −131 ps reg2reg hold with the default margin.
+- **2026-12-17 — 50 ps hold margin passes the −100 ps target.** NRP full run (`d2489a7`, GRT 4 CPU, full 16 CPU / 192 Gi). From `snitch_cluster_grt_report.json` (gt2n has no RCX rules, so GRT parasitics): setup WS **+473.9 ps** / TNS 0, hold WS **+18.5 ps** / TNS 0, Fmax 181.0 MHz; 1 max-slew and 0 max-cap violations. The SRAM `wd_in` hold that stalled at −201 ps in CTS repair closed in the post-GRT repair, so no CTS-level clock fix is needed.

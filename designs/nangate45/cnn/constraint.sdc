@@ -2,7 +2,8 @@ current_design cnn
 
 set clk_name  clk
 set clk_port_name CLK
-set clk_period 2.5
+# 2026-12-13: clock 2.5 -> 3.15 (reg2reg floor x 1.10) for the -100 ps slack target.
+set clk_period 3.15
 set clk_io_pct 0.2
 
 set clk_port [get_ports $clk_port_name]

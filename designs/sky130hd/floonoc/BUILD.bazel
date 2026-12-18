@@ -1,21 +1,53 @@
 load("//:defs.bzl", "hightide_design")
 
+filegroup(name = "sram_lefs", srcs = glob(["sram/lef/*.lef"]))
+
+filegroup(name = "sram_libs", srcs = glob(["sram/lib/*.lib"]))
+
 hightide_design(
     name = "floonoc",
     top = "floonoc_mesh_top",
     platform = "sky130hd",
-    verilog_files = ["//designs/src/floonoc:rtl"],
+    verilog_files = ["//designs/src/floonoc:rtl_l1024"],
     sources = {
         "SDC_FILE": [":constraint.sdc"],
-        "FOOTPRINT_TCL": [":io.tcl"],
+        "ADDITIONAL_LEFS": [":sram_lefs"],
+        "ADDITIONAL_LIBS": [":sram_libs"],
+        "MACRO_PLACEMENT_TCL": [":macros.tcl"],
+        # IO delays shifted by the measured clock-tree latency (see pre_cts.tcl).
+        "PRE_CTS_TCL": [":pre_cts.tcl"],
+        # HBM IOs on the west side (all four HBM ports attach to the west
+        # router column); see io.tcl.
+        "IO_CONSTRAINTS": [":io.tcl"],
     },
-    stage_data = {"synth": ["//designs/src/floonoc:rtl_data"]},
+    stage_data = {
+        "synth": ["//designs/src/floonoc:rtl_data"],
+        "cts": ["//designs/src/common:io_latency_shift.tcl"],
+    },
     arguments = {
         "SYNTH_HDL_FRONTEND": "slang",
         "VERILOG_INCLUDE_DIRS": "external/+http_archive+pulp_common_cells_src/include external/+http_archive+pulp_apb_src/include external/+http_archive+pulp_axi_src/include external/+http_archive+pulp_axi_stream_src/include external/+http_archive+pulp_obi_src/include external/+http_archive+pulp_register_interface_src/include external/+http_archive+floonoc_src/hw/include",
         "VERILOG_DEFINES": "-D VERILATOR",
-        "DIE_AREA": "0 0 1800 1800",
-        "CORE_AREA": "5 5 1795 1795",
+        # HighTide#254 restored the mesh. 64 Kbit cluster memory (rtl_l1024,
+        # see designs/src/floonoc/BUILD.bazel): the 1 Mbit macro was 12.2 mm2
+        # (195 mm2 for 16). Mesh-tiled floorplan (macros.tcl) as on
+        # asap7/nangate45/gt2n, computed from the utilization-driven core;
+        # 45 % counts the 12.2 mm2 of macros, leaving the logic roughly a
+        # third of the free area on sky130hd's coarse routing.
+        # 2026-12-16: memories in south/north edge rows (macros.tcl), mesh
+        # logic in the obstacle-free interior (~21 % std-cell density). The
+        # GRT-only probe (10 congestion iterations) ended at 6.5k total
+        # congestion, all beside the memory rows; default 30 iterations here.
+        "CORE_UTILIZATION": "30",
+        "PLACE_DENSITY": "0.30",
+        # 2026-12-16: GRT converges (0 overflow) but finds 52,114 antenna
+        # violations (2-3 mm router-to-router links); 5 repair rounds insert
+        # 47,935 jumpers and ~190k diodes and every round's re-legalization
+        # leaves stuck cells (7 after round 1), so check_placement fails
+        # DPL-0033 at the end of the GRT stage. Antenna repair is skipped and
+        # the violations waived, as on partition_o/litepci/partition_c sky.
+        "SKIP_ANTENNA_REPAIR": "1",
+        "SKIP_ANTENNA_REPAIR_POST_DRT": "1",
         "TNS_END_PERCENT": "100",
     },
 )

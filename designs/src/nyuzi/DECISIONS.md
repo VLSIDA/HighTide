@@ -108,6 +108,7 @@ The flow reports WNS = −653 ps at the 3000 ps target. That's not a real timing
 - **CTS-0105 false skip** — yosys hierarchical synthesis output port buffers arrive in ODB with `dbSourceType::TIMING`; `PRE_CTS_TCL` resets them to `NETLIST` before CTS runs ([OpenROAD #10177](https://github.com/The-OpenROAD-Project/OpenROAD/issues/10177)).
 - **ODB-1200** in CTS repair_timing — the gemmini-style targeted fix (drop `split_load` from `SETUP_MOVE_SEQUENCE`) didn't clear it for this design; escalated to `SKIP_CTS_REPAIR_TIMING = 1` ([HighTide #75](https://github.com/VLSIDA/HighTide/issues/75)).
 - **ODB-0445** in post-GRT repair_timing — only surfaces at util ≥ 65 here; no upstream issue filed yet.
+- **2026-12-13 — clock to 3530 ps for the −100 ps target (`5b232d78`).** 3530 ps is the reg2reg floor x 1.10. NRP `_final`: setup WS **+465 ps** (TNS 0), hold WS **−30.8 ps** (TNS −215 ps), Fmax 326 MHz, power 161 mW. Within the −100 ps target.
 
 ## nangate45
 

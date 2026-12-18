@@ -31,22 +31,25 @@ hightide_design(
         "SDC_FILE": [":constraint.sdc"],
         "ADDITIONAL_LEFS": [":sram_lefs"],
         "ADDITIONAL_LIBS": [":sram_libs"],
+        "MACRO_PLACEMENT_TCL": [":macros.tcl"],
     },
     arguments = {
         "VERILOG_DEFINES": "-D USE_ASAP7_CELLS",
-        # asap7 macros grew ~5x after the bsg_fakeram migration (the prior
-        # OpenFakeRAM LEFs were unrealistically dense for 7nm). The 2026-05-11
-        # UTIL 35->50 / DENSITY 0.30->0.55 sweep was tuned against the old
-        # macros and now causes RSZ-0074 routing failures on udp0_sink_last
-        # at grt. Step back to the pre-sweep settings until a fresh sweep.
-        "CORE_UTILIZATION": "38",
-        "PLACE_DENSITY": "0.30",
-        # ODB-1200 / RSZ-0074 (HighTide #75/#103) fixed in OpenROAD 299f3015,
-        # but full repair_timing over-buffers this design on the new tools
-        # (+37% cells). Keep skipping repair and instead relax util 43→38 to
-        # shorten the critical path — recovers WNS toward the 920 ps clock
-        # with cell area unchanged (only die padding grows). See DECISIONS.md.
-        "SKIP_CTS_REPAIR_TIMING": "1",
-        "SKIP_INCREMENTAL_REPAIR": "1",
+        # Manual floorplan (macros.tcl), 2026-11-24, adapted from the sweep
+        # agent's stacked layout: die 255.0 x 376.9 um = util 0.82 incl
+        # macros (was CORE_UTILIZATION 45 via RTLMP, which put the logic far
+        # from the FIFOs: a 575 ps wire on the critical path). The 2026-11-19
+        # bazeltuner result (900ps/45/0.55/4um) measured the GTH-stub
+        # netlist and is void.
+        "DIE_AREA": "0 0 254.988 376.92",
+        "CORE_AREA": "1.08 1.08 253.908 375.84",
+        # One-parameter scout wave on the manual floorplan (2026-11-25, see
+        # DECISIONS.md): clock 900 -> 810 ps, hierarchical synthesis, and
+        # CTS + post-GRT repair_timing back on (SKIP_CTS_REPAIR_TIMING /
+        # SKIP_INCREMENTAL_REPAIR removed). Final: 1.252 GHz system clock,
+        # setup clean, 0 DRC. Density 0.55 -> 0.65 is PPA-neutral at global
+        # route but is the variant that closed setup at final.
+        "SYNTH_HIERARCHICAL": "1",
+        "PLACE_DENSITY": "0.65",
     },
 )

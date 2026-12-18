@@ -30,6 +30,20 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 
 ## asap7
 
+
+- **bazeltuner sweep → 850 ps / util 65 / density 0.72 (2026-11-19)**: a
+  12-trial CLK×UTIL×DENSITY campaign (VLSIDA/bazeltuner, spec
+  `suites/hightide/specs/sha3_asap7.json`, seed 1) found the knob point
+  65/0.72; the raw best (750 ps target) reaches period_min 772.7 ps but
+  violates its own SDC (WS −23 ps), and the 800 ps iteration also misses
+  (WS −13 ps). The fastest clean-closing config is **850 ps / 65 / 0.72**:
+  final fmax 1.207 GHz (period_min 828.7 ps), WS +21 ps / TNS 0 — **+3.3 %
+  Fmax** over the prior 929 ps / 70 / 0.75 baseline (1.169 GHz, WS +73) at
+  +7.7 % core area (3534.8 vs 3282.6 µm²) and +10.6 % power (10.0 vs
+  9.1 mW). Committed. Target-chasing note: period_min follows the synth
+  target (772.7 @750 → 813.1 @800 → 828.7 @850), so the floor quoted is
+  per-target, not absolute.
+
 **Status**: finishing
 **Last updated**: 2026-03-19 (commit `187ef139`)
 
@@ -41,6 +55,7 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 ### Decisions
 - None recorded — initial port closed at these values.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. Closes clean: WNS +136 ps on the 1000 ps clock (Fmax 1.16 GHz), util 72.5%, 18245 logic cells. No change needed.
+- **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (0.2). Reruns from synthesis. Result: period_min 947.6 ps (1.055 GHz, −12.6 % vs 828.7 ps), setup WS −97.6 ps / TNS −112 ns at 850 ps, hold +82 ps — sha3's critical paths touch the ports, so the 170 ps per-side budget costs Fmax directly. Clock loosened 850 -> 1040 ps (2026-12-05), period_min x 1.10 per the suite's freq-push rule. Closes at 1040 ps: setup WS +25.5 ps / TNS 0, hold WS +81.8 ps, period_min 1014.5 ps (986 MHz, -18 % vs the 10 ps-budget 1.207 GHz). period_min rose with the looser target (947.6 @ 850 -> 1014.5 @ 1040), so the x1.10 rule doesn't converge here; accepted as closed.
 
 ### Known issues / open questions
 - None.
@@ -98,6 +113,15 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 ### Known issues / open questions
 - None.
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: the new global router tips util 35 into GRT-0116 (42 overflow violations, capacity 15 vs usage 17) -- same routability-trade class as litedram-sky130hd in the 2026-06 upgrade. Relaxed CORE_UTILIZATION 35->30: routes clean, WNS +0.86 ns, period_min 9.14 ns (Fmax 109 MHz), 16870 logic cells.
+- **2026-12-10 die-aspect experiment (GRT only, util 35, density 0.42, local)**: sky130hd has ~4.7 horizontal tracks/µm (met1/met3/met5) vs ~3.3 vertical (met2/met4), and met2 was the busiest layer in 15 of 16 finishing sky designs. Varying `CORE_ASPECT_RATIO` (height/width) at the util that overflows on a square die:
+
+  | aspect | H usage % | V usage % | met2 % | overflow viols | wirelength (µm) |
+  |---|---|---|---|---|---|
+  | 1.6 (tall) | 81.8 | 94.8 | 98.9 | 6649 | 2 163 543 |
+  | 1.0 (square) | 75.5 | 84.2 | 89.5 | 43 | 1 837 442 |
+  | **0.6 (wide)** | 76.7 | 75.1 | 81.4 | **0** | **1 725 579** |
+
+  A wide die balances H and V demand, routes util 35 clean, and shortens wire 6 %. Candidate for a sky130hd-wide default on std-cell-dominated designs (not yet applied to sha3's committed config, which is util 30 on a square die; adopt at the next sha3-sky rerun).
 
 
 ## gt2n
@@ -123,6 +147,7 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
   the ceiling is area accounting, not routing. Neither padding nor
   layer adjustment was needed: gt2n local routing capacity is not the
   limiter at full occupancy. Die area −21%.
+- **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (0.2). Reruns from synthesis. Result (global-route timing): closes at 425 ps — setup WS +67.5 ps / TNS 0, hold WS +5.5 ps, period_min 357.5 ps (2.80 GHz; was 423.2 ps). Room to tighten (period_min × 1.10 ≈ 393 ps).
 
 ### Known issues / open questions
 - Knob ceiling ~85–88 before GPL-0301; a 87/88 bracket run could shave

@@ -321,3 +321,70 @@ hard-IP blackbox.
 - **nangate45 PASS**: WS +5.87 ns at the relaxed 10 ns probe clock (vs +4.27 ns), **61 140 logic cells (−11.3 % vs 68 910 — a real synth-side improvement from yosys/abc 0.68 + slang; opposite sign to the minimax-n45 +12.3 % growth, so the new synth is a mixed bag per-design)**, zero violations. The `period_min × 1.10` tightening follow-up from 2026-07 still stands.
 - sky130hd remains non-finishing (GRT congestion, pre-existing) — not retried this rung.
 
+
+## 2026-11 toolchain upgrade — sky130hd finishes for the first time (2026-11-19)
+
+- **sky130hd reaches `_final` on the 2026-11 pin** (OpenROAD 687848dd, NRP
+  k8s, config `10f3a0c`): the GRT congestion that blocked every close since
+  the 2026-06 upgrade no longer manifests — the design routes and finishes
+  with no congestion-retune knobs. QoR: 1 030 916 std cells, util 25.6 %,
+  Fmax 41.1 MHz (period_min ≈ 24.3 ns), power 209 mW. **Flagged**: setup
+  WS −4.33 ns / TNS −19.9 ns over 20 endpoints, hold WS −8.16 ns /
+  TNS −4 719 ns over 991 endpoints (advisory per the 2026-11 gate policy;
+  the forwarded-clock/hold-skew structural limit documented above is the
+  suspected driver — follow up in the PPA pass with the probe-clock and
+  `create_generated_clock` treatment that fixed nangate45).
+
+## 2026-12-09 — sky130hd: IO ports timed against the measured clock latency
+
+- The 2026-11-19 finish failed setup only on register -> output paths
+  (worst `u_storage_20` fakeram -> `mmap_slave_axi_lite_arready`, WS
+  −4.33 ns) and hold by up to 8.16 ns over 991 endpoints. That is the
+  ideal-clock IO trap (coralnpu-sky130hd and partition_c-sky130hd showed
+  the same pattern and closed setup once fixed): `constraint.sdc` times the
+  ports against a `sys_clk` edge that the clock tree delivers several ns
+  later. `pre_cts.tcl` now calls the shared `io_latency_shift` helper
+  (base delay 0.2 × period; `pcie_clk_p/n` excluded). Rerun from CTS on
+  NRP; record the `IO_LATENCY_SHIFT` summary here when it lands.
+- 2026-12-10: also sources `io_latency_shift_ft.tcl` before the first run
+  lands. bp_quad-asap7 showed that the base helper leaves register-less
+  (feedthrough) outputs unshifted while their inputs move, so every
+  input -> output feedthrough loses the latency; LiteX designs carry such
+  feedthroughs. The CTS-onward run restarts with the add-on.
+- 2026-12-11 (`f7d017bd` run): the helper shifted **0 ports**. sys_clk is
+  created on the macro pin `pcie_us/user_clk`; after `clock_tree_synthesis`
+  OpenROAD's incremental graph update left the new tree unclocked (every
+  register CLK arrival INF), so no latency could be measured. CTS repair saw
+  the same unclocked tree. Fixed in `c57d8542`: the ft add-on calls
+  `sta::network_changed_non_sdc` after CTS (details in
+  `io_latency_shift_ft.tcl`). Candidate upstream bug, not yet filed.
+- 2026-12-13 (`c57d8542`, NRP): CTS log `IO_LATENCY_SHIFT clock sys_clk
+  base 4: input capture 288 ports, 12.97..14.74; output launch 248 ports,
+  11.07..14.74`; feedthrough outputs: 0 ports (litepci has none). Detailed
+  route ended at 9 DRC after 64 iterations (~32 h); post-DRT antenna repair
+  then resumed from markers, reported 0 DRC / ANT 0 and left nets unrouted
+  (`Design has unrouted nets`) — the marker-resume net-dropping bug in
+  CLAUDE.md's table. `9da5e0b9` sets `SKIP_ANTENNA_REPAIR_POST_DRT = 1`.
+- 2026-12-13 (`9da5e0b9`, NRP): **`_final`**, detailed route converged to
+  0 DRC in 2 h 13 min this time. 20 ns clock:
+
+  | metric | 2026-11-19 | `9da5e0b9` |
+  |---|---|---|
+  | setup WS | −4.33 ns | **+6.20 ns** (TNS 0) |
+  | hold WS | −8.16 ns (991 endpoints) | −0.38 ns (TNS −9.99 ns) |
+  | period_min / Fmax | — | 13.80 ns / 72.5 MHz |
+  | power | — | 209.4 mW |
+
+  Worst setup is now `dma0_reader_axi_tready` (input) -> `u_storage_9`
+  fakeram, met. Worst hold is fakeram `u_storage_15` -> register
+  `dma1_reader_axi_tdata[18]`, an internal path, not IO. Closes setup;
+  the −0.38 ns hold is in the accepted band. Moving on; the clock can
+  tighten toward period_min × 1.10 (≈15.2 ns) in the PPA pass.
+
+## 2026-12-13 — asap7: input hold fixed with the IO latency helper (`5b232d78`)
+
+The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` now sources `io_latency_shift.tcl` + `io_latency_shift_ft.tcl` (`io_latency_shift sys_clk [0.2 × period] {pcie_clk_p pcie_clk_n}`). NRP `_final`: setup WS **+1547 ps** (TNS 0), hold WS **−27.4 ps** (TNS −121 ps), Fmax 487.1 MHz, power 48.1 mW. Within the −100 ps target.
+
+## 2026-12-13 — sky130hd: hold margin for the −100 ps target (`5b232d78`)
+
+The previous `_final` closed setup but ended at hold −0.38 ns (TNS −9.99 ns). `HOLD_SLACK_MARGIN 0.4` (ns). NRP `_final`: setup WS **+6.01 ns** (TNS 0), hold WS **−16.6 ps** (one endpoint, TNS −16.6 ps), Fmax 71.5 MHz, power 209.5 mW. Within the −100 ps target.

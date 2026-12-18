@@ -1,5 +1,9 @@
 load("//:defs.bzl", "hightide_design")
 
+filegroup(name = "sram_lefs", srcs = glob(["sram/lef/*.lef"]))
+
+filegroup(name = "sram_libs", srcs = glob(["sram/lib/*.lib"]))
+
 hightide_design(
     name = "floonoc",
     top = "floonoc_mesh_top",
@@ -7,14 +11,45 @@ hightide_design(
     verilog_files = ["//designs/src/floonoc:rtl"],
     sources = {
         "SDC_FILE": [":constraint.sdc"],
-        "FOOTPRINT_TCL": [":io.tcl"],
+        "ADDITIONAL_LEFS": [":sram_lefs"],
+        "ADDITIONAL_LIBS": [":sram_libs"],
+        "MACRO_PLACEMENT_TCL": [":macros.tcl"],
+        # IO delays shifted by the measured clock-tree latency (see pre_cts.tcl).
+        "PRE_CTS_TCL": [":pre_cts.tcl"],
     },
-    stage_data = {"synth": ["//designs/src/floonoc:rtl_data"]},
+    stage_data = {
+        "synth": ["//designs/src/floonoc:rtl_data"],
+        "cts": ["//designs/src/common:io_latency_shift.tcl"],
+    },
     arguments = {
         "SYNTH_HDL_FRONTEND": "slang",
         "VERILOG_INCLUDE_DIRS": "external/+http_archive+pulp_common_cells_src/include external/+http_archive+pulp_apb_src/include external/+http_archive+pulp_axi_src/include external/+http_archive+pulp_axi_stream_src/include external/+http_archive+pulp_obi_src/include external/+http_archive+pulp_register_interface_src/include external/+http_archive+floonoc_src/hw/include",
         "VERILOG_DEFINES": "-D VERILATOR",
-        "DIE_AREA": "0 0 250 250",
-        "CORE_AREA": "2 2 248 248",
+        # Mesh-tiled floorplan (macros.tcl): the 16 cluster memories sit
+        # in a 4x4 grid in mesh order (gen_x = column from west, gen_y =
+        # row from south), each centered in its own tile beside its
+        # router. RTLMP had clustered them by size with no regard to
+        # tile, stretching router-to-memory wires across the die.
+        # 2026-12-13 (-100 ps slack target): die 2863 um square (8.20 mm2,
+        # 4.81 mm2 of filler) -> 2452.356 x 1703.16 um (4.18 mm2). Tiles are
+        # memory + 60 um column / 80 um row gaps (memory 553.09 x 345.8 um);
+        # macros.tcl centres each memory in its tile, so the gaps follow.
+        # The 2863 um die gave 3.0-3.7 ns insertion delay, 1.1 ns skew,
+        # setup WS -1239 ps / hold WS -552 ps.
+        # 2026-12-17: the 1703 um die never converged global route (28 h,
+        # NDR-disable rounds). A 10-iteration probe: 79,418 total congestion
+        # (M6 56,170 / M4 19,259), 92 % horizontal, all in the middle rows at
+        # the memory column 0|1 and 1|2 boundaries; only 54 gcells over a
+        # macro. The memories block M1-M4, so east-west traffic has M6 alone
+        # over a memory and the 80 um row channels. Die raised to 2100.06 um
+        # (5.15 mm2): ~179 um row channels, column gaps unchanged.
+        "DIE_AREA": "0 0 2452.356 2100.06",
+        "CORE_AREA": "1.026 1.08 2451.33 2098.98",
+        # analyze_power_grid SIGSEGVs (Eigen COLAMD int overflow) on this
+        # 2863 um die's VDD grid: OpenROAD#12336, see CLAUDE.md bug table.
+        # Empty dicts skip IR-drop analysis at _final; final-stage-scoped,
+        # so cached route survives. Re-enable once the pin carries #12363.
+        "PWR_NETS_VOLTAGES": "",
+        "GND_NETS_VOLTAGES": "",
     },
 )

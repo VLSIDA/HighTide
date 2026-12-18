@@ -74,6 +74,26 @@ nangate45 stays on CACTI; its aspects come out 1.2–1.6 for cnn's four sizes.
 
 ## asap7
 
+
+- **Manual connectivity-driven floorplan — Fmax +31.5 %, die −28 %
+  (2026-11-20, `ca2e1465`+`e772ce00`)**: hand placement replacing RTLMP
+  (whose clustering bound the critical path since 2026-06): the four
+  w16_l32768 across the top set the die width (2070 µm, 19.8 µm channels,
+  40 µm halo below); the two w16_l8192 R0-stacked on the right edge; all
+  58 w16_l512 spread in a justified 3-deep bottom band (35–46 µm gaps)
+  plus a 2-deep left arm, bank pairs adjacent; the w64_l256 — netlist
+  tracing shows it is the AXI transfer buffer sharing a bus with every
+  small RAM — centered mid-band. Explicit die 2070×1320 = 2.73 M µm².
+  **Final QoR vs the RTLMP floorplan (same pin/corner): Fmax 389.6 →
+  512.4 MHz (period_min 2566 → 1952 ps), die 3.796 → 2.732 M µm², power
+  474.9 → 462.7 mW, setup WS −1566 → −952 ps, hold WS −128 → −78 ps**
+  (timing advisory per 2026-11 policy; the SDC target remains ambitious).
+  Pitfall logged: R90 on asap7 fakerams strands pins (DRT-0073 "No access
+  point" on rw0_wd_in[0]) despite LEF SYMMETRY R90 — asap7 pin shapes are
+  track-directional; keep macros R0 (first attempt `ca2e1465` failed at
+  GRT pin_access for exactly this). Follow-up: with the structural path
+  improved, retest dropping SKIP_INCREMENTAL_REPAIR.
+
 **Status**: reaches `_final` on bazel-orfs 553c1c3 via the k8s param sweep; **WNS still flagged-negative** (improved substantially on the 2026-11 pin — see above).
 
 `hightide_design()` with `CORE_UTILIZATION=60`, `PLACE_DENSITY=0.40`. Default RTLMP places the four `fakeram_w16_l32768` macros. **MPL-0040** workaround required — see CLAUDE.md bug table: `macros.tcl` pre-places the fakeram macros (FIRM) before RTLMP runs.
@@ -95,6 +115,7 @@ nangate45 stays on CACTI; its aspects come out 1.2–1.6 for cnn's four sizes.
   cap (413 on `5_1_grt.odb`), so it stays a local/large build; and its detail route is
   congestion-slow (~4–5 h) independent of the repair issue (whole flow ~6.5 h on k8s).
 - **2026-06-11 — explicit-die sweep (a1/a2/a3), inconclusive → e4 retained**: unlike nangate45/sky130 (where a bigger `DIE_AREA` cured an RTLMP-packing / GRT-congestion regression), asap7's regression is buffer/SRAM-path bound, not congestion. Three explicit-die variants (`DIE_AREA` 2400/2800/3200 µm², density 0.45/0.40/0.35, halo 20/30/40, repair-ON) were run on k8s. All three **routed** (each reached `5_2_route` / `6_final.odb`), confirming routability isn't the limiter — but none produced a clean, attributable final WNS: the k8s variants share `top="cnn"` so they collide on the same artifact-PVC path, and every variant's job died at the post-route **gallery GUI render** (`Db save failed` under xvfb), which then triggered a full 24 h flow retry. The sweep yielded no evidence the bigger die beats e4's −3502 ps, so the variant targets were removed and the committed **e4 config is the final answer** (finishes, flagged-negative; deeper recovery needs an RTL pipeline or looser clock, both out of scope). Final run done locally to populate the disk cache.
+- **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (the SDC's existing clk_io_pct 0.125, previously unused). Reruns from synthesis.
 
 ## nangate45
 
@@ -134,3 +155,11 @@ The hand-placed coordinates from #2 above were valid for the old enormous macros
 - **2026-05-20** (R4): banks experiment shrunk macros 94% — die from 400 mm² to 49 mm².
 
 cnn-asap7 and cnn-nangate45 pass with RTLMP; only sky130's coarse pitch needed the hand grid + spread.
+
+## 2026-12-13 — nangate45: −100 ps slack target met (`5b232d78`)
+
+Clock 2.5 → 3.15 ns (reg2reg floor × 1.10; the 2.5 ns build missed setup by −578 ps), plus the IO latency helper (`pre_cts.tcl`: `io_latency_shift.tcl` + `io_latency_shift_ft.tcl`, base 0.2 × period). NRP `_final`: setup WS **+432 ps** (TNS 0), hold WS **+19 ps** (TNS 0), Fmax 368.0 MHz (period_min 2.72 ns), power 1132.6 mW. set/period_min = 1.16, so there is room to tighten toward ~3.0 ns later.
+
+## 2026-12-13 — asap7: −100 ps slack target met (`5b232d78`)
+
+Clock 1000 → 2000 ps (reg2reg floor × 1.10; the 1000 ps build missed setup by −1022 ps, the macro-placement-bound path), plus the IO latency helper (base 0.125 × period). NRP `_final`: setup WS **+64.6 ps** (TNS 0), hold WS **−24.6 ps** (TNS −199 ps), Fmax 516.7 MHz (period_min 1935 ps, set/period_min 1.03 — converged), power 231.1 mW.

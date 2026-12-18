@@ -2,7 +2,11 @@ current_design ternip_core
 
 set clk_name  clk
 set clk_port_name clk_i
-set clk_period 8.43
+# 2026-12-13: clock 8.43 -> 9.4 (reg2reg floor x 1.10) for the -100 ps slack target.
+# 2026-12-14: 9.4 -> 11.8 (routed reg2reg period_min 10.73 x 1.10). At 9.4 the
+# routed design missed setup by -1.33 ns on a path through 1.1 mm and 2.2 mm
+# buf_16-driven wires that global routing estimated at +0.03 ns.
+set clk_period 11.8
 set clk_io_pct 0.2
 
 set clk_port [get_ports $clk_port_name]

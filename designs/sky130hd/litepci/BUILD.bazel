@@ -37,8 +37,17 @@ hightide_design(
         "SDC_FILE": [":constraint.sdc"],
         "ADDITIONAL_LEFS": [":sram_lefs", ":phy_lefs"],
         "ADDITIONAL_LIBS": [":sram_libs", ":phy_libs"],
+        # IO delays shifted by the measured clock-tree latency (see pre_cts.tcl).
+        "PRE_CTS_TCL": [":pre_cts.tcl"],
     },
+    stage_data = {"cts": [
+        "//designs/src/common:io_latency_shift.tcl",
+        "//designs/src/common:io_latency_shift_ft.tcl",
+    ]},
     arguments = {
+        # 2026-12-13 (-100 ps slack target): last finish left reg2reg hold at
+        # -0.38 ns (fakeram u_storage_15 -> dma1_reader_axi_tdata); repair to a margin so the routed result lands inside the band.
+        "HOLD_SLACK_MARGIN": "0.4",
         "VERILOG_DEFINES": "-D USE_SKY130HD_CELLS",
         # Real-FakeRAM build: dev/inline_fakeram.py wires the 20 large
         # DMA / TLP memories to explicit fakeram instances so STA sees
@@ -65,5 +74,11 @@ hightide_design(
         # lower per-leaf insertion-delay variance across the 21-macro
         # spread.
         "CTS_BUF_DISTANCE": "60",
+        # 2026-12-13 (NRP, c57d8542): first-pass DRT ends at 9 DRC after 64
+        # iterations (~32 h); post-DRT antenna repair (77 nets) then resumes
+        # from markers, reports 0 DRC / ANT 0, and leaves nets unrouted ->
+        # "Design has unrouted nets". Same marker-resume net dropping as
+        # NVDLA partition_o/c (CLAUDE.md bug table); skip the repair loop.
+        "SKIP_ANTENNA_REPAIR_POST_DRT": "1",
     },
 )
