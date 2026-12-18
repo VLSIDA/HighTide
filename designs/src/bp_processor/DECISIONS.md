@@ -285,3 +285,7 @@ finish first:
 - nangate45: `CORE_UTILIZATION` 35, aspect 1, RTLMP channel 50 50, pins at
   10 tracks (20 overflows the util-sized perimeter, PPL-0024).
 Both rerun from floorplan on NRP.
+
+## gt2n — bp_uno: utilization 35 -> 45 (2026-12-18)
+
+PLACE_DENSITY 0.42 -> 0.52 to keep density ~7 points above utilization. BSPDN keeps M1/M2 free of followpins and stripes, so gt2n should route at a higher utilization than asap7 (bp_uno-asap7 moves to 40 the same day). 26Q4 baseline at 35: setup +75.7 ps, hold +3.0 ps (GRT report). Reruns from floorplan on NRP.
