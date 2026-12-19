@@ -295,3 +295,10 @@ PLACE_DENSITY 0.42 -> 0.52 to keep density ~7 points above utilization. BSPDN ke
 `_final` on the utilization-35 die: 1763 x 1763 µm (3.11 mm²) vs 12.25 mm²
 (−75 %), utilization 34.9 % (std cells 21.6 %). Setup WS +0.619 ns, hold WS
 −5.3 ps, Fmax 214.1 MHz, power 211.8 mW. Within the −100 ps target.
+
+### bp_uno-asap7 result (NRP, 2026-12-18)
+
+`_final` on the utilization-40 die: 653 x 653 µm (0.427 mm²) vs 0.81 mm²
+(−47 %), utilization 40.5 % (std cells 16.3 %). Setup WS −29.3 ps (was
++17.3), hold WS +2.4 ps, Fmax 302.7 MHz (was 310), power 61.5 mW (was 64.2).
+Within the −100 ps target.
