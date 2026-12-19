@@ -382,6 +382,8 @@ NRP `_final` at 60 (`51262ba2`): die 33239 -> 25014 µm² (−25 %), GRT-report 
 
 Utilization 75 (`9c66e24b`) failed at floorplan: `MPL-0065 The movable cells do not fit in the macro placement area` (14631 µm² of synthesized cell area, with RTLMP 10 µm channels around 6 macros). Next step 68 with density 0.75.
 
+NRP `_final` at 68 (`5600940d`): die 22 107 µm² (−33 % vs 26Q4's 33 239), GRT-report setup WS **+233.2 ps**, hold WS +43.0 ps, Fmax 883.9 MHz, power 22.0 mW. Within the −100 ps target; 68 is the committed setting (75 does not floorplan).
+
 ### partition_a: repair_clock_inverters SEGV strip (2026-11 pin)
 
 First k8s run on the 2026-11 pin SEGV'd in CTS (Signal 11 right after
