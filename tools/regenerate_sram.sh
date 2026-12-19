@@ -74,5 +74,23 @@ if [[ -n "$bad_wd" ]]; then
   exit 1
 fi
 
+# gt2n's PDN is backside-only (BPR + BM1/BM2) with no front-to-back via in
+# gt2_tech.lef, so macro VDD/VSS pins must be on a backside layer (#257).
+if [[ "$PLAT" == "gt2n" ]]; then
+  bad_pg=$(awk '
+    /^[[:space:]]*PIN[[:space:]]+(VDD|VSS)[[:space:]]*$/ { pin=$2; in_pg=1; next }
+    in_pg && /^[[:space:]]*END[[:space:]]+(VDD|VSS)[[:space:]]*$/ { in_pg=0; next }
+    in_pg && /^[[:space:]]*LAYER[[:space:]]+/ {
+      layer=$2; sub(/;$/, "", layer)
+      if (layer !~ /^(BPR|BM[0-9]+|BRDL)$/) print FILENAME ": " pin " on " layer
+    }
+  ' "$DST_LEF"/*.lef)
+  if [[ -n "$bad_pg" ]]; then
+    echo "error: gt2n LEFs put supply pins on front-side metal (set PSpinLayer in $CFG):" >&2
+    echo "$bad_pg" >&2
+    exit 1
+  fi
+fi
+
 echo "regenerated $(ls "$OUT" | wc -l) macros for $DESIGN/$PLAT -> $DST_LEF, $DST_LIB"
 echo "next: after synthesis, run tools/check_sram_usage.py $PLAT $DESIGN to confirm every macro is instantiated"

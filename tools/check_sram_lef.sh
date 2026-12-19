@@ -26,13 +26,32 @@ while IFS= read -r lef; do
     sed 's/^/        /' <<<"$offenders"
     bad=$((bad + 1))
   fi
+
+  # gt2n has a backside-only PDN (BPR/BM1/BM2) and no front-to-back via in
+  # gt2_tech.lef, so macro VDD/VSS pins on front-side metal cannot connect
+  # (HighTide#257).
+  if [[ "$lef" == designs/gt2n/* ]]; then
+    bad_pg=$(awk '
+      /^[[:space:]]*PIN[[:space:]]+(VDD|VSS)[[:space:]]*$/ { pin=$2; in_pg=1; next }
+      in_pg && /^[[:space:]]*END[[:space:]]+(VDD|VSS)[[:space:]]*$/ { in_pg=0; next }
+      in_pg && /^[[:space:]]*LAYER[[:space:]]+/ {
+        layer=$2; sub(/;$/, "", layer)
+        if (layer !~ /^(BPR|BM[0-9]+|BRDL)$/) print pin " on " layer
+      }
+    ' "$lef")
+    if [[ -n "$bad_pg" ]]; then
+      echo "FAIL $lef: gt2n supply pin(s) not on backside layer (BPR/BM*/BRDL):"
+      sed 's/^/        /' <<<"$bad_pg"
+      bad=$((bad + 1))
+    fi
+  fi
 done < <(find designs -path '*/sram/lef/*.lef' | sort)
 
 if (( bad )); then
   echo
-  echo "$bad LEF file(s) carry the wd_in direction bug — regenerate with:"
+  echo "$bad LEF problem(s) found — fix cfg / regenerate with:"
   echo "    tools/regenerate_sram.sh <design> <platform>"
   exit 1
 fi
 
-echo "OK: no wd_in pin is declared DIRECTION OUTPUT"
+echo "OK: all FakeRAM LEF checks passed"

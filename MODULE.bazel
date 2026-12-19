@@ -619,6 +619,11 @@ orfs.source(
         # BUILD (floonoc: 2x routed clock latency, -1.7 ns hold). `?=`
         # like asap7/sky130hd. Upstream candidate.
         "//patches:orfs-gt2n-routing-layer-overridable.patch",
+        # gt2n's pdn.tcl matched only lowercase ^vdd$/^vss$ and defined no
+        # macro grid, leaving SRAM macro VDD/VSS pins unconnected (#257).
+        # Connect ^VDD$/^VSS$ to vdd/vss and via backside macro BPR pins
+        # up to the BM1/BM2 mesh.
+        "//patches:orfs-gt2n-macro-pdn.patch",
     ],
     # HighTide's 4th platform.  ORFS upstream carries flow/platforms/gt2n
     # but bazel-orfs's generated flow/BUILD only emits orfs_pdk targets
