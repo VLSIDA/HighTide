@@ -8,7 +8,11 @@ hightide_design(
         "SDC_FILE": [":constraint.sdc"],
     },
     arguments = {
-        "CORE_UTILIZATION": "30",  # 35 routed on OpenROAD b65c274c; 687848dd GRT overflows (cap 15 vs 17, 42 viols) - relax for routability
+        # 2026-12-18: util 30 -> 35 on a wide die. At aspect 1.0 util 35
+        # overflowed GRT on met2 (43 viols); aspect 0.6 balances H/V demand
+        # and routes clean (DECISIONS.md 2026-12-10 table).
+        "CORE_UTILIZATION": "35",
+        "CORE_ASPECT_RATIO": "0.6",
         "PLACE_DENSITY": "0.42",
         "TNS_END_PERCENT": "100",
     },
