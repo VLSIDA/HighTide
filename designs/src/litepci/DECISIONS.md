@@ -405,3 +405,10 @@ cuts rows 10 µm around each macro (`cut_rows -halo_width_x/y 10`).
 Local run through `_grt`: GRT converges (no GRT-0116), final usage 17.5 %
 (met1 21.9 %, met2 21.5 %), 21217 congested gcells reported, nearly all on
 met1/met2. GRT took 2 h 18 min. Detailed route on NRP.
+
+NRP route stage (`e63f8e55` config, 2026-12-18): **failed** `GRT-0116 Global routing
+finished with congestion` at the start of `5_2_route`, which reruns global routing
+and gets the same result as the local `_grt` (21217 congested gcells, max overflow
+3-4 per gcell on met1/met2, usage 17.5 %). The local `_grt` stage had accepted that
+result; the route stage does not. The overflow is local, so the floorplan needs
+wider channels or keepouts where it occurs. Not yet retuned.
