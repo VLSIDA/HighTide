@@ -1,0 +1,27 @@
+--- a/flow/platforms/gt2n/pdn.tcl
++++ b/flow/platforms/gt2n/pdn.tcl
+@@ -2,7 +2,9 @@
+ # global connections
+ ####################################
+ add_global_connection -net {vdd} -inst_pattern {.*} -pin_pattern {^vdd$} -power
++add_global_connection -net {vdd} -inst_pattern {.*} -pin_pattern {^VDD$}
+ add_global_connection -net {vss} -inst_pattern {.*} -pin_pattern {^vss$} -ground
++add_global_connection -net {vss} -inst_pattern {.*} -pin_pattern {^VSS$}
+ global_connect
+ ####################################
+ # voltage domains
+@@ -21,3 +23,14 @@
+   -pitch {1.792} -offset {0.896}
+ add_pdn_connect -grid {grid} -layers {BPR BM1}
+ add_pdn_connect -grid {grid} -layers {BM1 BM2}
++####################################
++# macro grids
++####################################
++# Keep the halo inside tapcell's default 2.0 um row-cut halo so BPR
++# followpins and BPR-BM1 vias on adjacent rows are not obstructed.
++define_pdn_grid -name {CORE_macro_grid_1} -voltage_domains {CORE} -macro \
++  -orient {R0 R180 MX MY} -halo {1.8 1.8 1.8 1.8} -default
++add_pdn_connect -grid {CORE_macro_grid_1} -layers {BPR BM1}
++define_pdn_grid -name {CORE_macro_grid_2} -voltage_domains {CORE} -macro \
++  -orient {R90 R270 MXR90 MYR90} -halo {1.8 1.8 1.8 1.8} -default
++add_pdn_connect -grid {CORE_macro_grid_2} -layers {BPR BM1}

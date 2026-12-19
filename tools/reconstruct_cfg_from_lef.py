@@ -50,6 +50,13 @@ PLATFORM_HEADER = {
         "TBpinWidth_nm": 140, "TBpinPitch_nm": 460,
         "snapWidth_nm": 460, "snapHeight_nm": 2720, "flipPins": True,
     },
+    "gt2n": {
+        "tech_nm": 2, "voltage": 0.7, "metalPrefix": "M",
+        "LRpinWidth_nm": 12, "LRpinPitch_nm": 24, "LRpinLayer": "M2",
+        "TBpinWidth_nm": 14, "TBpinPitch_nm": 28, "TBpinLayer": "M3",
+        "PSpinWidth_nm": 8, "PSpinPitch_nm": 18, "PSpinLayer": "BPR",
+        "flipPins": False, "snapWidth_nm": 42, "snapHeight_nm": 144,
+    },
 }
 
 PIN_RE = re.compile(r"^\s*PIN\s+(\S+)", re.M)
