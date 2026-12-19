@@ -302,3 +302,9 @@ PLACE_DENSITY 0.42 -> 0.52 to keep density ~7 points above utilization. BSPDN ke
 (−47 %), utilization 40.5 % (std cells 16.3 %). Setup WS −29.3 ps (was
 +17.3), hold WS +2.4 ps, Fmax 302.7 MHz (was 310), power 61.5 mW (was 64.2).
 Within the −100 ps target.
+
+### bp_uno-gt2n result (NRP, 2026-12-18)
+
+`_final` at utilization 45: die 299 880 -> 233 468 µm² (−22 %). GRT-report
+setup WS +78.2 ps (was +75.7), hold WS +0.85 ps, Fmax 246.6 MHz (was 240),
+power 42.4 mW (was 46.3). Within the −100 ps target.
