@@ -374,6 +374,16 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 - Cause: the clock tree carries 11–12 ns of insertion delay on a 15 ns clock (2.8 ns setup skew; CTS splits the clock into ~30 gated subtrees, plus a 3.7 ns delay-buffer chain on the root for macro/register latency balancing). RCX extraction gives ~8 % less clock delay than the GRT estimate (source latency 12.14 -> 11.22 ns at the same sink), so a few percent of RC mismatch moves hold by most of a nanosecond.
 - Margin 0.4 -> 1.0 ns. Setup has +0.89 ns at GRT, and hold repair does not accept setup violations. Shrinking the tree itself (CTS knobs around the gated subtrees) is the better fix, but at ~33 h per run, try it only if the margin misses.
 
+### partition_p: utilization 45 -> 60 (2026-12-18)
+
+partitions a and m close on gt2n at 80-82 % utilization; partition_p sat at 45 (26Q4: setup +36.8 ps, hold +47.9 ps, GRT report). Raised to 60 as the first step; 6 macros, RTLMP channel 10 10 kept. Reruns from floorplan on NRP.
+
+NRP `_final` at 60 (`51262ba2`): die 33239 -> 25014 µm² (−25 %), GRT-report setup WS **+209.3 ps**, hold WS +49.4 ps, Fmax 701 MHz (was 640), power 23.1 mW. Setup improved because the macros sit closer to the logic. Next step 75 with `PLACE_DENSITY` 0.82 (partitions a/m pattern: density ~7 points above util).
+
+Utilization 75 (`9c66e24b`) failed at floorplan: `MPL-0065 The movable cells do not fit in the macro placement area` (14631 µm² of synthesized cell area, with RTLMP 10 µm channels around 6 macros). Next step 68 with density 0.75.
+
+NRP `_final` at 68 (`5600940d`): die 22 107 µm² (−33 % vs 26Q4's 33 239), GRT-report setup WS **+233.2 ps**, hold WS +43.0 ps, Fmax 883.9 MHz, power 22.0 mW. Within the −100 ps target; 68 is the committed setting (75 does not floorplan).
+
 ### partition_a: repair_clock_inverters SEGV strip (2026-11 pin)
 
 First k8s run on the 2026-11 pin SEGV'd in CTS (Signal 11 right after

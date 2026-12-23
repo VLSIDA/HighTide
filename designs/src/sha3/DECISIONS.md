@@ -123,6 +123,8 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 
   A wide die balances H and V demand, routes util 35 clean, and shortens wire 6 %. Candidate for a sky130hd-wide default on std-cell-dominated designs (not yet applied to sha3's committed config, which is util 30 on a square die; adopt at the next sha3-sky rerun).
 
+- **2026-12-18: util 30 -> 35 on the wide die (aspect 0.6), applied.** Local `_final`: die 417 723 -> 358 301 µm² (−14 %), utilization 38.1 -> 43.3 %, setup WS +0.63 ns (was +0.86), hold WS +0.52 ns, Fmax 106.7 MHz (was 110, −3 %), power 32.7 mW (was 33.8). Detailed route took most of the 6.8 h run.
+
 
 ## gt2n
 

@@ -49,6 +49,7 @@ A small RISC-V core (~10–20k stdcells, no macros).  Used as a real-RTL smoke t
 ### Known issues / open questions
 - WNS marginally negative (−1.5 ps) post-upgrade; within Fmax tolerance, design routes and reaches 6_final.
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: finishes at TC; 17628 logic cells (+4.9% vs 16799 -- borderline, the resizer works harder at the slow corner). period_min 1034 ps (Fmax 967 MHz), WNS -134 ps vs the BC-era 900 ps SDC -- advisory; constraint re-derivation at TC pending.
+- **2026-12-18 — clock 900 -> 1140 ps for the -100 ps target.** 1140 ps = TC period_min (1034 ps) x 1.10. Local `_final`: setup WS **-15.0 ps** (TNS -1.17 ns), hold WS **+50.5 ps**, period_min 1155 ps (866 MHz; synthesis eases off at the relaxed target, as the 2026-05 note predicted), 16,523 logic cells, 0 slew/cap violations.
 
 
 ## nangate45
