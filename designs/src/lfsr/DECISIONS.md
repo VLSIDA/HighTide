@@ -10,13 +10,13 @@ The three RTL files are no longer a git submodule + checked-in vendored copy. Th
 
 ## asap7
 
-**Status**: finishing — 2027Q1 toolchain (bazel-orfs e6f9b6c6), `clk_io_pct` 0.2: setup WS +382.0 ps, hold WS +52.8 ps on the 700 ps clock; period_min 318.0 ps (3.14 GHz), reg2reg-limited (k8s, `a453a5a0`)
-**Last updated**: 2026-12-23 (commit `a453a5a0`)
+**Status**: finishing — 2027Q1 toolchain: setup WS +101.4 ps, hold WS +52.4 ps on the 350 ps clock; period_min 248.6 ps (4.02 GHz) (k8s, `6a910b87`); 275 ps iteration pending
+**Last updated**: 2026-12-23 (commit `6a910b87`)
 
 ### Configuration
 - `CORE_UTILIZATION = 55` — std-cell-only, fits comfortably tight
 - `TNS_END_PERCENT = 100` — repair every violator (small design, cheap to fix all)
-- Clock: `350 ps` (reg2reg period_min 318 ps x 1.10; IO delays at clk_io_pct 0.2 of the period)
+- Clock: `275 ps` (period_min 248.6 ps at the 350 ps target x 1.10; IO delays at clk_io_pct 0.2 of the period)
 
 ### Decisions
 - **2026-05-01 `6511fb56`**: clock relaxed from 200 ps → 700 ps in PR #109 to match achievable Fmax — at the prior aggressive target the resizer inserted dozens of buffers chasing an unreachable bound.
@@ -25,15 +25,17 @@ The three RTL files are no longer a git submodule + checked-in vendored copy. Th
 - **2026-12-23 `a453a5a0` (2027Q1 upgrade branch)**: `clk_io_pct` 0.8 -> 0.2. `76d19b21` (2026-04-08, PR #44) had raised it to 0.8 "to account for clock tree insertion delay", which runs the wrong way: a larger IO delay leaves less of the period. `6511fb56` relaxed the clock to 700 ps without restoring it, so a 560 ps output delay left 140 ps for reg -> XNOR -> buffer -> `data_out`. That path is the -35.5 ps WNS seen on the 2026-11 *and* 2027Q1 toolchains (the 2026-11 note above misattributed it to the BC->TC corner); reg2reg had +563 ps. The 700 ps clock was picked under the 0.8 constraint and is a candidate to tighten. Now guarded by `tools/check_sdc_io.py`.
 - **2026-12-23 result (NRP, 2027Q1 toolchain, `a453a5a0`)**: setup WS **+382.0 ps**, hold WS +52.8 ps, period_min **318.0 ps** (3.14 GHz) on the unchanged 700 ps clock. With the IO budget restored the limit is reg2reg (+557.6 ps slack on the worst reg2reg path at 700 ps), matching the 2026-11 pin's 0.31 ns: the "6.5x Fmax regression" `6511fb56` reported was the 0.8 IO constraint, not the tool stack.
 - **2026-12-23 — clock 700 -> 350 ps** (period_min 318 ps x 1.10, the suite's freq-push recipe). Synthesis re-optimizes to the new target, so period_min may move; iterate until set/period_min ~ 1.10.
+- **2026-12-23 350 ps result (NRP, `6a910b87`)**: setup WS **+101.4 ps**, hold WS +52.4 ps, period_min **248.6 ps** (4.02 GHz, +28 % over 318 ps: synthesis tightened with the target), 137 logic cells. set/period_min = 1.41, not converged.
+- **2026-12-23 — clock 350 -> 275 ps** (248.6 ps x 1.10). Next freq-push iteration.
 
 ### Known issues / open questions
-- Clock 700 -> 350 ps (2026-12-23) not yet measured on the new toolchain.
+- Clock 350 -> 275 ps (2026-12-23) not yet measured.
 
 
 ## nangate45
 
-**Status**: finishing — 2026-11 toolchain: WNS +0.04 ns on the 0.35 ns clock, period_min 0.31 ns (Fmax 3.22 GHz)
-**Last updated**: 2026-11 toolchain upgrade
+**Status**: finishing — 2027Q1 toolchain (`6a910b87`): setup WS +40.2 ps, hold WS +75.5 ps on the 0.35 ns clock, period_min 0.31 ns (Fmax 3.23 GHz)
+**Last updated**: 2026-12-23 (commit `6a910b87`)
 
 ### Configuration
 - `CORE_UTILIZATION = 20` — design is so small (~200 cells) that lower util just gives breathing room for IO placement
@@ -47,6 +49,7 @@ The three RTL files are no longer a git submodule + checked-in vendored copy. Th
 - **2026-06-11 `a5a9f887`**: freq-push, clock 0.46 → 0.37 ns (10 % guardband over the measured floor).
 - **2026-06-12 `b3c87801`**: freq-push round 4, clock 0.37 → 0.35 ns (`report_clock_min_period` × 1.10).
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean, WNS +0.04 ns, period_min 0.31 ns (Fmax 3.22 GHz), 123 logic cells. No change needed.
+- **2026-12-23 `6a910b87` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. Setup WS +40.2 ps, hold WS +75.5 ps, period_min 0.31 ns (3.23 GHz, unchanged), 124 logic cells (+1). set/period_min = 1.13, converged.
 
 ### Known issues / open questions
 - None.
