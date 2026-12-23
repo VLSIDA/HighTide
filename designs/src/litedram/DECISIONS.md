@@ -100,7 +100,7 @@ harness driving `sdram_dq` must adapt.
 
 ## asap7
 
-**Status**: finishing — WS +46 ps at the 1047 ps clock (2026-11-06 `litedram_asic` validation)
+**Status**: finishing — 2027Q1 toolchain (`6a910b87`): setup WS +40.2 ps, hold WS +38.3 ps on the 1047 ps clock, period_min 1006.8 ps (993 MHz) (2026-12-23)
 
 ### Configuration
 - `top = "litedram_asic"`
@@ -138,6 +138,8 @@ Cell breakdown (excluding fill/tap/tie): 4393 sequential, 16486 multi_input_comb
 #### 2026-11-06 — `litedram_asic` validation
 
 - **asap7** (TC corner now): WS **+46 ps** at the pushed 1047 ps clock (period_min 1001 ps), TNS 0, 24 754 logic cells, zero DRC/slew/cap violations. Closing the old BC-corner push target with margin on the *slower* TT libs — the flat-synth netlist (post-SYNTH_HIERARCHICAL) is at least as good as the old hierarchical one.
+
+- **2026-12-23 `6a910b87` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72 + the yosys#6671 backport), k8s.** No config change. Synthesis needed the backport (0.72 asserted in `consteval` after FSM extraction, yosys#6676). Setup WS **+40.2 ps**, hold WS +38.3 ps, period_min 1006.8 ps (993 MHz, −0.6 % vs 1001 ps), 24,611 logic cells (−0.6 %). Within the ~5 % QoR rule.
 
 ### Known issues / open questions
 - None.
