@@ -114,6 +114,18 @@ None — ternip closes with RTLMP placement.
 - **2026-12-14**: clock 9.4 -> 11.8 ns (routed period_min 10.73 x 1.10). Requeued.
 - **2026-12-15**: the 11.8 ns run (`ffc939da`) meets the target: setup WS **+2.01 ns** (TNS 0), hold WS **+102 ps** (TNS 0), period_min 9.79 ns (Fmax 102 MHz), power 569 mW. The ratio 11.8 / 9.79 = 1.21 leaves room to tighten toward ~10.8 ns later; the long-wire paths that missed at 9.4 ns no longer limit it.
 
+## nangate45
+
+**Status**: finishing (re-closed on the restored-memory netlist, 2026-11-24).
+
+### Configuration
+- `CORE_UTILIZATION = 70`, `PLACE_DENSITY = 0.75`
+- `RTLMP_MIN_CHANNEL_SIZE = "12 12"` (was `MACRO_PLACE_HALO 6 6`)
+- Clock: `1.86 ns`
+
+### Decisions
+- **2026-11-24**: closes unchanged after the memory restore: setup WS +0.034 ns, hold +0.027 ns, period_min 1.83 ns (548 MHz); 71,708 flops, 9 macros (see "Memories restored" above).
+
 ## asap7
 
 **Status**: finishing

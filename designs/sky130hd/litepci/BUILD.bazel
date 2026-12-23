@@ -67,6 +67,8 @@ hightide_design(
         "CORE_AREA": "5.52 5.44 7055.52 5053.76",
         "PLACE_DENSITY": "0.40",
         "GDS_ALLOW_EMPTY": "fakeram.*|pcie_us",
+        # Drop split_load from setup repair to dodge ODB-1200 (CLAUDE.md
+        # workaround row; d9bbb64d). Retry the default sequence each pin bump.
         "SETUP_MOVE_SEQUENCE": "unbuffer,sizeup,swap,buffer,clone",
         # bazel-orfs 553c1c3 / OpenROAD 299f3015: post-GRT repair_timing does
         # not converge on this design under the new resizer — it spins ~23 h

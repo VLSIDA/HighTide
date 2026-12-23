@@ -1,0 +1,29 @@
+name: Design goals
+
+# tools/check_goals.py: every (design, platform) pair has a published
+# result with setup and hold worst slack >= -100 ps, and that result was
+# built from the design's current inputs (else STALE). Reads the public
+# results index only: no bazel, no credentials.
+on:
+  schedule:
+    - cron: "0 13 * * 1"  # Mondays 13:00 UTC
+  workflow_dispatch:
+    inputs:
+      strict:
+        description: "Also fail on STALE results"
+        type: boolean
+        default: false
+
+jobs:
+  check-goals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # STALE compares the published sha with HEAD
+      - name: Check goals
+        run: |
+          args=(--markdown "$GITHUB_STEP_SUMMARY")
+          if [[ "${{ inputs.strict }}" == "true" ]]; then args+=(--strict); fi
+          ./tools/check_goals.py "${args[@]}"

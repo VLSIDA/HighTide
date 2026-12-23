@@ -1,0 +1,32 @@
+name: Lint design configuration
+
+# tools/check_design_rules.py: grep-level suite rules on every design
+# (no FILL_CELLS override, routing layers never below the platform default
+# or lowered by a change, flow-disabling knobs carry a reason, every pair
+# has its DECISIONS.md section, shared Tcl helpers are bazel inputs, no CRLF
+# in changed files). No toolchain, no bazel cache.
+on:
+  pull_request:
+    paths:
+      - "designs/**"
+      - "defs.bzl"
+      - "tools/check_design_rules.py"
+      - ".github/workflows/lint-designs.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check-design-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Whole-tree rules
+        if: github.event_name != 'pull_request'
+        run: ./tools/check_design_rules.py
+      - name: Whole-tree + diff rules against the PR base
+        if: github.event_name == 'pull_request'
+        run: ./tools/check_design_rules.py --base "origin/${{ github.base_ref }}"
