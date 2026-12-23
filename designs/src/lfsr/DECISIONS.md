@@ -10,13 +10,13 @@ The three RTL files are no longer a git submodule + checked-in vendored copy. Th
 
 ## asap7
 
-**Status**: finishing — 2027Q1 toolchain: setup WS +101.4 ps, hold WS +52.4 ps on the 350 ps clock; period_min 248.6 ps (4.02 GHz) (k8s, `6a910b87`); 275 ps iteration pending
-**Last updated**: 2026-12-23 (commit `6a910b87`)
+**Status**: finishing — 2027Q1 toolchain: setup WS +38.4 ps, hold WS +45.4 ps on the 275 ps clock; period_min 236.6 ps (4.23 GHz) (k8s, `7e1d5e36`); 260 ps iteration pending
+**Last updated**: 2026-12-23 (commit `7e1d5e36`)
 
 ### Configuration
 - `CORE_UTILIZATION = 55` — std-cell-only, fits comfortably tight
 - `TNS_END_PERCENT = 100` — repair every violator (small design, cheap to fix all)
-- Clock: `275 ps` (period_min 248.6 ps at the 350 ps target x 1.10; IO delays at clk_io_pct 0.2 of the period)
+- Clock: `260 ps` (period_min 236.6 ps at the 275 ps target x 1.10; IO delays at clk_io_pct 0.2 of the period)
 
 ### Decisions
 - **2026-05-01 `6511fb56`**: clock relaxed from 200 ps → 700 ps in PR #109 to match achievable Fmax — at the prior aggressive target the resizer inserted dozens of buffers chasing an unreachable bound.
@@ -27,9 +27,11 @@ The three RTL files are no longer a git submodule + checked-in vendored copy. Th
 - **2026-12-23 — clock 700 -> 350 ps** (period_min 318 ps x 1.10, the suite's freq-push recipe). Synthesis re-optimizes to the new target, so period_min may move; iterate until set/period_min ~ 1.10.
 - **2026-12-23 350 ps result (NRP, `6a910b87`)**: setup WS **+101.4 ps**, hold WS +52.4 ps, period_min **248.6 ps** (4.02 GHz, +28 % over 318 ps: synthesis tightened with the target), 137 logic cells. set/period_min = 1.41, not converged.
 - **2026-12-23 — clock 350 -> 275 ps** (248.6 ps x 1.10). Next freq-push iteration.
+- **2026-12-23 275 ps result (NRP, `7e1d5e36`)**: setup WS **+38.4 ps**, hold WS +45.4 ps, period_min **236.6 ps** (4.23 GHz, −4.8 % vs 248.6 ps), 139 logic cells. set/period_min = 1.16.
+- **2026-12-23 — clock 275 -> 260 ps** (236.6 ps x 1.10). period_min moved only 4.8 % this round, so this should be the last iteration.
 
 ### Known issues / open questions
-- Clock 350 -> 275 ps (2026-12-23) not yet measured.
+- Clock 275 -> 260 ps (2026-12-23) not yet measured.
 
 
 ## nangate45
