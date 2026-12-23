@@ -1,0 +1,24 @@
+name: Lint SDC IO delays
+
+# Guards CLAUDE.md "IO delays: no unjustified literals" (tools/check_sdc_io.py):
+#  - clk_io_pct within [0.05, 0.30];
+#  - set_input_delay / set_output_delay values derived from a clock-period
+#    variable, with no hard-coded period inside them.
+# Cheap grep-level check: no toolchain, no bazel cache.
+on:
+  pull_request:
+    paths:
+      - "designs/**/constraint.sdc"
+      - "tools/check_sdc_io.py"
+      - ".github/workflows/lint-sdc.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check-sdc-io:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/check_sdc_io.py

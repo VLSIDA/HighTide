@@ -188,6 +188,8 @@ The goal is to find the highest Fmax by tightening the clock period until timing
 
 ### 3a. Tighten clock period
 
+**Never move `clk_io_pct` to gain Fmax or "absorb" clock insertion delay.** Raising it shrinks the in-cycle budget of IO paths (it makes them harder, not easier); lowering it hides real IO paths. Keep the suite convention (0.2) and, if IO paths miss because of clock-tree latency, use `designs/src/common/io_latency_shift.tcl`. `tools/check_sdc_io.py` (CI) rejects `clk_io_pct` outside [0.05, 0.30] and hard-coded periods in IO delays.
+
 Use `report_clock_min_period` from the finish report as the starting target, then binary search:
 
 1. Start from the current `clk_period` in constraint.sdc
