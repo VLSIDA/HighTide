@@ -134,8 +134,8 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
 
 ## asap7
 
-**Status**: finishing — 1.252 GHz system clock, setup clean (WS +11.6 ps, TNS 0), hold WS −16 ps, 0 DRC (2026-11-25 PPA scout config on the manual floorplan)
-**Last updated**: 2026-11-25
+**Status**: finishing — 2027Q1 toolchain (`69d0c924`): setup WS −26.6 ps, hold WS −18.6 ps on the 810 ps clock, system period_min 836.6 ps (1.195 GHz); meets the −100 ps target
+**Last updated**: 2026-12-23 (commit `69d0c924`)
 
 ### Configuration
 
@@ -229,6 +229,8 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
   in combination), clock 760 ps (no better than 810), `ABC_AREA=1` (−2.7 %),
   density 0.45 (−2.5 %), `CTS_CLUSTER_SIZE=10` (−5 %), relaxing the clock
   (−5 % at 990 ps); `GPL_TIMING_DRIVEN=0` is −60 %.
+
+- **2026-12-23 `69d0c924` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. Setup WS **−26.6 ps** (was +11.6), hold WS −18.6 ps (was −16), system-clock period_min 836.6 ps (1.195 GHz, **−4.6 %** vs 1.252 GHz: inside the ~5 % rule, at its edge), 20,128 logic cells. GTH domains: rx 562.6 ps, tx 676.9 ps. Meets the −100 ps target; not re-tuned.
 
 ### Known issues / open questions
 - None.
