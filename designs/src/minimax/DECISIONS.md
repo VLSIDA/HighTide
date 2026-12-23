@@ -75,22 +75,25 @@ A small RISC-V core (~10–20k stdcells, no macros).  Used as a real-RTL smoke t
 
 ## sky130hd
 
-**Status**: finishing — 2026-11 toolchain: WNS −0.01 ns on the 8 ns clock (period_min 8.01 ns, Fmax 125 MHz)
-**Last updated**: 2026-11 toolchain upgrade
+**Status**: finishing — 2027Q1 toolchain (`651d3c78`): setup WS −133.9 ps on the 8 ns clock (misses the −100 ps target); clock relaxed to 8.9 ns, rerun pending
+**Last updated**: 2026-12-23 (commit `651d3c78`)
 
 ### Configuration
 - `CORE_UTILIZATION = 40`
 - `PLACE_DENSITY = 0.6`
 - `CORE_ASPECT_RATIO = 1.0`, `CORE_MARGIN = 12`
-- Clock: `8 ns`
+- Clock: `8.9 ns` (period_min 8.13 ns x 1.10)
 
 ### Decisions
 - **2026-05-01 `49c7aee5`**: clock relaxed from 4 ns → 8 ns in PR #108.  sky130hd's coarse pitches and slower std cells push period_min above the original target by ~2×.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. WNS +310 → +263 ps on the 8 ns clock (still comfortably positive; achievable-period change <1%); 6760 logic cells, util 46.5%. No change needed.
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean, 6915 logic cells (+2.3%), WNS -0.01 ns (the known marginal single endpoint), period_min 8.01 ns (Fmax 125 MHz).
 
+- **2026-12-23 `651d3c78` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. Setup WS **−133.9 ps**, hold WS +447.8 ps, period_min 8.13 ns (123 MHz, −1.5 % vs 8.01 ns), 6,969 logic cells (+0.8 %). QoR is within the ~5 % rule, but the 8 ns clock had no guardband (it sat at period_min since the 2026-11 pin), so the small drift misses the −100 ps target.
+- **2026-12-23 — clock 8 -> 8.9 ns** (period_min 8.13 ns x 1.10, the suite's freq-push recipe; same fix as asap7's 900 -> 1140 ps on 2026-12-18).
+
 ### Known issues / open questions
-- None.
+- Clock 8 -> 8.9 ns (2026-12-23) not yet measured.
 
 
 ## gt2n
