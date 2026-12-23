@@ -30,8 +30,8 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 
 ## asap7
 
-**Status**: finishing — closes at 1040 ps: setup WS +25.5 ps / TNS 0, hold WS +81.8 ps, period_min 1014.5 ps (986 MHz) (2026-12-05)
-**Last updated**: 2026-12-05
+**Status**: finishing — 2027Q1 toolchain (`6a910b87`): setup WS +8.7 ps, hold WS +68.9 ps on the 1040 ps clock, period_min 1031.3 ps (970 MHz)
+**Last updated**: 2026-12-23 (commit `6a910b87`)
 
 ### Configuration
 - `CORE_UTILIZATION = 65` — from the 2026-11-19 bazeltuner sweep
@@ -56,6 +56,7 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
   target (772.7 @750 → 813.1 @800 → 828.7 @850), so the floor quoted is
   per-target, not absolute.
 - **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (0.2). Reruns from synthesis. Result: period_min 947.6 ps (1.055 GHz, −12.6 % vs 828.7 ps), setup WS −97.6 ps / TNS −112 ns at 850 ps, hold +82 ps — sha3's critical paths touch the ports, so the 170 ps per-side budget costs Fmax directly. Clock loosened 850 -> 1040 ps (2026-12-05), period_min x 1.10 per the suite's freq-push rule. Closes at 1040 ps: setup WS +25.5 ps / TNS 0, hold WS +81.8 ps, period_min 1014.5 ps (986 MHz, -18 % vs the 10 ps-budget 1.207 GHz). period_min rose with the looser target (947.6 @ 850 -> 1014.5 @ 1040), so the x1.10 rule doesn't converge here; accepted as closed.
+- **2026-12-23 `6a910b87` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. Setup WS **+8.7 ps** (was +25.5), hold WS +68.9 ps, period_min 1031.3 ps (970 MHz, −1.6 % vs 1014.5 ps), 19,024 logic cells. Within the ~5 % QoR rule; set/period_min = 1.01.
 
 ### Known issues / open questions
 - None.
