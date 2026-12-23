@@ -16,7 +16,7 @@ The three RTL files are no longer a git submodule + checked-in vendored copy. Th
 ### Configuration
 - `CORE_UTILIZATION = 55` — std-cell-only, fits comfortably tight
 - `TNS_END_PERCENT = 100` — repair every violator (small design, cheap to fix all)
-- Clock: `700 ps` (IO delays at clk_io_pct 0.2 of the period)
+- Clock: `350 ps` (reg2reg period_min 318 ps x 1.10; IO delays at clk_io_pct 0.2 of the period)
 
 ### Decisions
 - **2026-05-01 `6511fb56`**: clock relaxed from 200 ps → 700 ps in PR #109 to match achievable Fmax — at the prior aggressive target the resizer inserted dozens of buffers chasing an unreachable bound.
@@ -24,9 +24,10 @@ The three RTL files are no longer a git submodule + checked-in vendored copy. Th
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean to GDS at the new TC corner. period_min 735.56 ps (Fmax 1.36 GHz), 159 logic cells. WNS -35.56 ps against the BC-era SDC -- advisory only; asap7 clock constraints get re-derived at TC after the upgrade settles.
 - **2026-12-23 `a453a5a0` (2027Q1 upgrade branch)**: `clk_io_pct` 0.8 -> 0.2. `76d19b21` (2026-04-08, PR #44) had raised it to 0.8 "to account for clock tree insertion delay", which runs the wrong way: a larger IO delay leaves less of the period. `6511fb56` relaxed the clock to 700 ps without restoring it, so a 560 ps output delay left 140 ps for reg -> XNOR -> buffer -> `data_out`. That path is the -35.5 ps WNS seen on the 2026-11 *and* 2027Q1 toolchains (the 2026-11 note above misattributed it to the BC->TC corner); reg2reg had +563 ps. The 700 ps clock was picked under the 0.8 constraint and is a candidate to tighten. Now guarded by `tools/check_sdc_io.py`.
 - **2026-12-23 result (NRP, 2027Q1 toolchain, `a453a5a0`)**: setup WS **+382.0 ps**, hold WS +52.8 ps, period_min **318.0 ps** (3.14 GHz) on the unchanged 700 ps clock. With the IO budget restored the limit is reg2reg (+557.6 ps slack on the worst reg2reg path at 700 ps), matching the 2026-11 pin's 0.31 ns: the "6.5x Fmax regression" `6511fb56` reported was the 0.8 IO constraint, not the tool stack.
+- **2026-12-23 — clock 700 -> 350 ps** (period_min 318 ps x 1.10, the suite's freq-push recipe). Synthesis re-optimizes to the new target, so period_min may move; iterate until set/period_min ~ 1.10.
 
 ### Known issues / open questions
-- The 700 ps clock is 2.2x the reg2reg period_min (318 ps); tightening to period_min x 1.10 (~350 ps) is pending a decision.
+- Clock 700 -> 350 ps (2026-12-23) not yet measured on the new toolchain.
 
 
 ## nangate45
