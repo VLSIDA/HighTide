@@ -66,69 +66,6 @@ and overstates liteeth about 2×.
 | gt2n (1450 ps, GRT parasitics) | 3,295 | 0.731 GHz | +82 ps | +0.01 ps | vs `c352728` (no webpage build): 697 → 731 MHz (+4.9 %); manual macros.tcl, so placement unchanged. Gigabit PHY clocks (`91727fe0`); the stress-clock run was 0.722 GHz / +65 ps |
 
 Starting points for the PPA pass:
-- asap7 worst path: `udpcore_tx_fifo_consume[3]` → `u_storage_64w1024d_5/r0_addr_in[3]`,
-  575 ps of it one buffered wire (logic cluster bottom-left, that FIFO top-left)
-  plus ~140 ps of clock skew (the macro's clock arrives earlier than the
-  register tree's). Macro setup is 50 ps; splitting the FIFOs into smaller banks
-  would not fix it (it adds periphery area and a read mux, and the address bus
-  still fans out to every bank). A floorplan keeping the logic next to its
-  FIFOs, and balancing the macro clock pins, are the levers; relaxing the
-  clock to ~1,080 ps (1.1 × the 983 ps achieved) closes it as is.
-- asap7 manual floorplan — DONE 2026-11-24 (`designs/asap7/liteeth/macros.tcl`),
-  adapted from the bt-study-fp sweep agent's layout: the two 64w1024d FIFOs
-  stacked with a 70 µm logic band between, north edges (clk/ce/we + 63
-  rd_out) facing the band (bottom R0, top MX), the three 64w64d FIFOs in a row
-  inside the band at the left; side margins 10 µm (address pins, where the
-  critical path ends, sit on the W/E edges). Die 255.0 × 376.9 µm = util 0.82
-  incl. macros (was RTLMP at util 0.45, core 0.173 mm²).
-- asap7 PPA on the manual floorplan — 2026-11-25 scout wave (bazeltuner, 41
-  one-parameter trials + reference at global route, then stepwise
-  combinations, then `_final`). With the macros fixed the placement-seed noise
-  band is 1.9 % of PPA (fmax / (core area × energy)); under RTLMP the same
-  design had a 10 % floorplan band and most single-parameter verdicts were
-  macro-placement luck. Adopted: **clock 900 → 810 ps, `SYNTH_HIERARCHICAL=1`,
-  `SKIP_CTS_REPAIR_TIMING` and `SKIP_INCREMENTAL_REPAIR` removed,
-  `PLACE_DENSITY` 0.55 → 0.65.** `_final`, same die (core 94,750 µm²):
-
-  | | before (900 ps) | after (810 ps) |
-  |---|---:|---:|
-  | system-clock Fmax | 1.088 GHz | **1.252 GHz (+15.1 %)** |
-  | setup WS / TNS | −19 ps / −49 ps | **+11.6 ps / 0** |
-  | hold WS / violations | −122 ps / 217 | −16 ps / 20 |
-  | power | 34.3 mW | 37.8 mW (energy per cycle 30.9 → 30.6 pJ) |
-  | std cells | 25,768 | 27,156 (+5.4 %) |
-  | DRC / antenna | 0 / 0 | 0 / 0 |
-
-  Each of the three main changes is needed: at global route, repair on alone
-  is +6.5 % PPA, + clock 810 is +9.7 %, + hierarchical synthesis is +17.7 %;
-  removing any one from the set costs 4–9 %. Density 0.65 / 0.75 is within
-  the noise band at global route, but at `_final` the 0.55 variant of the same
-  config missed setup (1.168 GHz, WS −46 ps), so 0.65 is the committed value.
-  The remaining hold violations are the system-clock IO → FIFO-macro paths
-  noted above. Tried and dropped: `GPL_KEEP_OVERFLOW=0.2` (+5 % alone, −3 %
-  in combination), clock 760 ps (no better than 810), `ABC_AREA=1` (−2.7 %),
-  density 0.45 (−2.5 %), `CTS_CLUSTER_SIZE=10` (−5 %), relaxing the clock
-  (−5 % at 990 ps); `GPL_TIMING_DRIVEN=0` is −60 %.
-- nangate45 manual floorplan — DONE 2026-11-24: the two 64w1024d FIFOs side by
-  side along the bottom (MX, 96-pin S edges up), the three 64w64d FIFOs along
-  the top (R0), 84 µm logic band; 40 µm channels, 20 µm margins. Die 624.9 ×
-  757.2 µm at util 0.70 (core 0.547 → 0.473 mm²).
-- sky130hd manual floorplan — DONE 2026-11-24 (`designs/sky130hd/liteeth/macros.tcl`,
-  `tapcell.tcl`): the two 64w1024d buffers along the bottom (MX, 96-pin S edges
-  up), the three 64w64d FIFOs centered along the top (R0, S edges down), a 365 µm
-  logic band between, 150 µm channels, 100 µm outer margins, 30 µm row-cut halo;
-  die 2678.5 × 2935.9 µm at util 0.65 (core 7.86 mm², −29 %), PLACE_DENSITY
-  0.65. Original note: sky130hd wants a manual floorplan at higher utilization (maintainer,
-  2026-11-24). The core is 11.06 mm² for 4.83 mm² of macros (2 ×
-  `fakeram_1rw1r_64w1024d` 1164 × 1896 µm + 3 × `64w64d` 291 × 476 µm) and
-  0.28 mm² of std cells, i.e. 54 % empty: RTLMP stacks the small FIFOs down
-  the left edge, squeezes the logic into a strip beside them, and leaves the
-  top-right empty. Sketch: util ~65–70 % (core ~7.3–7.9 mm², −30 %), the two
-  large FIFOs side by side along one edge, the three CDC FIFOs on the
-  opposite edge, logic in the band between; sky130 fakeram pins sit on all
-  four edges, so keep ≥100–200 µm channels and a row-cut halo (see
-  ternip-sky130hd's `macros.tcl`/`tapcell.tcl`). The same idea likely helps
-  nangate45 and asap7.
 - RTLMP's placement got worse on both platforms after the change (nangate45:
   logic squeezed into a thin channel between the two large FIFOs, top-left
   quadrant empty, +28 % repair buffers).
@@ -197,23 +134,23 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
 
 ## asap7
 
+**Status**: finishing — 1.252 GHz system clock, setup clean (WS +11.6 ps, TNS 0), hold WS −16 ps, 0 DRC (2026-11-25 PPA scout config on the manual floorplan)
+**Last updated**: 2026-11-25
 
-- **bazeltuner TPE campaign — 900 ps / util 45 / density 0.55 / 4 µm RTLMP
-  channels (2026-11-19)**: 47-trial TPE (4×12, fmax objective, spec
-  `suites/hightide/specs/liteeth_asap7.json`; baseline seed skipped — the
-  1022 ps clock is off the 850–1250/50 grid) replacing the post-migration
-  fallback 1022/38/0.30. Winner verified at final: fmax 1.134 GHz
-  (period_min 882 ps), WS +18 ps / TNS 0, core 172 777 µm², 33.4 mW —
-  **dominates the baseline on every axis** (0.978 GHz / WS −0.3 ps /
-  204 652 µm² / 33.4 mW): +15.9 % Fmax, −15.6 % area, equal power.
-  Tight 4 µm channels won decisively (12/20 µm consistently slower), and
-  density 0.55 — abandoned in 2026-05 to RSZ-0074 routing failures — is
-  routable again on the 2026-11 pin with them. Committed; both ODB-1200
-  family skips retained.
+### Configuration
 
-**Status**: finishing
-**Last updated**: 2026-11-16 (2026-11 pin validation)
+- Manual floorplan: `MACRO_PLACEMENT_TCL` = `macros.tcl` (two 64w1024d FIFOs stacked around a 70 µm logic band, three 64w64d FIFOs inside the band), `DIE_AREA` = `0 0 254.988 376.92`, `CORE_AREA` = `1.08 1.08 253.908 375.84` (util 0.82 incl. macros).
+- `SYNTH_HIERARCHICAL` = `1`, `PLACE_DENSITY` = `0.65` (the 0.55 variant missed setup at `_final`).
+- `VERILOG_DEFINES` = `-D USE_ASAP7_CELLS`.
+- CTS and post-GRT `repair_timing` run (no `SKIP_*` workarounds).
+- Clock: `810 ps`
 
+### Decisions
+- **2026-04-30 `c8d96617`**: hit ODB-1200 in CTS repair_timing once the OpenROAD pin moved from `5f1bd87f` to `578be38a` (HighTide #103). Same bug class that previously affected `liteeth_udp_stream_sgmii` (PR #76). Added `SKIP_CTS_REPAIR_TIMING=1`.
+- **2026-05-11 PPA area sweep**: UTIL 35→50 / DENSITY 0.30→0.55. Die area 41,896 → 29,439 µm² (**−30 %**). UTIL=55 fails MPL-0003 (macros + default halo cannot tile in the smaller core).
+- **2026-06-12 freq-push rounds 3/4 (`fe462783`, `b3c87801`)**: clock 900 → 1000 ps (reg2reg critical path + 10 % guardband), then 1000 → 1022 ps (`report_clock_min_period` × 1.10).
+- **2026-06-04 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)**: the new synth/place produces a ~128 ps slower critical path on the 920 ps clock, so at the prior util 43 the design closed at WNS −29.9 ps (timing miss). Relaxed `CORE_UTILIZATION` 43→38 (a flow knob, no SDC/RTL change): recovers WNS to **+111.7 ps** (≥ the pre-upgrade +98 ps), Fmax 1.22→1.24 GHz, cells +0.4 %, instance area +2.1 %, power −3 %. Cost is die area +13 % (util-driven whitespace only). Kept `SKIP_CTS_REPAIR_TIMING` + `SKIP_INCREMENTAL_REPAIR` (see Active workarounds — repair over-buffers here).
+- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68, asap7 BC→TC corner)**: slang is now the default HDL frontend — three source fixes needed (dead same-name wrapper modules in macros.v deleted, GTPE2 dummy param name, net-initializer strip in the genrule sed; commit be634774). Closes at the pushed 1022 ps clock with WS −0.31 ps (period_min 1022.31 ps — i.e. dead-on the old BC-corner push target while now timing on the *slower* TC libs; asap7 timing advisory this upgrade, constraints to be re-derived). 18 032 logic cells, zero DRC/slew/cap violations.
 - **2026-11-16: 2026-11 pin validation + one-off NRP DRT runtime anomaly.** The
   first NRP run of this pin sat **47 h inside `5_2_route`** with openroad at
   ~89 % CPU (42 CPU-hours). (The stage log read 0 bytes at the time, but that
@@ -234,48 +171,107 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
   async-style reset input (IO-constraint artifact family, like the setup
   feedthrough trap) — reg2reg hold is clean. Cache seeded from the local build
   (backfill 31 blobs / 21.7 GB); NRP job resubmitted as a replay to publish.
+- **bazeltuner TPE campaign — 900 ps / util 45 / density 0.55 / 4 µm RTLMP
+  channels (2026-11-19)**: 47-trial TPE (4×12, fmax objective, spec
+  `suites/hightide/specs/liteeth_asap7.json`; baseline seed skipped — the
+  1022 ps clock is off the 850–1250/50 grid) replacing the post-migration
+  fallback 1022/38/0.30. Winner verified at final: fmax 1.134 GHz
+  (period_min 882 ps), WS +18 ps / TNS 0, core 172 777 µm², 33.4 mW —
+  **dominates the baseline on every axis** (0.978 GHz / WS −0.3 ps /
+  204 652 µm² / 33.4 mW): +15.9 % Fmax, −15.6 % area, equal power.
+  Tight 4 µm channels won decisively (12/20 µm consistently slower), and
+  density 0.55 — abandoned in 2026-05 to RSZ-0074 routing failures — is
+  routable again on the 2026-11 pin with them. Committed; both ODB-1200
+  family skips retained.
 
-### Configuration
+#### 2026-11-24 — PPA starting points after the GTH re-baseline
 
-| Util | Density | Halo | Clock (ps) | Notes |
-|---:|---:|---:|---:|---|
-| 50 | 0.55 | — | 1000 | `SKIP_CTS_REPAIR_TIMING=1` (ODB-1200); area-tuned 2026-05-11 |
+- asap7 worst path: `udpcore_tx_fifo_consume[3]` → `u_storage_64w1024d_5/r0_addr_in[3]`,
+  575 ps of it one buffered wire (logic cluster bottom-left, that FIFO top-left)
+  plus ~140 ps of clock skew (the macro's clock arrives earlier than the
+  register tree's). Macro setup is 50 ps; splitting the FIFOs into smaller banks
+  would not fix it (it adds periphery area and a read mux, and the address bus
+  still fans out to every bank). A floorplan keeping the logic next to its
+  FIFOs, and balancing the macro clock pins, are the levers; relaxing the
+  clock to ~1,080 ps (1.1 × the 983 ps achieved) closes it as is.
+- asap7 manual floorplan — DONE 2026-11-24 (`designs/asap7/liteeth/macros.tcl`),
+  adapted from the bt-study-fp sweep agent's layout: the two 64w1024d FIFOs
+  stacked with a 70 µm logic band between, north edges (clk/ce/we + 63
+  rd_out) facing the band (bottom R0, top MX), the three 64w64d FIFOs in a row
+  inside the band at the left; side margins 10 µm (address pins, where the
+  critical path ends, sit on the W/E edges). Die 255.0 × 376.9 µm = util 0.82
+  incl. macros (was RTLMP at util 0.45, core 0.173 mm²).
+- asap7 PPA on the manual floorplan — 2026-11-25 scout wave (bazeltuner, 41
+  one-parameter trials + reference at global route, then stepwise
+  combinations, then `_final`). With the macros fixed the placement-seed noise
+  band is 1.9 % of PPA (fmax / (core area × energy)); under RTLMP the same
+  design had a 10 % floorplan band and most single-parameter verdicts were
+  macro-placement luck. Adopted: **clock 900 → 810 ps, `SYNTH_HIERARCHICAL=1`,
+  `SKIP_CTS_REPAIR_TIMING` and `SKIP_INCREMENTAL_REPAIR` removed,
+  `PLACE_DENSITY` 0.55 → 0.65.** `_final`, same die (core 94,750 µm²):
 
-### Decisions
-- **2026-04-30 `c8d96617`**: hit ODB-1200 in CTS repair_timing once the OpenROAD pin moved from `5f1bd87f` to `578be38a` (HighTide #103). Same bug class that previously affected `liteeth_udp_stream_sgmii` (PR #76). Added `SKIP_CTS_REPAIR_TIMING=1`.
-- **2026-05-11 PPA area sweep**: UTIL 35→50 / DENSITY 0.30→0.55. Die area 41,896 → 29,439 µm² (**−30 %**). UTIL=55 fails MPL-0003 (macros + default halo cannot tile in the smaller core).
-- **2026-06-04 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)**: the new synth/place produces a ~128 ps slower critical path on the 920 ps clock, so at the prior util 43 the design closed at WNS −29.9 ps (timing miss). Relaxed `CORE_UTILIZATION` 43→38 (a flow knob, no SDC/RTL change): recovers WNS to **+111.7 ps** (≥ the pre-upgrade +98 ps), Fmax 1.22→1.24 GHz, cells +0.4 %, instance area +2.1 %, power −3 %. Cost is die area +13 % (util-driven whitespace only). Kept `SKIP_CTS_REPAIR_TIMING` + `SKIP_INCREMENTAL_REPAIR` (see Active workarounds — repair over-buffers here).
+  | | before (900 ps) | after (810 ps) |
+  |---|---:|---:|
+  | system-clock Fmax | 1.088 GHz | **1.252 GHz (+15.1 %)** |
+  | setup WS / TNS | −19 ps / −49 ps | **+11.6 ps / 0** |
+  | hold WS / violations | −122 ps / 217 | −16 ps / 20 |
+  | power | 34.3 mW | 37.8 mW (energy per cycle 30.9 → 30.6 pJ) |
+  | std cells | 25,768 | 27,156 (+5.4 %) |
+  | DRC / antenna | 0 / 0 | 0 / 0 |
 
-- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68, asap7 BC→TC corner)**: slang is now the default HDL frontend — three source fixes needed (dead same-name wrapper modules in macros.v deleted, GTPE2 dummy param name, net-initializer strip in the genrule sed; commit be634774). Closes at the pushed 1022 ps clock with WS −0.31 ps (period_min 1022.31 ps — i.e. dead-on the old BC-corner push target while now timing on the *slower* TC libs; asap7 timing advisory this upgrade, constraints to be re-derived). 18 032 logic cells, zero DRC/slew/cap violations.
+  Each of the three main changes is needed: at global route, repair on alone
+  is +6.5 % PPA, + clock 810 is +9.7 %, + hierarchical synthesis is +17.7 %;
+  removing any one from the set costs 4–9 %. Density 0.65 / 0.75 is within
+  the noise band at global route, but at `_final` the 0.55 variant of the same
+  config missed setup (1.168 GHz, WS −46 ps), so 0.65 is the committed value.
+  The remaining hold violations are the system-clock IO → FIFO-macro paths
+  noted above. Tried and dropped: `GPL_KEEP_OVERFLOW=0.2` (+5 % alone, −3 %
+  in combination), clock 760 ps (no better than 810), `ABC_AREA=1` (−2.7 %),
+  density 0.45 (−2.5 %), `CTS_CLUSTER_SIZE=10` (−5 %), relaxing the clock
+  (−5 % at 990 ps); `GPL_TIMING_DRIVEN=0` is −60 %.
+
+### Known issues / open questions
+- None.
 
 ## nangate45
 
-**Status**: finishing
-**Last updated**: `8ec5a224` (2026-05-11 PPA area sweep)
+**Status**: finishing — 0.689 GHz, setup WS +0.21 ns, hold clean (+0.016 ns) on the 2026-11-24 manual floorplan
+**Last updated**: 2026-11-24
 
 ### Configuration
 
-| Util | Density | Halo | Clock (ns) | Notes |
-|---:|---:|---:|---:|---|
-| 60 | 0.65 | — | 10 | `SYNTH_HIERARCHICAL=1`; area-tuned 2026-05-11 |
+- Manual floorplan: `MACRO_PLACEMENT_TCL` = `macros.tcl` (two 64w1024d FIFOs along the bottom, three 64w64d along the top, 84 µm logic band), `DIE_AREA` = `0 0 624.92 757.248`, `CORE_AREA` = `1.14 1.4 623.78 755.848` (util 0.70).
+- `SYNTH_HIERARCHICAL` = `1`, `PLACE_DENSITY` = `0.65`, `ROUTING_LAYER_ADJUSTMENT` = `0.2`.
+- `VERILOG_DEFINES` = `-D USE_NANGATE45_CELLS`.
+- Clock: `1.66 ns`
 
 ### Decisions
 - nangate45 closes without the ODB-1200 workaround that asap7 needs — the bug is sensitive to the specific resizer-state interaction triggered by asap7's smaller cells.
 - **2026-05-11 PPA area sweep**: UTIL 45→60 / DENSITY 0.40→0.65. Die area 746,271 → 560,103 µm² (**−25 %**). This was the headline single-variant win on nangate45.
 - **2026-06-04 toolchain upgrade**: removed `SKIP_INCREMENTAL_REPAIR` (RSZ-0074 fixed in OpenROAD 299f3015). QoR essentially unchanged — WNS +5950 ps (relaxed 10 ns clock, unchanged), 17950 logic cells (−2 %), die −0.1 %.
-
 - **2026-11 toolchain upgrade (TC n/a — single corner)**: passes unchanged — WS +0.12 ns at the pushed 1.66 ns clock (period_min 1.54 ns), 18 110 logic cells (+0.9 %), zero violations.
+
+#### 2026-11-24 — PPA starting points after the GTH re-baseline
+
+- nangate45 manual floorplan — DONE 2026-11-24: the two 64w1024d FIFOs side by
+  side along the bottom (MX, 96-pin S edges up), the three 64w64d FIFOs along
+  the top (R0), 84 µm logic band; 40 µm channels, 20 µm margins. Die 624.9 ×
+  757.2 µm at util 0.70 (core 0.547 → 0.473 mm²).
+
+### Known issues / open questions
+- None.
 
 ## sky130hd
 
-**Status**: finishing
-**Last updated**: `8ec5a224` (2026-05-11 PPA area sweep)
+**Status**: finishing — 0.138 GHz, setup WS +2.77 ns, hold WS −0.016 ns on the 2026-11-24 manual floorplan
+**Last updated**: 2026-11-24
 
 ### Configuration
 
-| Util | Density | Halo | Clock (ns) | Notes |
-|---:|---:|---:|---:|---|
-| 52 | 0.57 | 30 30 | 10 | area-tuned 2026-05-11 |
+- Manual floorplan: `MACRO_PLACEMENT_TCL` = `macros.tcl` (two 64w1024d along the bottom, three 64w64d along the top, 365 µm logic band, 150 µm channels), `TAPCELL_TCL` = `tapcell.tcl` (30 µm row-cut macro halo), `DIE_AREA` = `0 0 2678.52 2935.94`, `CORE_AREA` = `1.38 2.72 2677.14 2932.48` (util 0.65).
+- `PLACE_DENSITY` = `0.65`, `ROUTING_LAYER_ADJUSTMENT` = `0.2`.
+- `VERILOG_DEFINES` = `-D USE_SKY130HD_CELLS`.
+- Clock: `10 ns`
 
 ### Decisions
 - sky130hd halo is 30×30 — large enough to keep std cells out of the macro shadow given sky130hd's wide cells.
@@ -284,16 +280,39 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
 - **2026-06-04 toolchain upgrade**: removed `SKIP_INCREMENTAL_REPAIR` (RSZ-0074 fixed in OpenROAD 299f3015). Closes with large margin (WNS +731 ps), instance area +1.4 %, die +0.02 % — within tolerance.
 - **2026-11 toolchain upgrade**: the new GRT tips util 52 into GRT-0116 congestion (same pattern as sha3/coralnpu on sky130hd); relaxed `CORE_UTILIZATION` 52→45 (committed with the fakeram strap regen, 9fde5e9d). Passes with WS +1.00 ns at the 10 ns clock (period_min 9.00 ns), 14 726 logic cells, zero violations.
 
+#### 2026-11-24 — PPA starting points after the GTH re-baseline
+
+- sky130hd manual floorplan — DONE 2026-11-24 (`designs/sky130hd/liteeth/macros.tcl`,
+  `tapcell.tcl`): the two 64w1024d buffers along the bottom (MX, 96-pin S edges
+  up), the three 64w64d FIFOs centered along the top (R0, S edges down), a 365 µm
+  logic band between, 150 µm channels, 100 µm outer margins, 30 µm row-cut halo;
+  die 2678.5 × 2935.9 µm at util 0.65 (core 7.86 mm², −29 %), PLACE_DENSITY
+  0.65. Original note: sky130hd wants a manual floorplan at higher utilization (maintainer,
+  2026-11-24). The core is 11.06 mm² for 4.83 mm² of macros (2 ×
+  `fakeram_1rw1r_64w1024d` 1164 × 1896 µm + 3 × `64w64d` 291 × 476 µm) and
+  0.28 mm² of std cells, i.e. 54 % empty: RTLMP stacks the small FIFOs down
+  the left edge, squeezes the logic into a strip beside them, and leaves the
+  top-right empty. Sketch: util ~65–70 % (core ~7.3–7.9 mm², −30 %), the two
+  large FIFOs side by side along one edge, the three CDC FIFOs on the
+  opposite edge, logic in the band between; sky130 fakeram pins sit on all
+  four edges, so keep ≥100–200 µm channels and a row-cut halo (see
+  ternip-sky130hd's `macros.tcl`/`tapcell.tcl`). The same idea likely helps
+  nangate45 and asap7.
+
+### Known issues / open questions
+- None.
+
 ## gt2n
 
-**Status**: finishing
-**Last updated**: 2026-11-16 (first gt2n close, 2026-11 pin — bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
+**Status**: finishing — 0.731 GHz, setup WS +82 ps, hold WS +0.01 ps (GRT parasitics; 2026-11-24 GTH re-baseline with gigabit PHY clocks)
+**Last updated**: 2026-11-24
 
 ### Configuration
 
-| Die | Density | Halo | Clock (ps) | Notes |
-|---|---:|---:|---:|---|
-| explicit 434×210 (core 2 2 432 208) | 0.60 | — | 1450 | Manual `place_macro` grid in `macros.tcl` (5 macros); `MAX_ROUTING_LAYER M11`, `MIN_CLK_ROUTING_LAYER M4`; `set_false_path -from sys_reset`; `-D USE_GT2N_CELLS` |
+- Manual floorplan (MPL-0045 workaround): `MACRO_PLACEMENT_TCL` = `macros.tcl` (5 macros, `place_macro` grid), `DIE_AREA` = `0 0 434 210`, `CORE_AREA` = `2 2 432 208`.
+- `PLACE_DENSITY` = `0.60`, `MAX_ROUTING_LAYER` = `M11`, `MIN_CLK_ROUTING_LAYER` = `M4`, `TNS_END_PERCENT` = `100`.
+- `VERILOG_DEFINES` = `-D USE_GT2N_CELLS`; SDC `set_false_path -from sys_reset`.
+- Clock: `1450 ps`
 
 ### Decisions
 - **2026-11-16 first gt2n port — RTLMP MPL-0045 forced a manual floorplan
@@ -336,4 +355,3 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
 
 ### Known issues / open questions
 - MPL-0045 manual floorplan is temporary — retry plain RTLMP on each pin bump (CLAUDE.md bug table tracks it).
-- ~~The −23.6 ps IO hold artifact~~ — cleared by the 2026-11-17 die shrink (shorter clock insertion delay); hold is now fully clean.

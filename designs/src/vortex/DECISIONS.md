@@ -6,8 +6,8 @@ See `CLAUDE.md` (root) for the canonical upstream-bug index.
 Vortex is a SystemVerilog GPGPU synthesized through the **yosys-slang** frontend
 (`SYNTH_HDL_FRONTEND = slang`). It instantiates 6 hard FakeRAM macros
 (`128x64`, `21x256`, `21x64`, `32x1024`, `512x64`, `128x256`) plus several
-sub-CACTI arrays that fall through to a behavioral reg-array stub. Only **asap7**
-reaches `_final` today; nangate45 / sky130hd are not yet closing and are out of scope.
+sub-CACTI arrays that fall through to a behavioral reg-array stub. All three
+platforms (asap7, nangate45, sky130hd) reach `_final`; see each platform's Status.
 
 ## FF-fallback policy (signed off 2026-11-16, Matt)
 
@@ -28,28 +28,19 @@ Compare cell counts against post-fallback baselines only.
 ## 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
 
 All three platforms re-validated 2026-11-16 on NRP (first jobs through the new
-`_final_report` QoR publish path):
-
-- **asap7**: finishes; period_min 1260 ps (Fmax 0.79 GHz vs 0.96 BC-corner
-  baseline, −17 % — covered by the accepted BC→TC corner switch), WS −160 ps on
-  the 1100 ps clock (−135 at 2026-06), hold +28 ps, power 168 mW. The worst path
-  is still the signed-off SRAM-access-bound dcache read.
-- **nangate45**: PASS — period_min 2232 ps (Fmax 0.448 vs 0.46, −2.6 %), WS
-  +228 ps, hold +21 ps, power −2.4 %.
-- **sky130hd**: PASS — period_min 10 ns (Fmax 0.100, exactly baseline), WS
-  −0.4 ps (effectively closed; the old −162 ps marginal-setup flag has
-  **resolved** on this pin), hold +59 ps, power +0.5 %.
+`_final_report` QoR publish path); per-platform results are in each platform's
+Decisions under 2026-11-16.
 
 ## asap7
 
-**Status**: reaches `_final` (setup-critical — worst path is SRAM-access bound; WNS negative)
-**Last updated**: 2026-06-04 (bazel-orfs 553c1c3 upgrade)
+**Status**: finishing, −100 ps target met — setup WS +32.6 ps / hold WS +25.7 ps (TNS 0), Fmax 731.3 MHz at 1400 ps (2026-12-13, `5b232d78`)
+**Last updated**: 2026-12-13
 
 ### Configuration
 - `SYNTH_HDL_FRONTEND = slang`, `SYNTH_HIERARCHICAL = 0`
-- `CORE_UTILIZATION = 56`, `PLACE_DENSITY_LB_ADDON = 0.46`, `MACRO_PLACE_HALO = 5 5`
+- `CORE_UTILIZATION = 56`, `PLACE_DENSITY_LB_ADDON = 0.46`, `RTLMP_MIN_CHANNEL_SIZE = 10 10`
 - `TNS_END_PERCENT = 100`
-- Clock: `1100 ps`
+- Clock: `1400 ps` (reg2reg floor × 1.10; period_min 1367 ps)
 
 ### Decisions
 - **2026-06-04 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)**:
@@ -66,18 +57,50 @@ All three platforms re-validated 2026-11-16 on NRP (first jobs through the new
   accepted** — the macro read path is intrinsic, not flow-recoverable; don't re-flag it
   in later validation passes (fixing it would be an RTL pipeline/clock change, out of
   scope for upgrades).
+- **2026-11-06 toolchain upgrade (`1f836c9a`)**: `MACRO_PLACE_HALO = 5 5` replaced by
+  `RTLMP_MIN_CHANNEL_SIZE = 10 10` (halo x,y ≈ channel 2x,2y).
+
+#### 2026-11-16 — 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
+
+- **asap7**: finishes; period_min 1260 ps (Fmax 0.79 GHz vs 0.96 BC-corner
+  baseline, −17 % — covered by the accepted BC→TC corner switch), WS −160 ps on
+  the 1100 ps clock (−135 at 2026-06), hold +28 ps, power 168 mW. The worst path
+  is still the signed-off SRAM-access-bound dcache read.
+
+#### 2026-12-05 — IO delays from the period
+
 - **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (the SDC's existing clk_io_pct 0.1, previously unused). Reruns from synthesis.
 - **2026-12-05 — result on the clk_io_pct IO budget (NRP, e9022d3):** finishes; setup WS −171.6 ps at 1100 ps (period_min 1271.6 ps, 786 MHz), hold +18.3 ps. Worst path is reg-to-reg (issue dispatch buffer → muldiv pipe), not IO, so the IO change only moved it through resynthesis: −134.8 → −171.6 ps (+3 % period_min). Same SRAM/datapath-bound degradation signed off 2026-11-16; no clock change.
 
+#### 2026-12-13 — −100 ps slack target met (`5b232d78`)
+
+Clock 1100 → 1400 ps (reg2reg floor × 1.10; the 1100 ps build missed setup by −172 ps). NRP `_final`:
+
+| metric | 1100 ps | 1400 ps |
+|---|---|---|
+| setup WS | −172 ps | **+32.6 ps** (TNS 0) |
+| hold WS | — | **+25.7 ps** (TNS 0) |
+| Fmax (1/period_min) | — | 731.3 MHz (1367 ps) |
+| power | — | 143.5 mW |
+
+period_min 1367 ps vs the 1400 ps target (ratio 1.02): converged; a tighter clock would re-open setup.
+
 ### Known issues / open questions
-- Setup WNS negative (−134.82 ps); SRAM-bound critical path. Recovering it needs an RTL
-  pipeline change or a looser clock — out of scope for the toolchain upgrade.
+- None. (Setup met at 1400 ps since 2026-12-13; period_min/target ratio 1.02, so a tighter
+  clock would re-open the SRAM/datapath-bound setup path.)
 
 ## nangate45
 
-**Status**: reaches `_final` on bazel-orfs 553c1c3.
-**Last updated**: 2026-06-04 (toolchain upgrade)
+**Status**: finishing — 2026-11 pin PASS: period_min 2232 ps (Fmax 0.448 GHz), setup WS +228 ps, hold +21 ps
+**Last updated**: 2026-11-16
 
+### Configuration
+- `SYNTH_HDL_FRONTEND = slang`, `SYNTH_HIERARCHICAL = 0`
+- `CORE_UTILIZATION = 35`, `PLACE_DENSITY_LB_ADDON = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = 80 80`
+- `TNS_END_PERCENT = 100`
+- Clock: `2.46 ns`
+
+### Decisions
 - **2026-06-04**: closes timing — WNS +661 → +626 ps, util 35.7 %. But yosys 0.64's slang
   frontend grows the netlist on this design's FF-fallback memories: **123 554 → 154 070
   logic cells (+24.7 %)**. multiple levers were tried — `ABC_AREA=1` (worse, +71%), `set_max_fanout` 32→64 (−0.1%, comb count
@@ -97,17 +120,38 @@ All three platforms re-validated 2026-11-16 on NRP (first jobs through the new
   remedies are structural — a yosys memory-mux-sharing option, or sizing the depth-16
   memories as macros — both beyond the flow-knob scope of this upgrade.
 
+#### 2026-11-16 — 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
+
+- **nangate45**: PASS — period_min 2232 ps (Fmax 0.448 vs 0.46, −2.6 %), WS
+  +228 ps, hold +21 ps, power −2.4 %.
+
+### Known issues / open questions
+- None.
+
 ## sky130hd
 
-**Status**: reaches `_final` on bazel-orfs 553c1c3 (setup-negative).
-**Last updated**: 2026-06-04 (toolchain upgrade)
+**Status**: finishing at util 48 — 99.7 MHz, setup WS −34 ps (6 endpoints, within the −100 ps target), hold +160 ps, 0 DRC (2026-11-25)
+**Last updated**: 2026-11-25
 
+### Configuration
+- `SYNTH_HDL_FRONTEND = slang`, `SYNTH_HIERARCHICAL = 0`
+- `CORE_UTILIZATION = 48`, `PLACE_DENSITY_LB_ADDON = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = 160 160`
+- `TNS_END_PERCENT = 100`
+- Clock: `10.0 ns`
+
+### Decisions
 - **2026-06-04**: WNS +130 → **−172.6 ps** (SRAM-bound path, same as asap7) and **94 627 →
   121 621 logic cells (+28.5 %)** — same yosys-0.64 FF-fallback growth as nangate45;
   `ABC_AREA=1` reverted (made it 159 164). Reaches `_final`; flagged QoR regression (cells +
   setup), neither recoverable via flow knobs without RTL/SDC changes.
 
-### PPA: util 30 -> 48 (2026-11-25)
+#### 2026-11-16 — 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
+
+- **sky130hd**: PASS — period_min 10 ns (Fmax 0.100, exactly baseline), WS
+  −0.4 ps (effectively closed; the old −162 ps marginal-setup flag has
+  **resolved** on this pin), hold +59 ps, power +0.5 %.
+
+#### 2026-11-25 — PPA: util 30 -> 48
 
 Found by a one-parameter scout wave from the committed config (probes read at
 global route, judged against a noise band measured from replicates of the
@@ -134,15 +178,6 @@ and `_final` builds. Clock stays at 10 ns.
   fail RTLMP (MPL-0065).
 - Nothing else cleared the noise band. `GLOBAL_ROUTE_USE_CUGR=1` hurt (-17.8 %).
 
-## 2026-12-13 — asap7: −100 ps slack target met (`5b232d78`)
-
-Clock 1100 → 1400 ps (reg2reg floor × 1.10; the 1100 ps build missed setup by −172 ps). NRP `_final`:
-
-| metric | 1100 ps | 1400 ps |
-|---|---|---|
-| setup WS | −172 ps | **+32.6 ps** (TNS 0) |
-| hold WS | — | **+25.7 ps** (TNS 0) |
-| Fmax (1/period_min) | — | 731.3 MHz (1367 ps) |
-| power | — | 143.5 mW |
-
-period_min 1367 ps vs the 1400 ps target (ratio 1.02): converged; a tighter clock would re-open setup.
+### Known issues / open questions
+- Setup 34 ps short on 6 endpoints at util 48 (within the −100 ps target); retargeting the
+  clock (9.0–9.5 ns) does not close it — the flow stays about 1 % short of each target.

@@ -27,81 +27,13 @@ This is the first memory-controller design in the suite. One variant only — `S
 
 - ~~**`patch/litedram_core.patch`**: change `sdram_dq` port from `input` to `inout`.~~ **Superseded 2026-11** by the `litedram_asic` port split (see the 2026-11 section at the bottom): the patch is deleted and the genrule now seds the generated netlist instead. Original rationale kept for history: LiteX's gen.py declares the bidirectional DQ bus as a plain `input` (Lattice-platform-style — the tristate buffer at the IOB drives it), but the generated module also instantiates 16 `TRELLIS_IO` cells that internally drive `B` (= `sdram_dq[i]`) when OE is low. With `input`, flat synthesis trips yosys' `check -assert` multi-driver test on all 16 DQ bits. Setting the port to `inout` is the cleanest fix — yosys' tristate inference takes over, and the synthesized OE-gated drivers no longer conflict with the external driver on the same wire.
 
-## Active workarounds (per-platform)
+## Active workarounds (all platforms)
 
 - ~~**`SYNTH_HIERARCHICAL = 1`** — required on every platform.~~ **Removed 2026-11**: the `litedram_asic` port split eliminates every tristate, so the hierarchy shield is no longer needed and synth runs flat (see the 2026-11 section). Original rationale: With flat synth, abc inlines each `TRELLIS_IO` and the resulting INV cell (from the tristate optimization) collides with the `inout sdram_dq[*]` declaration. Hierarchical synth keeps each `TRELLIS_IO` as a module boundary so the multi-driver check sees only one driver per pin. Same approach as `liteeth_udp_raw_rgmii` for its `rgmii_mdio` MDIO pin.
-- ~~**`SKIP_INCREMENTAL_REPAIR = 1`** — asap7.~~ **Removed 2026-06-04** on the bazel-orfs 553c1c3 / OpenROAD 299f3015 upgrade. It guarded against the post-GRT hold-fix tripping ODB-1200 (`InsertBufferBeforeLoads`), now fixed upstream. Post-GRT `repair_timing` runs again; the design closes with ~+14.9 ns setup slack at the relaxed clock and no ODB-1200.
 
 ## Upstream history
 
 - **2026-05-28**: bumped `dev/repo` `744b143f` → `c7bcb5dc` (2 commits: `916b8b6` Wishbone narrow-burst coalescing in frontend; `c7bcb5d` gw5ddrphy latency align — gw5 unused by us). Re-regenerated `litedram_core.v`; patch `sdram_dq input→inout` re-applied. Builds clean on all 3 platforms. Closes #150.
-
-## asap7
-
-**Status**: setup-clean to GDS (PPA-tuned 2026-05-12)
-
-| Util | Density | Clock (ps) | WNS (ps) | TNS (ps) | Setup viols | Hold viols | Die (µm²) | Fmax |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 45 | 0.55 | 25000 | **+2181** | **0** | **0** | 4295 | 7307 | 43.8 MHz |
-
-**Focus: timing.** Iteration history (all with `SKIP_INCREMENTAL_REPAIR=1` because the post-GRT hold-fix trips ODB-1200 via `InsertBufferBeforeLoads`; neither dropping `split_load` from `SETUP_MOVE_SEQUENCE` nor setting `HOLD_SLACK_MARGIN` avoids the call site):
-
-| Clock | Result | Notes |
-|---:|---:|---|
-| 6 ns | WNS −10328 ps, 2621 viols | initial — clock too tight, paths not buffered enough |
-| 17 ns | WNS −7298 ps, 1243 viols | partial improvement |
-| 25 ns | **WNS +2181 ps, 0 viols** | clean setup, accepting hold viols |
-
-At 25 ns clock the worst routed delay (~22.8 ns achieved) fits comfortably. Hold-fix is skipped due to ODB-1200; detail route's own hold pass still trims the worst hold paths but 4295 endpoints remain — fixing them upstream needs the OpenROAD bug resolved.
-
-Cell breakdown (excluding fill/tap/tie): 4393 sequential, 16486 multi_input_combinational, 1645 inverter, 766 timing_repair_buffer, 1 clock_buffer → 24397 stdcells total.
-
-- **2026-06-04 toolchain upgrade**: removed `SKIP_INCREMENTAL_REPAIR` (ODB-1200 fixed). Closes clean with post-GRT repair re-enabled: WNS +14858 ps setup, util 46.3 %, 24106 logic cells (≈ baseline 24397), die 7357 µm² (≈ baseline). No SDC/RTL change.
-
-## nangate45
-
-**Status**: area-tuned, timing closed (PPA sweep 2026-05-12)
-
-| Util | Density | Clock (ns) | WNS (ns) | TNS (ns) | Setup viols | Die (µm²) | Fmax |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 90 | 0.92 | 12 | +6.87 | 0 | 0 | **45790** | 194.8 MHz |
-
-**Focus: area.** Sweep from baseline util=45 (die 91077 µm²) → util=90 (die 45790 µm², **−49.7%**), all builds clean (0 viols, M2 congestion 73 % at util=90, well below the overflow wall). Intermediate landmarks:
-
-| Util target | Achieved | Die (µm²) | M2 cong | Notes |
-|---:|---:|---:|---:|---|
-| 45 | 46.2 % | 91077 | 46 % | baseline (starter target) |
-| 65 | 66.5 % | 63222 | 58 % | clean |
-| 75 | 76.5 % | 54857 | 62 % | clean |
-| 85 | 86.7 % | 48457 | 68 % | clean |
-| **90** | **91.5 %** | **45790** | **73 %** | locked — comfortable margin to congestion wall |
-
-util=90 still has +6.87 ns slack on the 12 ns clock — clock could be tightened separately for combined PPA, but per-task scope was area only. Cell breakdown post-sweep is essentially unchanged from baseline (denser packing, not different cell mix).
-
-- **2026-06-04 toolchain upgrade**: unchanged config builds clean — WNS +6.91 ns, util 91.7 %, die 45 222 µm² (≈ the locked 45 790). No regression; no change needed.
-
-## sky130hd
-
-**Status**: area-tuned, timing closed (PPA sweep 2026-05-12)
-
-| Util | Density | Clock (ns) | WNS (ns) | TNS (ns) | Setup viols | Die (µm²) | Fmax |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 68 | 0.72 | 36 | +19.03 | 0 | 0 | **269065** | 58.9 MHz |
-
-**Focus: area.** Baseline util=40 (die 456591 µm²) → util=68 (die 269065 µm², **−41.1%**). Intermediate landmarks:
-
-| Util target | Achieved | Die (µm²) | M2 cong | Result |
-|---:|---:|---:|---:|---|
-| 40 | 46.4 % | 456591 | 33 % | baseline |
-| 60 | 68.8 % | 304798 | 49 % | clean |
-| **68** | **77.6 %** | **269065** | **57 %** | locked |
-| 75 | — | — | 95 % overflow | **GRT-0116 fail** |
-
-util=75 fails GRT congestion (M2 95 %, overflow 1994 tiles); util=68 is the practical ceiling without io.tcl / pdn.tcl tweaks. WNS still +19 ns of slack at util=68 — same combined-PPA opportunity as nangate45.
-
-- **2026-06-04 toolchain upgrade**: the OpenROAD 299f3015 global router is slightly tighter and tips util=68 (which sat at 57 % M2 congestion) into a GRT-0116 detail-route congestion failure. Relaxed `CORE_UTILIZATION` 68→60 (a flow knob — reverts to the already-characterized util=60 landmark above): routes clean with WNS +18.6 ns, die 303 304 µm² (+12.7 % vs the prior locked util=68). Pure routability trade; the design is IO-/whitespace-dominated with ~+18 ns of timing slack.
-
-Cell breakdown: 4393 sequential, 6287 multi_input_combinational, 275 inverter, 842 timing_repair_buffer → 11797 stdcells total. Sky130hd's wider ANDs/NORs absorb more logic per cell than nangate45's library.
 
 ## Cross-platform notes
 
@@ -164,7 +96,133 @@ as a separate wrapper file (a passthrough wrapper would duplicate the
 Interface change note: the benchmark's port list changes (3 unidirectional
 16-bit buses replace one bidirectional one; +32 port bits). Any external
 harness driving `sdram_dq` must adapt.
-**Validation (2026-11-06, all three platforms PASS as `litedram_asic`):**
+**Validation (2026-11-06, all three platforms PASS as `litedram_asic`)**: per-platform results are in each platform's Decisions (2026-11-06).
+
+## asap7
+
+**Status**: finishing — WS +46 ps at the 1047 ps clock (2026-11-06 `litedram_asic` validation)
+
+### Configuration
+- `top = "litedram_asic"`
+- `VERILOG_DEFINES = "-D USE_ASAP7_CELLS"`
+- `CORE_UTILIZATION = 45`, `PLACE_DENSITY = 0.55`, `TNS_END_PERCENT = 100`
+- Clock: `1047 ps` (`clk_io_pct 0.2`)
+
+### Decisions
+
+#### 2026-05-12 — PPA tuning (timing focus)
+
+**Status then**: setup-clean to GDS (PPA-tuned 2026-05-12)
+
+| Util | Density | Clock (ps) | WNS (ps) | TNS (ps) | Setup viols | Hold viols | Die (µm²) | Fmax |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 45 | 0.55 | 25000 | **+2181** | **0** | **0** | 4295 | 7307 | 43.8 MHz |
+
+**Focus: timing.** Iteration history (all with `SKIP_INCREMENTAL_REPAIR=1` because the post-GRT hold-fix trips ODB-1200 via `InsertBufferBeforeLoads`; neither dropping `split_load` from `SETUP_MOVE_SEQUENCE` nor setting `HOLD_SLACK_MARGIN` avoids the call site):
+
+| Clock | Result | Notes |
+|---:|---:|---|
+| 6 ns | WNS −10328 ps, 2621 viols | initial — clock too tight, paths not buffered enough |
+| 17 ns | WNS −7298 ps, 1243 viols | partial improvement |
+| 25 ns | **WNS +2181 ps, 0 viols** | clean setup, accepting hold viols |
+
+At 25 ns clock the worst routed delay (~22.8 ns achieved) fits comfortably. Hold-fix is skipped due to ODB-1200; detail route's own hold pass still trims the worst hold paths but 4295 endpoints remain — fixing them upstream needs the OpenROAD bug resolved.
+
+Cell breakdown (excluding fill/tap/tie): 4393 sequential, 16486 multi_input_combinational, 1645 inverter, 766 timing_repair_buffer, 1 clock_buffer → 24397 stdcells total.
+
+#### 2026-06-04 — toolchain upgrade
+
+- **2026-06-04 toolchain upgrade**: removed `SKIP_INCREMENTAL_REPAIR` (ODB-1200 fixed). Closes clean with post-GRT repair re-enabled: WNS +14858 ps setup, util 46.3 %, 24106 logic cells (≈ baseline 24397), die 7357 µm² (≈ baseline). No SDC/RTL change.
+- ~~**`SKIP_INCREMENTAL_REPAIR = 1`** — asap7.~~ **Removed 2026-06-04** on the bazel-orfs 553c1c3 / OpenROAD 299f3015 upgrade. It guarded against the post-GRT hold-fix tripping ODB-1200 (`InsertBufferBeforeLoads`), now fixed upstream. Post-GRT `repair_timing` runs again; the design closes with ~+14.9 ns setup slack at the relaxed clock and no ODB-1200.
+
+#### 2026-11-06 — `litedram_asic` validation
+
 - **asap7** (TC corner now): WS **+46 ps** at the pushed 1047 ps clock (period_min 1001 ps), TNS 0, 24 754 logic cells, zero DRC/slew/cap violations. Closing the old BC-corner push target with margin on the *slower* TT libs — the flat-synth netlist (post-SYNTH_HIERARCHICAL) is at least as good as the old hierarchical one.
+
+### Known issues / open questions
+- None.
+
+## nangate45
+
+**Status**: finishing — WS +0.14 ns at the 1.98 ns clock (2026-11-06 `litedram_asic` validation)
+
+### Configuration
+- `top = "litedram_asic"`
+- `CORE_UTILIZATION = 90`, `PLACE_DENSITY = 0.92`, `TNS_END_PERCENT = 100`
+- Clock: `1.98 ns` (`clk_io_pct 0.2`)
+
+### Decisions
+
+#### 2026-05-12 — PPA sweep (area focus)
+
+**Status then**: area-tuned, timing closed (PPA sweep 2026-05-12)
+
+| Util | Density | Clock (ns) | WNS (ns) | TNS (ns) | Setup viols | Die (µm²) | Fmax |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 90 | 0.92 | 12 | +6.87 | 0 | 0 | **45790** | 194.8 MHz |
+
+**Focus: area.** Sweep from baseline util=45 (die 91077 µm²) → util=90 (die 45790 µm², **−49.7%**), all builds clean (0 viols, M2 congestion 73 % at util=90, well below the overflow wall). Intermediate landmarks:
+
+| Util target | Achieved | Die (µm²) | M2 cong | Notes |
+|---:|---:|---:|---:|---|
+| 45 | 46.2 % | 91077 | 46 % | baseline (starter target) |
+| 65 | 66.5 % | 63222 | 58 % | clean |
+| 75 | 76.5 % | 54857 | 62 % | clean |
+| 85 | 86.7 % | 48457 | 68 % | clean |
+| **90** | **91.5 %** | **45790** | **73 %** | locked — comfortable margin to congestion wall |
+
+util=90 still has +6.87 ns slack on the 12 ns clock — clock could be tightened separately for combined PPA, but per-task scope was area only. Cell breakdown post-sweep is essentially unchanged from baseline (denser packing, not different cell mix).
+
+#### 2026-06-04 — toolchain upgrade
+
+- **2026-06-04 toolchain upgrade**: unchanged config builds clean — WNS +6.91 ns, util 91.7 %, die 45 222 µm² (≈ the locked 45 790). No regression; no change needed.
+
+#### 2026-11-06 — `litedram_asic` validation
+
 - **nangate45**: WS +0.14 ns at 1.98 ns (period_min 1.84 ns), 17 843 cells, zero violations.
+
+### Known issues / open questions
+- None.
+
+## sky130hd
+
+**Status**: finishing — WS +2.08 ns at the 9.59 ns clock (2026-11-06 `litedram_asic` validation)
+
+### Configuration
+- `top = "litedram_asic"`
+- `CORE_UTILIZATION = 60`, `PLACE_DENSITY = 0.65`, `TNS_END_PERCENT = 100`
+- Clock: `9.59 ns` (`clk_io_pct 0.2`)
+
+### Decisions
+
+#### 2026-05-12 — PPA sweep (area focus)
+
+**Status then**: area-tuned, timing closed (PPA sweep 2026-05-12)
+
+| Util | Density | Clock (ns) | WNS (ns) | TNS (ns) | Setup viols | Die (µm²) | Fmax |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 68 | 0.72 | 36 | +19.03 | 0 | 0 | **269065** | 58.9 MHz |
+
+**Focus: area.** Baseline util=40 (die 456591 µm²) → util=68 (die 269065 µm², **−41.1%**). Intermediate landmarks:
+
+| Util target | Achieved | Die (µm²) | M2 cong | Result |
+|---:|---:|---:|---:|---|
+| 40 | 46.4 % | 456591 | 33 % | baseline |
+| 60 | 68.8 % | 304798 | 49 % | clean |
+| **68** | **77.6 %** | **269065** | **57 %** | locked |
+| 75 | — | — | 95 % overflow | **GRT-0116 fail** |
+
+util=75 fails GRT congestion (M2 95 %, overflow 1994 tiles); util=68 is the practical ceiling without io.tcl / pdn.tcl tweaks. WNS still +19 ns of slack at util=68 — same combined-PPA opportunity as nangate45.
+
+Cell breakdown: 4393 sequential, 6287 multi_input_combinational, 275 inverter, 842 timing_repair_buffer → 11797 stdcells total. Sky130hd's wider ANDs/NORs absorb more logic per cell than nangate45's library.
+
+#### 2026-06-04 — toolchain upgrade
+
+- **2026-06-04 toolchain upgrade**: the OpenROAD 299f3015 global router is slightly tighter and tips util=68 (which sat at 57 % M2 congestion) into a GRT-0116 detail-route congestion failure. Relaxed `CORE_UTILIZATION` 68→60 (a flow knob — reverts to the already-characterized util=60 landmark above): routes clean with WNS +18.6 ns, die 303 304 µm² (+12.7 % vs the prior locked util=68). Pure routability trade; the design is IO-/whitespace-dominated with ~+18 ns of timing slack.
+
+#### 2026-11-06 — `litedram_asic` validation
+
 - **sky130hd**: WS +2.08 ns at 9.59 ns (period_min 7.51 ns), 11 373 cells, zero violations. (period_min says ~7.5 ns is reachable — a frequency-push follow-up candidate, see the io-feedthrough/period_min protocol in CLAUDE.md.)
+
+### Known issues / open questions
+- None.

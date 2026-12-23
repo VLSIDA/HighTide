@@ -19,32 +19,6 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 
 - **2026-05-30**: bumped `dev/repo` `ed3e41de` → `064df165` (11 commits, v0.7.x → v0.8.1). v0.8.0 introduced the Reduction Feature (`floo_alu.sv`, `floo_reduction_unit.sv`, `floo_reduction_arbiter.sv`, `floo_reduction_sync.sv`) which pulls in the full `fpnew` (cvfpu) tree as a dependency — a significant scope expansion. v0.8.1 adds collective check and an exclusion knob for floogen RDL gen. Tail commit `064df16` adds a floogen collective-model check. Closes #83.
 
-## asap7
-
-**Status**: finishing
-**Last updated**: 2026-04-29 (commit `ec7be591`)
-
-### Configuration
-- `TNS_END_PERCENT = 100`
-- `io.tcl` present — spreads NoC ports around the die perimeter to relieve IO-region congestion
-- Clock: `2000 ps` (Fmax ~500 MHz)
-
-### Decisions
-- **2026-04-29 `ec7be591`**: closed at 2 ns clock; manual io.tcl was needed because the auto IO placer clustered ports along one edge and choked routing in that region.
-- **2026-06-04 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)**: closes clean, no change — WNS +1089 → +1114 ps on the 2 ns clock, util 20.4 %, 80 125 logic cells (slang frontend on yosys 0.64).
-- **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (0.2; the io_latency_shift base delay follows). Reruns from synthesis.
-
-### Known issues / open questions
-- None.
-
-- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68, asap7 BC→TC corner)**: still closes the pushed 821 ps clock on the slower TT libs — WS +36 ps (period_min 785 ps), zero violations. 92 610 logic cells (+15.7 % vs 80 073): corner-driven sizing, not synth growth — the resizer works harder to make 821 ps on TT than on the old FF libs. Expect it to deflate if the constraints pass relaxes the asap7 clocks.
-- **2026-12-05 — restored mesh: IO shift and clock 821 -> 1650 ps.** The mesh-tiled floorplan (`39bf1054`) never published a restored-mesh result. Resubmitted with the self-measuring IO shift from nangate45 (`pre_cts.tcl`, 10 ps base delay) and a clock relaxed to 1650 ps, an estimate scaled from nangate45's period_min (old 821 ps / 1.98 ns ratio x 4.0 ns) until a real asap7 period_min exists.
-- **2026-12-07 — IR-drop analysis skipped (`PWR_NETS_VOLTAGES`/`GND_NETS_VOLTAGES` empty).** The restored mesh routed on NRP (DRT 15 h 56 m at 16 threads, 73 GB peak), but `_final` died with make Error 245 right after `analyze_power_grid` started (PSM-0040), at 169 GB peak in a 192Gi pod (a 128Gi pod ran out of memory first). This is the PSM COLAMD SIGSEGV on very large power grids (OpenROAD#12336, the bp_quad-asap7 row in CLAUDE.md): this die is 2863 µm square, the size of that issue's 3000 µm repro. The skip is final-stage-scoped, so the cached route is reused. No IR-drop metrics for this design until the pin carries the fix (PR#12363).
-- **2026-12-08 — restored mesh finishes, timing far off (`4e220ee2`).** `_final` completes on NRP (4 CPU / 192Gi, final stage only). Setup WS −1239.5 ps at the 1650 ps clock (period_min 2889 ps, 346 MHz), hold WS −551.8 ps, 15 259 setup / 2 383 hold violating endpoints. Clock skew 1082 ps setup / 1195 ps hold; insertion delay ~3.0–3.7 ns, more than two periods. The die is the cause: 8.20 mm² for 0.26 mm² of std cells and 3.06 mm² of macros, so 4.81 mm² (16.9 M instances) is filler. The logic clusters at the west-edge IO and the clock tree spans 2.86 mm. Worst setup: `hbm_narrow_out_rsp_i[310]` → `router_0_3` (input delay 4165 ps after the latency shift). Worst hold: a `cluster_ni_1_0` ROB counter flop to flop. Next: shrink the die around the 4×4 macro grid (macros.tcl + DIE_AREA) and rerun from floorplan.
-
-- **2026-12-13 — macro grid regenerated for the compacted die (`c288ceaa`).** `a03b6c1d` shrank the die to 2452.356 x 1703.16 um but left `macros.tcl` on the 2863 um grid, so floorplan failed MPL-0034 (gen_x[0].gen_y[2] at y 1616.76 um, outside the 1702 um core). New grid: tiles 612.6 x 425.2 um, memory centred, 59.5 um column gaps / 79.4 um row gaps, snapped to the site grid from the core origin. Logic needs ~0.25 mm² of the 1.1 mm² left after the 3.06 mm² of memory.
-- **2026-12-17 — compacted die never routes; row channels widened (die 1703 -> 2100 um tall).** The full run on the 2452.356 x 1703.16 um die sat 28 h in `5_1_grt` (30 congestion iterations, then NDR-disable rounds) and was killed. GRT-only probe `probe-floonoc-asap7-grt10` (`785e261b`, 10 iterations, placement and CTS cached, 9 h): GRT-0116 with **79,418 total congestion** (M2 3,061 / M3 357 / M4 19,259 / M5 245 / M6 56,170 / M7 326; usage 17.8 %). Of 10,855 overflowed gcells, 10,000 are horizontal and only 54 lie over a macro; they sit in the middle rows (y 500-1100 um) at the memory column 0|1 and 1|2 boundaries (x 500-700 and 1100-1300 um), so the east-west mesh traffic from the west-side HBM IOs runs out of horizontal tracks: the memories block M1-M4, leaving M6 alone over a memory plus the 80 um row channels. Die raised to **2452.356 x 2100.06 um** (5.15 mm², core 5.14 mm², effective utilization 0.637); tiles 612.6 x 524.5 um, memory rows re-centred (y 90.18 / 614.79 / 1139.13 / 1663.74 um, ~179 um row channels), columns unchanged. Local floorplan builds clean. Reruns from floorplan.
-
 ## HighTide#254: the mesh was hollowed — stub rebuilt, all QoR invalid (2026-11-20)
 
 - **Bug** (reported by renau): `cluster_blackbox` was an empty module with
@@ -74,51 +48,85 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
   may need a smaller proxy RAM (e.g. w64_l4096) or a huge die; decide at
   retune. PSM-0069 edge_margin fix must be redone on the new sky
   floorplan.
+
+## asap7
+
+**Status**: not finishing on the current floorplan — the 2026-12-19 rework run (2452.356 x 2100.06 um die) failed on NRP at an unrecorded stage; parked until the next release, not in 26Q4. Last restored-mesh `_final` (2026-12-08, `4e220ee2`, old 2863 um die, 1650 ps clock): setup WS −1239.5 ps, hold WS −551.8 ps
+**Last updated**: 2026-12-23 (parked)
+
+### Configuration
+- RTL: shared `//designs/src/floonoc:rtl` (1 Mbit `fakeram_w64_l16384` per cluster endpoint, 16 macros)
+- `MACRO_PLACEMENT_TCL = macros.tcl` — 4x4 memory grid in mesh order (tiles 612.6 x 524.5 um, ~179 um row channels)
+- `DIE_AREA = "0 0 2452.356 2100.06"`, `CORE_AREA = "1.026 1.08 2451.33 2098.98"`
+- `PWR_NETS_VOLTAGES = ""`, `GND_NETS_VOLTAGES = ""` — skip `analyze_power_grid` (PSM COLAMD SIGSEGV on large grids, OpenROAD#12336)
+- `PRE_CTS_TCL = pre_cts.tcl` — `io_latency_shift` (base 0.2 × period)
+- `io.tcl` is in the directory but not wired (pre-#254, void)
+- Clock: `3180 ps`
+
+### Decisions
+- **2026-04-29 `ec7be591`**: closed at 2 ns clock; manual io.tcl was needed because the auto IO placer clustered ports along one edge and choked routing in that region.
+- **2026-06-04 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)**: closes clean, no change — WNS +1089 → +1114 ps on the 2 ns clock, util 20.4 %, 80 125 logic cells (slang frontend on yosys 0.64).
+- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68, asap7 BC→TC corner)**: still closes the pushed 821 ps clock on the slower TT libs — WS +36 ps (period_min 785 ps), zero violations. 92 610 logic cells (+15.7 % vs 80 073): corner-driven sizing, not synth growth — the resizer works harder to make 821 ps on TT than on the old FF libs. Expect it to deflate if the constraints pass relaxes the asap7 clocks.
+- **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (0.2; the io_latency_shift base delay follows). Reruns from synthesis.
+- **2026-12-05 — restored mesh: IO shift and clock 821 -> 1650 ps.** The mesh-tiled floorplan (`39bf1054`) never published a restored-mesh result. Resubmitted with the self-measuring IO shift from nangate45 (`pre_cts.tcl`, 10 ps base delay) and a clock relaxed to 1650 ps, an estimate scaled from nangate45's period_min (old 821 ps / 1.98 ns ratio x 4.0 ns) until a real asap7 period_min exists.
+- **2026-12-07 — IR-drop analysis skipped (`PWR_NETS_VOLTAGES`/`GND_NETS_VOLTAGES` empty).** The restored mesh routed on NRP (DRT 15 h 56 m at 16 threads, 73 GB peak), but `_final` died with make Error 245 right after `analyze_power_grid` started (PSM-0040), at 169 GB peak in a 192Gi pod (a 128Gi pod ran out of memory first). This is the PSM COLAMD SIGSEGV on very large power grids (OpenROAD#12336, the bp_quad-asap7 row in CLAUDE.md): this die is 2863 µm square, the size of that issue's 3000 µm repro. The skip is final-stage-scoped, so the cached route is reused. No IR-drop metrics for this design until the pin carries the fix (PR#12363).
+- **2026-12-08 — restored mesh finishes, timing far off (`4e220ee2`).** `_final` completes on NRP (4 CPU / 192Gi, final stage only). Setup WS −1239.5 ps at the 1650 ps clock (period_min 2889 ps, 346 MHz), hold WS −551.8 ps, 15 259 setup / 2 383 hold violating endpoints. Clock skew 1082 ps setup / 1195 ps hold; insertion delay ~3.0–3.7 ns, more than two periods. The die is the cause: 8.20 mm² for 0.26 mm² of std cells and 3.06 mm² of macros, so 4.81 mm² (16.9 M instances) is filler. The logic clusters at the west-edge IO and the clock tree spans 2.86 mm. Worst setup: `hbm_narrow_out_rsp_i[310]` → `router_0_3` (input delay 4165 ps after the latency shift). Worst hold: a `cluster_ni_1_0` ROB counter flop to flop. Next: shrink the die around the 4×4 macro grid (macros.tcl + DIE_AREA) and rerun from floorplan.
+- **2026-12-13 `a03b6c1d` — die compacted, clock 1650 -> 3180 ps.** Die 2863 um square -> 2452.356 x 1703.16 um around the 4x4 memory grid; clock relaxed to 3180 ps for the −100 ps slack target (the 2026-12-08 run had period_min 2889 ps).
+- **2026-12-13 — macro grid regenerated for the compacted die (`c288ceaa`).** `a03b6c1d` shrank the die to 2452.356 x 1703.16 um but left `macros.tcl` on the 2863 um grid, so floorplan failed MPL-0034 (gen_x[0].gen_y[2] at y 1616.76 um, outside the 1702 um core). New grid: tiles 612.6 x 425.2 um, memory centred, 59.5 um column gaps / 79.4 um row gaps, snapped to the site grid from the core origin. Logic needs ~0.25 mm² of the 1.1 mm² left after the 3.06 mm² of memory.
+- **2026-12-17 — compacted die never routes; row channels widened (die 1703 -> 2100 um tall).** The full run on the 2452.356 x 1703.16 um die sat 28 h in `5_1_grt` (30 congestion iterations, then NDR-disable rounds) and was killed. GRT-only probe `probe-floonoc-asap7-grt10` (`785e261b`, 10 iterations, placement and CTS cached, 9 h): GRT-0116 with **79,418 total congestion** (M2 3,061 / M3 357 / M4 19,259 / M5 245 / M6 56,170 / M7 326; usage 17.8 %). Of 10,855 overflowed gcells, 10,000 are horizontal and only 54 lie over a macro; they sit in the middle rows (y 500-1100 um) at the memory column 0|1 and 1|2 boundaries (x 500-700 and 1100-1300 um), so the east-west mesh traffic from the west-side HBM IOs runs out of horizontal tracks: the memories block M1-M4, leaving M6 alone over a memory plus the 80 um row channels. Die raised to **2452.356 x 2100.06 um** (5.15 mm², core 5.14 mm², effective utilization 0.637); tiles 612.6 x 524.5 um, memory rows re-centred (y 90.18 / 614.79 / 1139.13 / 1663.74 um, ~179 um row channels), columns unchanged. Local floorplan builds clean. Reruns from floorplan.
 - **2026-12-19 — rework run failed on NRP.** The pod log was gone before it was read, so the failing stage is not recorded. Parked until the next release (user, 2026-12-23); floonoc-asap7 stays out of 26Q4.
+
+### Known issues / open questions
+- The 2026-12-19 rework run on the 2452.356 x 2100.06 um die failed on NRP; the failing stage is unknown (pod log lost). Parked until the next release — rerun and diagnose then.
+- No restored-mesh result meets the −100 ps target yet (last `_final`, 2026-12-08: setup −1239.5 ps / hold −551.8 ps on the old 2863 um die).
+- No IR-drop metrics while `analyze_power_grid` is skipped (re-enable once the pin carries OpenROAD PR#12363).
 
 ## nangate45
 
-**Status**: finishing
-**Last updated**: 2026-04-29 (commit `ec7be591`)
+**Status**: finishing on the restored mesh — 2026-12-06 (NRP, `ade6089`): setup WS +1.36 ns, hold WS −16 ps on the 4.0 ns clock (period_min 2.64 ns, 378 MHz)
+**Last updated**: 2026-12-06 (commit `ade6089`)
 
 ### Configuration
+- RTL: `//designs/src/floonoc:rtl_l4096` (256 Kbit `fakeram_w64_l4096` per endpoint, 16 macros)
+- `CORE_UTILIZATION = 55` (counts the macros; die stays utilization-driven)
+- `MACRO_PLACEMENT_TCL = macros.tcl` — mesh-tiled 4x4 tiles computed from the core at run time
+- `PRE_CTS_TCL = pre_cts.tcl` — `io_latency_shift` (base 0.2 × period)
 - `TNS_END_PERCENT = 100`
-- `io.tcl` present (same purpose as asap7)
-- Clock: `5.0 ns` (Fmax ~200 MHz, ~311 MHz reported on results.html)
+- `io.tcl` is in the directory but not wired (pre-#254, void)
+- Clock: `4.0 ns` (period_min × 1.10 of the first restored-mesh run)
 
 ### Decisions
 - **2026-04-29 `ec7be591`**: same shape as asap7 — io.tcl carried over with platform-appropriate metal-layer references.
+- **2026-04-29 (initial)**: clock 5.0 ns (Fmax ~200 MHz, ~311 MHz reported on results.html); freq-push then tightened it 5.0 → 3.48 → 3.75 → 2.79 → 2.27 → 1.98 ns (`a5a9f887` 2026-06-11 … `f8c54924` 2026-06-15) on the hollowed netlist.
 - **2026-06-04 toolchain upgrade**: closes clean — WNS +1822 → +1838 ps on the 5 ns clock, util 18.2 %, 71 700 logic cells (+3.4 % vs baseline 69 332, within tolerance).
-
-### Known issues / open questions
-- None.
-
 - **2026-11 toolchain upgrade**: passes — WS +0.18 ns at the pushed 1.98 ns clock (period_min 1.80 ns), 69 475 logic cells (−3.1 %), zero violations.
 - **2026-12-05 — restored mesh: IO shift and clock 1.98 -> 4.0 ns.** The first restored-mesh run (`7fc1462`, util-40 6618 um die) finished with period_min 3.65 ns (274 MHz), setup WS -1.67 ns, hold WS -1.96 ns: the 1.98 ns clock was sized on the hollowed netlist, and the clock tree's insertion delay made every input->register path fail hold (the floonoc-gt2n IO-latency effect). The clock moves to period_min x 1.10 = 4.0 ns, and `pre_cts.tcl` shifts the IO delays by the clock-tree latency through the shared opt-in helper `designs/src/common/io_latency_shift.tcl` (also used on asap7 and sky130hd). Unlike gt2n's hard-coded probe values, it wraps `clock_tree_synthesis` and measures the latency from the tree it just built (latest capture of input-fed registers, earliest launch of output-driving registers), so it follows any floorplan change; the CTS log's `IO_LATENCY_SHIFT` line has the measured values.
 - **2026-12-05 — cluster memory scaled down on older nodes.** The 1 Mbit fakeram (w64_l16384) is 0.14 / 0.19 / 0.93 / 12.2 mm2 on gt2n / asap7 / nangate45 / sky130hd; on sky130hd 16 of them need ~195 mm2 next to a few mm2 of NoC logic, and on nangate45 they still outweigh the logic. The memory model is consistent across nodes (sky130hd's ~6x periphery overhead over its 1.86 um2 OpenRAM bitcell matches asap7's), so the size is real node scaling, not a generator bug. Bits now drop 4x per node step: gt2n/asap7 keep 1 Mbit, nangate45 uses 256 Kbit (w64_l4096, 393.7 x 631.4 um, 0.25 mm2), sky130hd 64 Kbit (w64_l1024, 684.9 x 1115.2 um, 0.76 mm2). `designs/src/floonoc:rtl_l4096` / `rtl_l1024` swap in a genrule copy of `cluster_blackbox.sv` that changes only `MemDepth` and the macro name, so the shared `:rtl` (and the asap7/gt2n caches) is untouched. Both platforms move to a mesh-tiled `macros.tcl` that computes the 4x4 tile positions from the core at run time, so the die stays utilization-driven (nangate45 CORE_UTILIZATION 55, sky130hd 45; both count the macros). This voids the 2026-12-05 nangate45 4.0 ns resubmission above before it reached placement.
 - **2026-12-06 — finishes on the scaled memory + mesh-tiled floorplan + io_latency_shift (NRP, ade6089):** fakeram 64×4096 (16 macros, 4×4 tiles), CORE_UTILIZATION 55, 4.0 ns clock. Die 11.95 mm², 1.19 M std cells, utilization 56.7 % (std cells 35.1 %). Setup WS +1.36 ns (period_min 2.64 ns, 378 MHz), TNS 0; hold WS −16 ps / TNS −0.20 ns, all reg-to-reg inside router output FIFOs (repair residual, not IO). Pod sizing: synth 2/16Gi (~4 Gi used), place..GRT 4/32Gi (16Gi thrashed), DRT 16/48Gi (~29 Gi). Next: clock → ~2.9 ns (period_min × 1.10).
 
+### Known issues / open questions
+- Hold WS −16 ps (TNS −0.20 ns), reg-to-reg inside router output FIFOs — repair residual, within the −100 ps target.
+- Clock not yet tightened toward period_min × 1.10 (~2.9 ns).
 
 ## sky130hd
 
-**Status**: finishing
-**Last updated**: 2026-06-26 (commit `68afbcb7`)
+**Status**: finishing on the restored mesh — 2026-12-19 (NRP, `b585da7e`): setup WS +2.661 ns, hold WS +122.9 ps on the 16.9 ns clock (period_min 14.24 ns, 70.2 MHz)
+**Last updated**: 2026-12-19 (commit `b585da7e`)
 
 ### Configuration
+- RTL: `//designs/src/floonoc:rtl_l1024` (64 Kbit `fakeram_w64_l1024` per endpoint, 16 macros)
+- `CORE_UTILIZATION = 30`, `PLACE_DENSITY = 0.30` (die 9143.6 µm square)
+- `MACRO_PLACEMENT_TCL = macros.tcl` — memories in one row along the south edge and one along the north edge (out of the mesh), std-cell rows trimmed out of both memory-row bands
+- `IO_CONSTRAINTS = io.tcl` — IO regions: wide HBM buses on the west edge, narrow HBM buses on the west ends of the south/north edges
+- `PRE_CTS_TCL = pre_cts.tcl` — `io_latency_shift` (base 0.2 × period)
+- `SKIP_ANTENNA_REPAIR = 1`, `SKIP_ANTENNA_REPAIR_POST_DRT = 1` — GRT antenna repair's diode re-legalization fails DPL-0033 (52k violations); antenna violations waived
 - `TNS_END_PERCENT = 100`
-- `io.tcl` present — `edge_margin = 4.37 µm` (see Decisions for why)
-- Clock: `20.0 ns` (Fmax target ~50 MHz)
+- Clock: `16.9 ns` (period_min 15.31 ns × 1.10)
 
 ### Decisions
 - **2026-04-29 `ec7be591`**: gave the same treatment as the working platforms (io.tcl + 20 ns clock) but synthesis still doesn't reach `_final` on sky130hd.  Stops at `1_synth` per `tools/summary.sh` "Incomplete builds" output.
 - **2026-06-04 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)**: big step forward — the old-tools synth stall is gone and the flow runs all the way to `6_final.odb`. **But the final report fails PSM-0069**: `Check connectivity failed on VSS` — many TAP/FILLER/stdcell `VGND` pins are left unconnected by the default sky130hd PDN under the new tools (PSM-0039 warnings precede it). So it produces a routed DB but not a clean signoff. **Flagged** — needs a PDN fix (followpin/strap coverage of VSS, likely a `pdn.tcl`) to close PSM; out of scope for the flow-knob upgrade. asap7 + nangate45 floonoc pass clean.
 - **2026-06-26 `68afbcb7`** (committed 2026-07-03; the `bbc7fd0` SHA previously cited here was a stale pre-rebase SHA): PSM-0069 root cause found and fixed. The 1598 bottom-edge IO pins on met2 at `edge_margin=5.0 µm` had their spacing-expanded obstruction (obs_yMax=5381 nm) overlapping the row-0 VSS via area (y_min=5200 nm); `pdngen` silently dropped all row-0 met1×met4 via candidates with no PDN-0110 warning. Fix: reduced `edge_margin` to **4.37 µm** (nearest valid met2 y-track below the 4.82 µm threshold); obs_yMax drops to 4751 nm, clearing the via area. `_final` passes with `[INFO PSM-0040] All shapes on net VSS are connected.` See CLAUDE.md bugs table for the threshold formula.
-
-- **2026-12-18 — clock 20 -> 16.9 ns.** The 2026-12-17 pass closed with period_min 15.31 ns (setup WS +4.69 ns at 20 ns); 16.9 ns = period_min x 1.10. Reruns from synthesis.
-
-### Known issues / open questions
-- None.
-
 - **2026-11 toolchain upgrade**: passes — WS +8.88 ns at the 20 ns clock (period_min 11.1 ns), 65 174 logic cells, zero violations. The 4.37 µm `edge_margin` PSM-0069 fix (68afbcb7) still holds under the new pdngen/PSM — `_final` connectivity clean.
 - **2026-12-05 — restored mesh: 64 Kbit memory, mesh-tiled floorplan, IO shift.** First sky130hd build on the restored mesh (see the memory-scaling bullet under nangate45). RTLMP with 300 um channels is replaced by the computed mesh-tiled `macros.tcl`; the self-measuring IO shift (`pre_cts.tcl`, base delay 0.2 x period) is wired in. The old io.tcl and its PSM-0069 edge_margin fix stay unwired; revisit if PSM-0069 recurs on the new floorplan. Clock stays 20 ns until a restored-mesh period_min exists.
 - **2026-12-09 — util-30 probe still congests; util-20 probe launched.** GRT-only probe branch `probe-floonoc-sky-u30d20` (`CORE_UTILIZATION 30`, `PLACE_DENSITY 0.20`, die 9143.6 µm square = 83.6 mm²): GRT-0116 with **70,155 overflow** (met1 15,661 / met2 35,754 / met3 3,525 / met4 15,096), average usage met1 68.6 % / met2 78.4 % / met3 41.3 % / met4 45.4 %, total 60.9 %; wirelength 268.2 m; the route stage then refuses it. met2 at 78 % *average* means demand exceeds supply everywhere, not in hotspots, so spreading does not fix it; it needs ~40–50 % more routing area. The util-35 probe (`probe-floonoc-sky-u35d25`, smaller die) is not better. A util-20 / density-0.15 probe was started and **withdrawn the same day**: the rendered placement shows `PLACE_DENSITY 0.20` smeared every tile's logic uniformly across the whole 83.6 mm² die (no clustering at the SRAMs), so the 268 m of wire is self-inflicted by spreading, and a bigger, sparser die makes it worse. Congestion is worst in horizontal bands through the two middle SRAM rows. Replaced by two GRT-only probes that keep the logic compact: `probe-floonoc-sky-u45dd` (util 45, platform default density) and `probe-floonoc-sky-u30d45` (util 30 die, density 0.45, logic clustered per tile), 4 CPU / 48Gi each.
@@ -133,19 +141,27 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 - **2026-12-16 — full run fails GRT worse at 30 iterations; cause: cells under and between the memories.** `d2489a7c` on NRP: placement and CTS reran (the first pod died at 1 h 40 min with no surviving log; the retry finished them), then `5_1_grt` ran all 30 iterations (88 min, 20 GB) and ended GRT-0116 with **19,398 total congestion** (met1 8,309 / met2 4,107 / met3 4,797 / met4 2,136 / met5 49), three times the probe's 6,531 at 10 iterations, so more rip-up does not converge it. 95 % of the 15,777 overflowed gcells have capacity 0: they lie over the `gen_x[0].gen_y[1]` and `gen_x[1].gen_y[0]` memories (south row, x 2.5-4.1 mm) and a smaller patch on their north-row counterparts. Only 190 distinct nets cause it, each routed straight across a memory for 100+ gcells, many of them leaf clock nets; their pins sit in the 100 um strip under the row (a clock sink at (2858, 95) um under `gen_x[0].gen_y[1]`) or in the 294 um channels between memories, beside cells above the row. Fix (this commit): `macros.tcl` trims the standard-cell rows out of both memory-row bands (edge strip, channels and a 20 um halo, 1,235 um deep from x = 1,481 um; 910 rows), so no cell or tap lands there; the band's west end keeps its rows. A `dbBlockage` was tried first and failed floorplan with DPL-0041, because tapcell ignores blockages and check_placement flags the taps inside them. Free placement area drops from about 70 to 63 mm² (movable cells 13.5 mm², about 21 % density, still under `PLACE_DENSITY 0.30`). Local floorplan builds clean (860,404 taps, PDN inserted); resubmitted full.
 - **2026-12-17 — row trimming routes clean; antenna repair skipped.** `01370654` on NRP: global route converged with **0 overflow on every layer** (met1 47.2 % / met2 48.6 % / met3 23.3 % / met4 36.5 % / met5 1.7 % usage, total 39.8 %). The GRT stage then failed in antenna repair: 52,114 antenna violations (the 2-3 mm router-to-router links), and 5 `repair_antennas` rounds inserted 47,935 jumpers and about 190k diodes (103,128 / 35,527 / 28,076 / 16,281 / 8,454). Every round's internal re-legalization left stuck cells (7 after round 1; the last round's took 73 min), and `check_placement` failed DPL-0033 on one flop overlapping a clock buffer in `router_1_1`. Fewer rounds cannot avoid it, since round 1 already leaves cells illegal. `SKIP_ANTENNA_REPAIR 1` and `SKIP_ANTENNA_REPAIR_POST_DRT 1` (both GRT/route-scoped; CTS stays cached, checked locally); the antenna violations are waived, as on partition_o, litepci and partition_c sky130hd. Requeued full.
 - **2026-12-17 — finishes and meets the −100 ps target (NRP, `2c7ecc10`).** First sky130hd `_final` on the restored mesh: setup WS **+4.694 ns** / TNS 0, hold WS **+175.9 ps** / TNS 0 at the 20 ns clock, period_min 15.31 ns (65.3 MHz); PSM connectivity clean (no PSM-0069 with the IOs back at the west edge). Die 9143.6 µm square (83.6 mm²), std-cell utilization 22.7 % (34.0 % with macros); 16 macros; logic cells 1,223,745 (278,446 sequential, 763,238 combinational, 181,061 buf/inv incl. 60,477 clock buffers and 111,377 repair buffers); power 1.74 W. Open: 1,328 max-slew and 595 max-cap violations, and the waived antenna violations. Next: tighten the clock toward period_min × 1.10 (~16.8 ns).
+- **2026-12-18 — clock 20 -> 16.9 ns.** The 2026-12-17 pass closed with period_min 15.31 ns (setup WS +4.69 ns at 20 ns); 16.9 ns = period_min x 1.10. Reruns from synthesis.
 - **2026-12-19 — 16.9 ns clock meets the target (NRP, `b585da7e`).** Same die. Setup WS **+2.661 ns** / hold WS **+122.9 ps**, period_min 14.24 ns (Fmax 70.2 MHz, was 65.3), power 2.06 W (was 1.74 W at 20 ns). set/period_min = 1.19, so another step (~15.7 ns) is open.
+
+### Known issues / open questions
+- Antenna repair skipped (GRT and post-DRT); the antenna violations are waived.
+- Max-slew / max-cap violations (1,328 / 595 on the 2026-12-17 run).
+- Clock can tighten further (~15.7 ns, set/period_min 1.19).
 
 ## gt2n
 
-**Status**: finishing on the restored mesh (HighTide#254), 2.75 mm² floorplan (2026-12-08). Setup closes; hold does not (see 2026-12-08 entry)
-**Last updated**: 2026-12-08
+**Status**: finishing on the restored mesh (HighTide#254) — 2026-12-19 (NRP, GRT-parasitics report): setup WS +744.6 ps, hold WS −84.3 ps on the 7000 ps clock (Fmax 159.9 MHz); meets the −100 ps target. Not in 26Q4 (in flight at the tag)
+**Last updated**: 2026-12-19
 
 ### Configuration
-- Compact mesh-tiled floorplan (`MACRO_PLACEMENT_TCL = macros.tcl`): 4x4 SRAMs in mesh order with 40.026 um column gaps and 72 um row channels; `DIE_AREA = "0 0 2080.218 1535.328"` (3.19 mm², utilization ~72 % incl. the 2.20 mm² of SRAM); `PLACE_DENSITY = 0.12` (see Decisions: wider logic rings for routability)
+- RTL: shared `//designs/src/floonoc:rtl` (1 Mbit SRAM per endpoint, 16 macros)
+- Compact mesh-tiled floorplan (`MACRO_PLACEMENT_TCL = macros.tcl`): 4x4 SRAMs in mesh order with 24 um column gaps / 40 um row channels; `DIE_AREA = "0 0 2000.208 1375.488"` (2.75 mm²), `CORE_AREA = "1.008 1.008 1999.200 1374.480"`; `PLACE_DENSITY = 0.25`
 - `MAX_ROUTING_LAYER = M11`, `MIN_CLK_ROUTING_LAYER = M6`, `CTS_BUF_DISTANCE = 100`
-- `PRE_CTS_TCL = pre_cts.tcl`: `set_wire_rc -clock -layer M6` + IO delays shifted by the measured tree latency, inputs 2180 ps / outputs 1910 ps (stand-in for a PLL zero-delay-buffer clock; sized from a CTS probe on the 3.19 mm² die)
+- `PRE_CTS_TCL = pre_cts.tcl`: `set_wire_rc -clock -layer M6` + `io_latency_shift` (measured at CTS, base 0.2 × period; reset excluded)
+- `PRE_GLOBAL_ROUTE_TCL = pre_global_route.tcl`: GRT layer adjustment 0 on M6-M11 (clock range), platform 0.25 kept on M4-M5; `ENABLE_RESISTANCE_AWARE = 1` — keeps clock nets on M6+
 - `HOLD_SLACK_MARGIN = 10`, `TNS_END_PERCENT = 100`, `ENABLE_DPO = 0`
-- Clock: `7000 ps` (relaxed probe clock; tighten to period_min x 1.10 once it finishes)
+- Clock: `7000 ps` (relaxed probe clock; tighten to period_min x 1.10)
 
 ### Decisions
 - **Custom io.tcl** (pre-#254, now void): was mandatory for 6,395 IO pins on the hollowed 80x80 die.
@@ -173,8 +189,8 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 - **2026-12-13 — probe results (hold before repair, after the first route).** Baseline −1113 ps / TNS −972 ns / 10,030 endpoints. `clkadj0` (M6–M11 derate 0): **−857 ps / −578 ns / 6,798** (stopped). `clkadj0ra` (M4–M11 derate 0 + `-resistance_aware`): **−180 ps / −43.1 ns / 2,030**, worst endpoint now router_3_2 (no longer the hbm_ni_1 leaf). GRT usage in clkadj0ra: M5 22.7 %, M6 12.4 %, M7–M11 2–6 %, 0 overflow. clkadj0ra continues through hold repair; if it closes inside −100 ps it becomes the committed config.
 - **2026-12-13 — clkadj0ra hold repair closes.** Post-GRT `repair_timing`: hold WS −180 → **+10.0 ps (the 10 ps margin), TNS 0**, 5,159 hold buffers (the baseline inserted 28,722 and stopped at −643 ps). Promoted to the design: `PRE_GLOBAL_ROUTE_TCL` (`set_global_routing_layer_adjustment M4-M11 0`) + `ENABLE_RESISTANCE_AWARE 1`, byte-identical to the probe so the full run reuses its cached GRT. Full flow queued.
 - **2026-12-17 — full run killed in detailed route; M4-M5 derate restored.** The promoted clkadj0ra run (`set_global_routing_layer_adjustment M4-M11 0` + `ENABLE_RESISTANCE_AWARE`) reached `5_2_route` with 0 GRT overflow, but the first DRT pass took 47 h at 4 threads (98 GB peak) and ended with **1,098,157 violations**; the first repair iteration was 10 % done after another 6.5 h, so the job was killed at 60 h in route. The die and density are the ones that routed on 2026-12-08, so the cause is the lifted derate: M4-M11 at 0 gives GRT a third more M4/M5 capacity than DRT can use on the dense signal layers over the SRAM rings. `pre_global_route.tcl` now restores the platform 0.25 on M4-M5 and keeps 0 on M6-M11 (the clock range, `MIN_CLK_ROUTING_LAYER M6`); resistance-aware stays on. GRT-scoped, so CTS stays cached. Pod 8 CPU / 160 Gi. Watch: hold before repair (−180 ps on clkadj0ra) and whether post-GRT hold repair still closes.
+- **2026-12-19 — finishes and meets the −100 ps target (NRP).** GRT report: setup WS **+744.6 ps**, hold WS **−84.3 ps**, Fmax 159.9 MHz. Die 2.75 mm², std-cell utilization 17.7 % (83.8 % with fill). Not in 26Q4 (in flight at the tag); goes into the next release.
 
 ### Known issues / open questions
-- Possible refinement: separate output shift (~2330 ps) from the input shift (2500 ps) to remove the ~800 reg->HBM-output hold endpoints at CTS.
-- Clock still at the 7000 ps probe value; tighten via `period_min` after `_final`.
-- **2026-12-19 — finishes and meets the −100 ps target (NRP).** GRT report: setup WS **+744.6 ps**, hold WS **−84.3 ps**, Fmax 159.9 MHz. Die 2.75 mm², std-cell utilization 17.7 % (83.8 % with fill). Not in 26Q4 (in flight at the tag); goes into the next release.
+- Clock still at the 7000 ps probe value; tighten via `period_min`.
+- No `_final_report` timing on gt2n (no OpenRCX rules); QoR is from the GRT-parasitics report.

@@ -71,15 +71,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   (undriven implicit 1-bit nets under old yosys), so `gen_vmod` now seds in plain
   `wire` declarations, preserving baseline netlist semantics. Verified: standalone
   slang elaboration of all five partitions passes with 0 errors.
-- **partition_a nangate45 — `repair_clock_inverters` SEGV workaround**: on the new
-  pin, cts.tcl's `repair_clock_inverters` crashes deterministically on this placed
-  netlist — gdb stack `rsz::Resizer::cloneClkInverter → odb::dbNet::destroy`
-  (repro: `read_liberty` + `read_db 3_place.odb` + `read_sdc` +
-  `repair_clock_inverters`; crashes with and without `-hier`; same netlist passed
-  this step on the 2026-07 pin; partition_a asap7/sky130hd pass it on the new
-  pin). Upstream issue candidate — not yet filed. Workaround: `PRE_CTS_TCL`
-  (`pre_cts.tcl`) shadows the command to a warning no-op; CTS buffers the inverted
-  clock itself. QoR cost ≈ none (see below).
+
 - **partition_a QoR vs results.html baselines**:
   - **asap7**: WS +199 ps (TNS 0), period_min 948.93 ps → Fmax 1.054 GHz (−5.9 %
     vs 1.12, advisory on the new TC corner), 67 691 logic cells (+8.5 % vs
@@ -89,6 +81,96 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
     (−10.3 %). Pass.
   - **sky130hd**: WS +1.10 ns (TNS 0), period_min 6.48 ns → Fmax 154 MHz (+2.9 %
     vs 0.15 GHz), 35 070 cells (−2.4 %). Pass.
+
+- **partition_p QoR vs results.html baselines** (nangate45/sky130hd no knob
+  changes; asap7 adds the `PRE_CTS_TCL` strip above):
+  - **asap7**: WNS −40.6 ps @1500 ps (TNS −65 ps — advisory on the new TC
+    corner), period_min 1439.08 ps → Fmax 695 MHz (−33 % vs 1.04 GHz, the
+    BC→TC corner swap, same pattern as partition_m), 111 260 logic cells
+    (+12.4 % vs 99 019 — corner upsizing plus per-load clock-inverter cloning:
+    6753 clock inverters post-CTS), route 0 DRC. Pass (finish-ability bar).
+  - **nangate45**: WS +0.06 ns (TNS 0), period_min 1.97 ns → Fmax 507 MHz
+    (−4.3 % vs 0.53 GHz), 69 998 cells (+0.3 %). Pass.
+  - **sky130hd**: WS +0.60 ns (TNS 0), period_min 10.14 ns → Fmax 98.6 MHz
+    (−1.4 % vs 0.10 GHz), 64 576 cells (−1.6 %). Pass.
+
+- **partition_o asap7 + gt2n — same antenna-repair divergence, same skip
+  (2026-11-18, `7f754e4a`)**: the sky130hd pathology above is not
+  platform-specific. On NRP both variants sat inside the single `5_route`
+  action far past any plausible convergence — asap7 **98 h**, gt2n **72 h**
+  (pods at ~4 full cores the whole time, so "running" but diverging; the
+  2026-07 pin's worst partition_o route was ~10 h total). kubectl exec was
+  too slow on those nodes to tail the stage logs, so the diagnosis rests on
+  the stage-time signature + the sky precedent. Decision (MRG 2026-11-18,
+  "Skip the antenna repair"): `SKIP_ANTENNA_REPAIR_POST_DRT = 1` on both
+  BUILDs, jobs killed and resubmitted (cached pre-route stages reused).
+  Residual antenna violations waived and documented like sky; retry full
+  repair on the next pin bump.
+
+- **partition_m QoR vs results.html baselines** (no knob changes, all TNS 0):
+  - **asap7**: WS +100 ps, period_min 1399.82 ps → Fmax 714 MHz (−30.7 % vs
+    1.03 GHz — the BC→TC corner swap, advisory per corner policy), 19 868 logic
+    cells (+1.0 %). Pass.
+  - **nangate45**: WS +0.30 ns, period_min 1.91 ns → Fmax 522 MHz (+2.4 %),
+    12 953 cells (−0.9 %). Pass.
+  - **sky130hd**: WS +1.23 ns, period_min 8.95 ns → Fmax 112 MHz (+1.5 %),
+    11 098 cells (+0.6 %). Pass.
+
+- **`f59c367f` rebuilds verified (2026-11-17)**:
+  - **nangate45** (7h17m NRP): reset artifact gone. Hold WS −16.2 ps /
+    15 endpoints, worst path is the internal cbuf bank17 write-enable →
+    RAM pin — the known advisory class. Setup unaffected: WS +751 ps
+    (+802 ps at the 2026-06 baseline), TNS 0, Fmax 322 MHz, power 193 mW.
+  - **asap7** (7h26m NRP): the two reset ports are clean, and the worst
+    *internal* hold path (cbuf clk-gate reg2reg) is now **MET at
+    +84.1 ps** — no real hold problem. But reported hold WS is still
+    −1291.9 ps / 11,599 endpoints: the same `set_input_delay`-vs-insertion-
+    delay artifact on the *remaining* constrained input ports, worst
+    `test_mode` (−1292) and `global_clk_ovr_on` (−1119) — quasi-static
+    DFT/clock-override controls fanning out to synchronizers. nangate45's
+    shallow clock tree keeps those same ports positive; asap7's ~1.7 ns
+    insertion delay does not. Setup/Fmax unchanged (WS −872 ps at the
+    legacy 1500 ps target, Fmax 421.5 MHz, power 89 mW). Fixing the
+    headline number needs either false paths on the quasi-static control
+    ports or a suite-wide `set_input_delay -min` policy — the open
+    suite-wide decision; not changed unilaterally this pass.
+
+- **SDC cleanup + retarget (2026-11-17, user-directed)**: false-pathed the
+  four quasi-static DFT/clock-override ports (`test_mode`,
+  `tmc2slcg_disable_clock_gating`, `global_clk_ovr_on`, `nvdla_clk_ovr_on`)
+  on asap7/nangate45/sky130hd partition_c (`eb822da9`) — partition_m/a and
+  gt2n partition_c already had them; partition_c was the gap. And retargeted
+  the asap7 clock from the legacy 1500 ps (unachievable post-corner-swap:
+  WS −872 ps, 754 endpoints) to **2610 ps** = period_min 2372 × 1.10 from
+  the f59c367f close. All three platforms resubmitted on NRP (sky130hd's
+  2d12h in-flight run was killed for the rebuild — user call).
+
+## asap7
+
+**Status**: all five partitions finish; partition_c/o within the −100 ps target (2026-12-13, `5b232d78`); partition_a/m/p SDCs re-derived from `$clk_period` (2026-12-23, `e88bb7bb`), re-measurement pending.
+**Last updated**: 2026-12-23 (`e88bb7bb`)
+
+### Configuration
+- All partitions: `SYNTH_HIERARCHICAL = 1`, `TNS_END_PERCENT = 100`
+- partition_a: `CORE_UTILIZATION = 61`, `PLACE_DENSITY_LB_ADDON = 0.2`, `RTLMP_MIN_CHANNEL_SIZE = "10 10"`, `SYNTH_MEMORY_MAX_BITS = 8192`; clock `1265 ps`
+- partition_c: `CORE_UTILIZATION = 30`, `PLACE_DENSITY_LB_ADDON = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = "10 10"`, `SKIP_CTS_REPAIR_TIMING = 1` (ODB-1200), `SKIP_INCREMENTAL_REPAIR = 1` (post-GRT repair non-convergence), `PRE_CTS_TCL = pre_cts.tcl` (`io_latency_shift` + feedthrough add-on); clock `2610 ps`
+- partition_m: `CORE_UTILIZATION = 55`, `PLACE_DENSITY_LB_ADDON = 0.2`, `RTLMP_MIN_CHANNEL_SIZE = "10 10"`; clock `1500 ps`
+- partition_o: `CORE_UTILIZATION = 40`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = "14 14"`, `SKIP_ANTENNA_REPAIR_POST_DRT = 1`; clocks `2120 ps` (core) / `2500 ps` (falcon)
+- partition_p: `CORE_UTILIZATION = 45`, `PLACE_DENSITY_LB_ADDON = 0.25`, `RTLMP_MIN_CHANNEL_SIZE = "10 10"`, `PRE_CTS_TCL = pre_cts.tcl` (`repair_clock_inverters` modnet strip); clock `1500 ps`
+
+### Decisions
+
+**Status then**: partitions `a`, `m`, `o` cached on remote build cache; partition `c` finishing locally (local sweep `6_final`, 2026-05-16); partition `p` not yet finishing.
+
+- **2026-05-16 `24bbf831` — partition_c repair skips.** `SKIP_CTS_REPAIR_TIMING = 1` (ODB-1200 in CTS-time repair_timing, SplitLoadMove on `u_NV_NVDLA_cdma.u_dc` under the new bsg_fakeram macros) and `SKIP_INCREMENTAL_REPAIR = 1` (post-GRT repair_timing hung >85 min on k8s); route's own hold repair still runs.
+
+#### 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)
+- **partition_a**: builds unchanged — WNS +344.8 ps on the 1500 ps clock, util 62.0 %, 62 350 logic cells. No change needed.
+- **partition_o**: the new global router tipped util 45 into a GRT-0116 congestion failure at detailed route. Relaxed `CORE_UTILIZATION` 45→40 (flow knob): routes clean, WNS +74.3 ps, util 42.5 %, 241 685 logic cells, +die area only.
+- **partition_m**: hit the new-OpenSTA `write_sdc` bug — expanding `set_false_path -to [get_pin */SETN|/RESETN]` emits corrupted (invalid-UTF8) instance names into `1_synth.sdc`, which Tcl 9 rejects at floorplan. Removed those two redundant async-set/reset false-paths (reset sources are already `-from` false-pathed and the reset nets are `set_ideal_network`) on **both asap7 and sky130hd**; the new flow then closes clean — asap7 WNS +503 ps @1500 ps (util 56.8 %, 19 667 cells), sky130hd WNS +3324 ps (util 58.1 %, 11 022 cells). Timing healthy; the dropped false-paths carried no real timed path.
+- **partition_c** (asap7 + nangate45): same `write_sdc` SDC fix applied (the `*/SETN|/RESETN` removal). Both reach `_final` — asap7 WNS **−1245 → −183 ps** (improved; still setup-negative, util 30.6 %, 268 324 cells), nangate45 WNS +802 ps (util 30.8 %, 250 898 cells). No multibyte/floorplan failure after the fix. (sky130hd partition_c still does not finish — the documented GP plateau below.)
+
+#### 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
 
 - **partition_p asap7 — `repair_clock_inverters` SEGV root cause + modnet-strip
   workaround**: same crash family as partition_a nangate45 above, now
@@ -109,6 +191,71 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   `3_place.odb` + `read_sdc`). The partition_a nangate45 no-op should be
   migrated to this strip. A C++ fix (type-discriminating `deleteNet`) is the
   upstream patch; not applied locally to avoid invalidating the suite cache.
+
+- **partition_c asap7 — 2026-11 close (NRP 64 Gi) + reset-port hold artifact
+  root-caused (2026-11-16)**: finishes clean on k8s at 64 Gi (the earlier OOM
+  was at the smaller request). QoR vs results.html baseline: period_min
+  2340 ps → **Fmax 427 MHz** (−28 % vs 590 MHz — inside the accepted BC→TC
+  corner band; asap7 timing is advisory this upgrade), setup WS −840 ps at
+  the legacy 1500 ps NVDLA target (754 endpoints; the target predates the
+  corner swap and is not being chased this pass), 4.22 M instances, power
+  85 mW. Reported hold WS **−1350 ps was a constraint artifact, not
+  silicon**: the two worst min paths are `dla_reset_rstn`/`direct_reset_`
+  *input ports* → reset-synchronizer flops — the template
+  `set_input_delay` (300 ps) against a propagated capture clock with
+  ~1665 ps insertion delay manufactures the hold check; `set_ideal_network`
+  alone does not remove timing checks. Fixed in SDC (`f59c367f`): port-level
+  `set_false_path -from` on both reset ports, matching partition_m and the
+  sky130hd/gt2n partition_c SDCs (asap7/nangate45 had claimed this in a
+  comment but never actually set it). Worst *real* internal hold is
+  −40.2 ps (cbuf RAM write-enable path) — same advisory class as
+  partition_p's accepted −20.7 ps. Both asap7 and nangate45 partition_c
+  resubmitted at `f59c367f` 2026-11-16 to rebuild with the fix.
+
+#### partition_o: clock to the reg2reg floor for the −100 ps target (2026-12-13, `5b232d78`)
+- Clock relaxed to 2120 ps (reg2reg floor x 1.10). NRP `_final`: setup WS **−57.4 ps** (TNS −115 ps), hold WS **+10.9 ps** (TNS 0), power 67.1 mW. Within the −100 ps target.
+
+#### partition_c: IO latency helper for the −100 ps target (2026-12-13, `5b232d78`)
+- The misses were IO paths timed against an ideal clock; `pre_cts.tcl` now sources `io_latency_shift.tcl` + the feedthrough add-on. NRP `_final`: setup WS **+262 ps** (TNS 0), hold WS **−33.9 ps** (TNS −1.14 ns), Fmax 426 MHz, power 49.1 mW. Within the −100 ps target.
+
+#### partition_a/m/p: IO delays and waveform derived from `$clk_period` (2026-12-23, 2027Q1 branch)
+- Since the April port (`0d98f9ed`) the three SDCs timed IO as `[expr 1500 * $clk_io_pct]` with `-waveform {0 750}` literals. partition_m/p run at 1500 ps, so for them this is a no-op refactor; **partition_a** runs at 1265 ps, so its IO delays were 300 ps instead of 253 ps and its clock fell at 750 ps (59 % duty). All three now set `clk_period` once and derive the period, a 50 % waveform and the IO delays from it. partition_a QoR moves (IO budget +47 ps, falling edge 750 -> 632.5 ps); re-measured in the 2027Q1 validation run. Found by `tools/check_sdc_io.py`.
+
+### Known issues / open questions
+- partition_a/m/p: QoR not yet re-measured after the 2026-12-23 SDC derivation (partition_a's IO budget and falling edge changed).
+- partition_c: CTS and post-GRT `repair_timing` skipped (`SKIP_CTS_REPAIR_TIMING`, `SKIP_INCREMENTAL_REPAIR`).
+- partition_o: post-DRT antenna repair skipped; residual antenna violations waived. Retry on each pin bump.
+
+## nangate45
+
+**Status**: all five partitions reach `_final`. partitions a/c/m/p validated on the 2026-11 pin (partition_c last measured 2026-11-17 at `f59c367f`: setup WS +751 ps, hold WS −16.2 ps; the `eb822da9` DFT-port false-path rebuild result is not recorded); partition_o last recorded at the 2026-06 upgrade (WNS +1125 ps).
+**Last updated**: 2026-11-17 (`eb822da9`)
+
+### Configuration
+- All partitions: `SYNTH_HIERARCHICAL = 1`, `TNS_END_PERCENT = 100`
+- partition_a: `CORE_UTILIZATION = 40`, `PLACE_DENSITY_LB_ADDON = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "40 40"`, `SYNTH_MEMORY_MAX_BITS = 8192`, `PRE_CTS_TCL = pre_cts.tcl` (`repair_clock_inverters` modnet strip); clock `1.71 ns`
+- partition_c: `CORE_UTILIZATION = 30`, `PLACE_DENSITY_LB_ADDON = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = "70 70"`, `PRE_CTS_TCL = pre_cts.tcl` (modnet strip); clock `3.90 ns`
+- partition_m: `CORE_UTILIZATION = 50`, `PLACE_DENSITY_LB_ADDON = 0.20`; clock `2.21 ns`
+- partition_o: `CORE_UTILIZATION = 35`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = "100 100"`; clocks `3.62 ns` (core) / `7.5 ns` (falcon)
+- partition_p: `CORE_UTILIZATION = 35`, `PLACE_DENSITY_LB_ADDON = 0.25`, `RTLMP_MIN_CHANNEL_SIZE = "70 70"`; clock `2.08 ns`
+
+### Decisions
+
+#### 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)
+- **partition_a / _o / _p**: build unchanged, all close clean — `a` WNS +1525 ps (util 42.7 %, 53 030 cells), `o` WNS +1125 ps (util 36.0 %, 189 268 cells, Fmax 1.58 — multi-clock), `p` WNS +896 ps (util 35.6 %, 67 284 cells). No GRT congestion on nangate45 (unlike asap7 partition_o).
+- **partition_m**: same OpenSTA `write_sdc` workaround (removed the `*/SETN|/RESETN` async false-paths) — closes WNS +1838 ps, util 50.7 %, 13 053 cells. (asap7 `partition_p` also passes here: WNS +62.8 ps, util 46.8 %, 98 602 cells.)
+
+#### 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
+
+- **partition_a nangate45 — `repair_clock_inverters` SEGV workaround**: on the new
+  pin, cts.tcl's `repair_clock_inverters` crashes deterministically on this placed
+  netlist — gdb stack `rsz::Resizer::cloneClkInverter → odb::dbNet::destroy`
+  (repro: `read_liberty` + `read_db 3_place.odb` + `read_sdc` +
+  `repair_clock_inverters`; crashes with and without `-hier`; same netlist passed
+  this step on the 2026-07 pin; partition_a asap7/sky130hd pass it on the new
+  pin). Upstream issue candidate — not yet filed. Workaround: `PRE_CTS_TCL`
+  (`pre_cts.tcl`) shadows the command to a warning no-op; CTS buffers the inverted
+  clock itself. QoR cost ≈ none (see below).
 - **partition_a nangate45 — migrated to the modnet strip (2026-11-13)**:
   `pre_cts.tcl` now strips the clock-inverter modnet association (FLW-9902
   reports 1 stripped) and the **real** `repair_clock_inverters` runs; clean
@@ -118,17 +265,43 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   hold WS −18 ps (clock-gating hold check; advisory). Vs results.html baseline:
   cells +4.6 %, Fmax −3.7 %. Pass (advisory gates). Both strips drop once the
   pin passes upstream PR #12251.
-- **partition_p QoR vs results.html baselines** (nangate45/sky130hd no knob
-  changes; asap7 adds the `PRE_CTS_TCL` strip above):
-  - **asap7**: WNS −40.6 ps @1500 ps (TNS −65 ps — advisory on the new TC
-    corner), period_min 1439.08 ps → Fmax 695 MHz (−33 % vs 1.04 GHz, the
-    BC→TC corner swap, same pattern as partition_m), 111 260 logic cells
-    (+12.4 % vs 99 019 — corner upsizing plus per-load clock-inverter cloning:
-    6753 clock inverters post-CTS), route 0 DRC. Pass (finish-ability bar).
-  - **nangate45**: WS +0.06 ns (TNS 0), period_min 1.97 ns → Fmax 507 MHz
-    (−4.3 % vs 0.53 GHz), 69 998 cells (+0.3 %). Pass.
-  - **sky130hd**: WS +0.60 ns (TNS 0), period_min 10.14 ns → Fmax 98.6 MHz
-    (−1.4 % vs 0.10 GHz), 64 576 cells (−1.6 %). Pass.
+- **partition_c nangate45 — modnet strip added (2026-11-14, `83942e05`)**: same
+  `repair_clock_inverters` strip in `pre_cts.tcl` as partition_a (masters matched
+  case-insensitively since `969668b5`).
+
+### Known issues / open questions
+- partition_a / partition_c carry the `repair_clock_inverters` modnet strip (OpenROAD#12250); remove once the pin passes PR #12251.
+- partition_c: result of the `eb822da9` rebuild (DFT/clock-override port false paths) not yet recorded.
+
+## sky130hd
+
+**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps.
+**Last updated**: 2026-12-17 (`dd475629`)
+
+### Configuration
+- All partitions: `SYNTH_HIERARCHICAL = 1`, `TNS_END_PERCENT = 100`
+- partition_a: `CORE_UTILIZATION = 43`, `PLACE_DENSITY = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = "120 120"`, `SYNTH_MEMORY_MAX_BITS = 8192`; clock `7.61 ns`
+- partition_c: `CORE_UTILIZATION = 25`, `PLACE_DENSITY = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "300 300"`; hand-placed macro grid `MACRO_PLACEMENT_TCL = macro_placement.tcl` (bank13_ram1 R90 in the top band); `POST_MACRO_PLACE_TCL = post_macro_place.tcl` (10 um std-cell keepout via `cut_rows`); `POST_PDN_TCL = post_pdn.tcl` (met5 VDD stripes for the rotated macro); `PRE_GLOBAL_ROUTE_TCL = pre_global_route.tcl` (GRT layer adjustment 0.10); `GLOBAL_ROUTE_ARGS = "-congestion_iterations 60"`; `MAX_REPAIR_ANTENNAS_ITER_GRT = 2`; `SKIP_ANTENNA_REPAIR_POST_DRT = 1`; `HOLD_SLACK_MARGIN = 1.0`; `PRE_CTS_TCL = pre_cts.tcl` (`io_latency_shift`); clock `15.0 ns`
+- partition_m: `CORE_UTILIZATION = 53`, `PLACE_DENSITY = 0.40`; clock `10.18 ns`
+- partition_o: `CORE_UTILIZATION = 20`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = "120 120"`, `SKIP_ANTENNA_REPAIR_POST_DRT = 1`, `HOLD_SLACK_MARGIN = 0.3`; clocks `20.0 ns` (core) / `25.0 ns` (falcon)
+- partition_p: `CORE_UTILIZATION = 28`, `PLACE_DENSITY = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "80 80"`, `HOLD_SLACK_MARGIN = 0.3`; clock `15.0 ns`
+
+### Decisions
+
+#### 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)
+- **partition_a / _o / _p**: build unchanged, all close clean — `a` WNS +4209 ps (util 48.5 %, 35 825 cells), `o` WNS +975 ps (util 23.8 %, 185 458 cells), `p` WNS +575 ps (util 31.1 %, 64 868 cells). No GRT congestion (unlike asap7 partition_o).
+- **partition_m**: same OpenSTA `write_sdc` workaround as asap7 (removed the redundant `*/SETN|/RESETN` async false-paths) — closes at WNS +3324 ps, util 58.1 %, 11 022 cells.
+
+#### partition_c: GP plateau fixed + GRT-0183 fixed + DRC clean (2026-07-02)
+- **GP plateau** (overflow ~0.31, target 0.10): fixed by hand-placed macro grid via `MACRO_PLACEMENT_TCL` — 8 columns, alternating R0/MX rows, gap-x 900 µm, cold channel 300 µm (R0→MX), hot channel 550 µm (MX→R0), fakeram_11x128 aside in left corridor (`tools/gen_macro_grid.py`). Alternating R0/MX is load-bearing — an all-R0 uniform-spacing control build exhausted the 64-iteration DRT budget with residual violations while alternating converged cleanly. gap-x 900 µm is required at macro corners: `nv_ram_rws_16x64` (16-deep, below CACTI floor) has no fakeram LEF — yosys synthesizes all 16 instances as FF arrays, RTLMP packs them into inter-column gaps adjacent to their functionally related macro corners, and the router runs out of tracks where horizontal and vertical routing pressure converge.
+- **GRT-0183** (`repair_antennas` heap underflow, triggered by sky130hd's high antenna count): fixed by `patches/openroad-grt-0183-fix.patch` (upstream PR #10743, merged 2026-06-24 — remove once OR pin advances past that date).
+- **SDC fix**: replaced `set_false_path -to [get_pin */RESETN|/SETN]` (asap7 pin names, silent no-ops on sky130hd) with port-level `-from` false-paths; added `set_ideal_network [get_nets {nvdla_core_rstn}]`.
+- WNS +0.03 ns, Fmax **66.80 MHz** (`period_min` 14.97 ns vs 15 ns), 0 DRC violations, `CORE_UTILIZATION` 25, `PLACE_DENSITY` 0.20, ~265 k logic cells, core 128.9 mm².
+
+#### 2026-07 re-validation (bazel-orfs 6c1bbca / OpenROAD b65c274c)
+- **partition_o**: **finishes** on the newer pin (k8s, verified 2026-07-15). Detail route is *very* slow on this pin — ~10 h wall (single 5_route action), with the post-route antenna-repair pass converging 5391→23 violations — but it reaches `_final` cleanly. An earlier upgrade note had flagged partition_o-sky130hd as a "detail-route congestion" non-finisher; that was **wrong** — it is slow, not blocked. (Fresh QoR not re-captured locally: its stage ODBs are large and a local re-run would repeat the ~10 h route; `results.html` carries the 26Q3 QoR for this row with a note.)
+
+#### 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
 
 - **partition_o sky130hd — post-DRT antenna repair skipped (2026-11-13)**: on
   this pin the post-DRT antenna-repair loop **diverges in runtime** — the
@@ -163,122 +336,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   (library-hold / clock-gating checks; advisory per the 2026-11 gate
   policy). Pass.
 
-- **partition_o asap7 + gt2n — same antenna-repair divergence, same skip
-  (2026-11-18, `7f754e4a`)**: the sky130hd pathology above is not
-  platform-specific. On NRP both variants sat inside the single `5_route`
-  action far past any plausible convergence — asap7 **98 h**, gt2n **72 h**
-  (pods at ~4 full cores the whole time, so "running" but diverging; the
-  2026-07 pin's worst partition_o route was ~10 h total). kubectl exec was
-  too slow on those nodes to tail the stage logs, so the diagnosis rests on
-  the stage-time signature + the sky precedent. Decision (MRG 2026-11-18,
-  "Skip the antenna repair"): `SKIP_ANTENNA_REPAIR_POST_DRT = 1` on both
-  BUILDs, jobs killed and resubmitted (cached pre-route stages reused).
-  Residual antenna violations waived and documented like sky; retry full
-  repair on the next pin bump.
-
-- **partition_m QoR vs results.html baselines** (no knob changes, all TNS 0):
-  - **asap7**: WS +100 ps, period_min 1399.82 ps → Fmax 714 MHz (−30.7 % vs
-    1.03 GHz — the BC→TC corner swap, advisory per corner policy), 19 868 logic
-    cells (+1.0 %). Pass.
-  - **nangate45**: WS +0.30 ns, period_min 1.91 ns → Fmax 522 MHz (+2.4 %),
-    12 953 cells (−0.9 %). Pass.
-  - **sky130hd**: WS +1.23 ns, period_min 8.95 ns → Fmax 112 MHz (+1.5 %),
-    11 098 cells (+0.6 %). Pass.
-
-- **partition_c asap7 — 2026-11 close (NRP 64 Gi) + reset-port hold artifact
-  root-caused (2026-11-16)**: finishes clean on k8s at 64 Gi (the earlier OOM
-  was at the smaller request). QoR vs results.html baseline: period_min
-  2340 ps → **Fmax 427 MHz** (−28 % vs 590 MHz — inside the accepted BC→TC
-  corner band; asap7 timing is advisory this upgrade), setup WS −840 ps at
-  the legacy 1500 ps NVDLA target (754 endpoints; the target predates the
-  corner swap and is not being chased this pass), 4.22 M instances, power
-  85 mW. Reported hold WS **−1350 ps was a constraint artifact, not
-  silicon**: the two worst min paths are `dla_reset_rstn`/`direct_reset_`
-  *input ports* → reset-synchronizer flops — the template
-  `set_input_delay` (300 ps) against a propagated capture clock with
-  ~1665 ps insertion delay manufactures the hold check; `set_ideal_network`
-  alone does not remove timing checks. Fixed in SDC (`f59c367f`): port-level
-  `set_false_path -from` on both reset ports, matching partition_m and the
-  sky130hd/gt2n partition_c SDCs (asap7/nangate45 had claimed this in a
-  comment but never actually set it). Worst *real* internal hold is
-  −40.2 ps (cbuf RAM write-enable path) — same advisory class as
-  partition_p's accepted −20.7 ps. Both asap7 and nangate45 partition_c
-  resubmitted at `f59c367f` 2026-11-16 to rebuild with the fix.
-
-- **`f59c367f` rebuilds verified (2026-11-17)**:
-  - **nangate45** (7h17m NRP): reset artifact gone. Hold WS −16.2 ps /
-    15 endpoints, worst path is the internal cbuf bank17 write-enable →
-    RAM pin — the known advisory class. Setup unaffected: WS +751 ps
-    (+802 ps at the 2026-06 baseline), TNS 0, Fmax 322 MHz, power 193 mW.
-  - **asap7** (7h26m NRP): the two reset ports are clean, and the worst
-    *internal* hold path (cbuf clk-gate reg2reg) is now **MET at
-    +84.1 ps** — no real hold problem. But reported hold WS is still
-    −1291.9 ps / 11,599 endpoints: the same `set_input_delay`-vs-insertion-
-    delay artifact on the *remaining* constrained input ports, worst
-    `test_mode` (−1292) and `global_clk_ovr_on` (−1119) — quasi-static
-    DFT/clock-override controls fanning out to synchronizers. nangate45's
-    shallow clock tree keeps those same ports positive; asap7's ~1.7 ns
-    insertion delay does not. Setup/Fmax unchanged (WS −872 ps at the
-    legacy 1500 ps target, Fmax 421.5 MHz, power 89 mW). Fixing the
-    headline number needs either false paths on the quasi-static control
-    ports or a suite-wide `set_input_delay -min` policy — the open
-    suite-wide decision; not changed unilaterally this pass.
-
-- **SDC cleanup + retarget (2026-11-17, user-directed)**: false-pathed the
-  four quasi-static DFT/clock-override ports (`test_mode`,
-  `tmc2slcg_disable_clock_gating`, `global_clk_ovr_on`, `nvdla_clk_ovr_on`)
-  on asap7/nangate45/sky130hd partition_c (`eb822da9`) — partition_m/a and
-  gt2n partition_c already had them; partition_c was the gap. And retargeted
-  the asap7 clock from the legacy 1500 ps (unachievable post-corner-swap:
-  WS −872 ps, 754 endpoints) to **2610 ps** = period_min 2372 × 1.10 from
-  the f59c367f close. All three platforms resubmitted on NRP (sky130hd's
-  2d12h in-flight run was killed for the rebuild — user call).
-
-## asap7
-
-**Status**: partitions `a`, `m`, `o` cached on remote build cache; partition `c` finishing locally (local sweep `6_final`, 2026-05-16); partition `p` not yet finishing.
-
-### 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)
-- **partition_a**: builds unchanged — WNS +344.8 ps on the 1500 ps clock, util 62.0 %, 62 350 logic cells. No change needed.
-- **partition_o**: the new global router tipped util 45 into a GRT-0116 congestion failure at detailed route. Relaxed `CORE_UTILIZATION` 45→40 (flow knob): routes clean, WNS +74.3 ps, util 42.5 %, 241 685 logic cells, +die area only.
-- **partition_m**: hit the new-OpenSTA `write_sdc` bug — expanding `set_false_path -to [get_pin */SETN|/RESETN]` emits corrupted (invalid-UTF8) instance names into `1_synth.sdc`, which Tcl 9 rejects at floorplan. Removed those two redundant async-set/reset false-paths (reset sources are already `-from` false-pathed and the reset nets are `set_ideal_network`) on **both asap7 and sky130hd**; the new flow then closes clean — asap7 WNS +503 ps @1500 ps (util 56.8 %, 19 667 cells), sky130hd WNS +3324 ps (util 58.1 %, 11 022 cells). Timing healthy; the dropped false-paths carried no real timed path.
-- **partition_c** (asap7 + nangate45): same `write_sdc` SDC fix applied (the `*/SETN|/RESETN` removal). Both reach `_final` — asap7 WNS **−1245 → −183 ps** (improved; still setup-negative, util 30.6 %, 268 324 cells), nangate45 WNS +802 ps (util 30.8 %, 250 898 cells). No multibyte/floorplan failure after the fix. (sky130hd partition_c still does not finish — the documented GP plateau below.)
-
-### partition_a/m/p: IO delays and waveform derived from `$clk_period` (2026-12-23, 2027Q1 branch)
-- Since the April port (`0d98f9ed`) the three SDCs timed IO as `[expr 1500 * $clk_io_pct]` with `-waveform {0 750}` literals. partition_m/p run at 1500 ps, so for them this is a no-op refactor; **partition_a** runs at 1265 ps, so its IO delays were 300 ps instead of 253 ps and its clock fell at 750 ps (59 % duty). All three now set `clk_period` once and derive the period, a 50 % waveform and the IO delays from it. partition_a QoR moves (IO budget +47 ps, falling edge 750 -> 632.5 ps); re-measured in the 2027Q1 validation run. Found by `tools/check_sdc_io.py`.
-
-### partition_o: clock to the reg2reg floor for the −100 ps target (2026-12-13, `5b232d78`)
-- Clock relaxed to 2120 ps (reg2reg floor x 1.10). NRP `_final`: setup WS **−57.4 ps** (TNS −115 ps), hold WS **+10.9 ps** (TNS 0), power 67.1 mW. Within the −100 ps target.
-
-### partition_c: IO latency helper for the −100 ps target (2026-12-13, `5b232d78`)
-- The misses were IO paths timed against an ideal clock; `pre_cts.tcl` now sources `io_latency_shift.tcl` + the feedthrough add-on. NRP `_final`: setup WS **+262 ps** (TNS 0), hold WS **−33.9 ps** (TNS −1.14 ns), Fmax 426 MHz, power 49.1 mW. Within the −100 ps target.
-
-## nangate45
-
-**Status**: partitions `a`, `m`, `o`, `p` all reach `_final`; partition `c` finishing locally.
-
-### 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)
-- **partition_a / _o / _p**: build unchanged, all close clean — `a` WNS +1525 ps (util 42.7 %, 53 030 cells), `o` WNS +1125 ps (util 36.0 %, 189 268 cells, Fmax 1.58 — multi-clock), `p` WNS +896 ps (util 35.6 %, 67 284 cells). No GRT congestion on nangate45 (unlike asap7 partition_o).
-- **partition_m**: same OpenSTA `write_sdc` workaround (removed the `*/SETN|/RESETN` async false-paths) — closes WNS +1838 ps, util 50.7 %, 13 053 cells. (asap7 `partition_p` also passes here: WNS +62.8 ps, util 46.8 %, 98 602 cells.)
-
-## sky130hd
-
-**Status**: partitions `a`, `m`, `o`, `p` cached on remote build cache; **partition `c` finishing** (clean `_final`, 0 DRC, 2026-07-02, see below).
-
-### 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)
-- **partition_a / _o / _p**: build unchanged, all close clean — `a` WNS +4209 ps (util 48.5 %, 35 825 cells), `o` WNS +975 ps (util 23.8 %, 185 458 cells), `p` WNS +575 ps (util 31.1 %, 64 868 cells). No GRT congestion (unlike asap7 partition_o).
-- **partition_m**: same OpenSTA `write_sdc` workaround as asap7 (removed the redundant `*/SETN|/RESETN` async false-paths) — closes at WNS +3324 ps, util 58.1 %, 11 022 cells.
-
-### 2026-07 re-validation (bazel-orfs 6c1bbca / OpenROAD b65c274c)
-- **partition_o**: **finishes** on the newer pin (k8s, verified 2026-07-15). Detail route is *very* slow on this pin — ~10 h wall (single 5_route action), with the post-route antenna-repair pass converging 5391→23 violations — but it reaches `_final` cleanly. An earlier upgrade note had flagged partition_o-sky130hd as a "detail-route congestion" non-finisher; that was **wrong** — it is slow, not blocked. (Fresh QoR not re-captured locally: its stage ODBs are large and a local re-run would repeat the ~10 h route; `results.html` carries the 26Q3 QoR for this row with a note.)
-
-### partition_c: GP plateau fixed + GRT-0183 fixed + DRC clean (2026-07-02)
-- **GP plateau** (overflow ~0.31, target 0.10): fixed by hand-placed macro grid via `MACRO_PLACEMENT_TCL` — 8 columns, alternating R0/MX rows, gap-x 900 µm, cold channel 300 µm (R0→MX), hot channel 550 µm (MX→R0), fakeram_11x128 aside in left corridor (`tools/gen_macro_grid.py`). Alternating R0/MX is load-bearing — an all-R0 uniform-spacing control build exhausted the 64-iteration DRT budget with residual violations while alternating converged cleanly. gap-x 900 µm is required at macro corners: `nv_ram_rws_16x64` (16-deep, below CACTI floor) has no fakeram LEF — yosys synthesizes all 16 instances as FF arrays, RTLMP packs them into inter-column gaps adjacent to their functionally related macro corners, and the router runs out of tracks where horizontal and vertical routing pressure converge.
-- **GRT-0183** (`repair_antennas` heap underflow, triggered by sky130hd's high antenna count): fixed by `patches/openroad-grt-0183-fix.patch` (upstream PR #10743, merged 2026-06-24 — remove once OR pin advances past that date).
-- **SDC fix**: replaced `set_false_path -to [get_pin */RESETN|/SETN]` (asap7 pin names, silent no-ops on sky130hd) with port-level `-from` false-paths; added `set_ideal_network [get_nets {nvdla_core_rstn}]`.
-- WNS +0.03 ns, Fmax **66.80 MHz** (`period_min` 14.97 ns vs 15 ns), 0 DRC violations, `CORE_UTILIZATION` 25, `PLACE_DENSITY` 0.20, ~265 k logic cells, core 128.9 mm².
-
-### partition_c: DRT stall at one macro corner on the 2026-11 pin (2026-11-26)
+#### partition_c: DRT stall at one macro corner on the 2026-11 pin (2026-11-26)
 - **Symptom**: local build (2026-11-23 → 25) spent 44 h in detailed route; violations fell
   513K → 408 by iteration 40, then stayed at exactly 408 for 10 iterations (~1.5–3 h each).
   Stopped at iteration 50. Log, all DRC reports and `5_1_grt.odb` kept in
@@ -341,6 +399,8 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   −1.11 ns, hold WS −0.45 ns, both advisory), power 288 mW, std-cell area 5.08 mm²,
   utilization 26.8 %.
 
+#### partition_c: IO ports timed against the measured clock latency (2026-12-09)
+
 - **2026-12-09 — partition_c: IO ports timed against the measured clock latency.** The
   2026-12-08 rebuild (NRP, `eb835a3f`) reached `_final` with setup WS **−1.11 ns** / TNS
   −79.4 ns at 15 ns and skew 2.77 ns; the worst setup path is register →
@@ -355,21 +415,15 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   endpoints, all reg2reg into the SRAM model's `testInst_Data_reg` (unchanged by the shift).
   Skew 2.70 ns, power 286 mW. Measured shift: `IO_LATENCY_SHIFT clock nvdla_core_clk base 3: input capture 228 ports, 11.52..12.21; output launch 488 ports, 11.47..12.45`.
 
-
-### partition_p: hold margin for the −100 ps target (2026-12-13, `5b232d78`)
+#### partition_p: hold margin for the −100 ps target (2026-12-13, `5b232d78`)
 
 Hold degraded after routing to −206 ps. `HOLD_SLACK_MARGIN 0.3` (ns) makes the repair passes overshoot so the post-route hold lands inside the target. NRP `_final`: setup WS **+570 ps** (TNS 0), hold WS **−22 ps** (TNS −84 ps), Fmax 98.5 MHz, power 106.3 mW.
 
-### partition_o: hold margin for the −100 ps target (2026-12-13, `5b232d78`)
+#### partition_o: hold margin for the −100 ps target (2026-12-13, `5b232d78`)
 
 Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_final`: setup WS **+542 ps** (TNS 0), hold WS **+100 ps** (TNS 0), Fmax 387.9 MHz, power 185.1 mW.
 
-- **2026-12-17 — 1.0 ns hold margin closes timing; 4 route violations at macro edges; 10 um std-cell keepout added.** Full run on NRP (`30f77891`): the 11 h detailed route ended stuck at 4 violations (unchanged over its last 12 iterations) and `_final` failed PSM-0069 on one of them. A local `_final` with PSM switched off (not committed) measured the routed timing: setup WS **+749 ps**, hold WS **+7.7 ps**, both TNS 0 (hold was −569 ps at the 0.4 ns margin). All 4 violations sit on macro edges: met1 shorts (`bank22_ram0` Wdata[45]/[48]; `bank26_ram0` Wdata[0] vs buffer net `net68994`) and a met1 spacing at x ≈ 6123 um, the NW corner of bank22 and SW corner of bank26; and a met5 short of buffer net `net62899` to VSS at (5050, 2817) um on the top edge of `bank5_ram1`. A final-stage ECO hook was tried and abandoned: a plain incremental `detailed_route` resumes from the 4 markers and ends at the same 4; ripping up the 6 nets (with hand-made guides, or guides from `global_route -start/-end_incremental`) gives 0 violations but the marker-resume DRT (DRT-0627, "resuming from iteration 3") leaves the ripped nets unrouted, the net-dropping pattern in CLAUDE.md's antenna row. Fix: `post_macro_place.tcl` (`POST_MACRO_PLACE_TCL`) runs `cut_rows -halo_width_x 10 -halo_width_y 10`, so no std cell or hold buffer sits within 10 um of a macro (ORFS' `MACRO_ROWS_HALO_X/Y` is asap7-only; sky130hd's tapcell.tcl uses tapcell's default halo). Local floorplan: 4,172 rows cut by 65 macro shapes into 25,033; tapcells 1,316,960 -> 1,298,710. Reruns from floorplan.
-- **2026-12-17 — passes with the macro keepout (`dd475629`).** NRP full run (4 CPU / 48Gi, ~14 h) reached `_final` with PSM on: setup WS **+952 ps**, hold WS **+286 ps**, both TNS 0, period_min 12.65 ns (79.1 MHz), 288.6 mW, die 128.9 mm², std-cell utilization 5.4 %. The detailed route converged and `design_is_routed` passed, so the 4 macro-edge violations are gone. Open: 8,097 max-slew and 659 max-cap violations, and the post-DRT antenna repair stays skipped (waived, as before).
-
-## gt2n
-
-### partition_c: hold margin sized to the GRT -> RCX swing (2026-12-15)
+#### partition_c: hold margin sized to the GRT -> RCX swing (2026-12-15)
 
 - NRP `_final` at 15 ns with `HOLD_SLACK_MARGIN 0.4` and the IO latency helper (`5b232d78`, published @ `c94d136`) misses hold: setup WS +1.36 ns (TNS 0), hold WS **−569 ps** (TNS −3.17 ns), period_min 12.13 ns (82 MHz), 286 mW. The previous run's −0.40 ns got worse.
 - Worst hold path: `u_NV_NVDLA_cbuf/bank0_ram1_wr_data_d2[12]` -> `u_cbuf_ram_bank0_ram1/.../testInst_Data_reg_r0/Jreg_ff[12]` (RAM-wrapper data register behind a clock gate). Launch clock latency 10.80 ns, capture 12.41 ns.
@@ -377,7 +431,57 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 - Cause: the clock tree carries 11–12 ns of insertion delay on a 15 ns clock (2.8 ns setup skew; CTS splits the clock into ~30 gated subtrees, plus a 3.7 ns delay-buffer chain on the root for macro/register latency balancing). RCX extraction gives ~8 % less clock delay than the GRT estimate (source latency 12.14 -> 11.22 ns at the same sink), so a few percent of RC mismatch moves hold by most of a nanosecond.
 - Margin 0.4 -> 1.0 ns. Setup has +0.89 ns at GRT, and hold repair does not accept setup violations. Shrinking the tree itself (CTS knobs around the gated subtrees) is the better fix, but at ~33 h per run, try it only if the margin misses.
 
-### partition_p: utilization 45 -> 60 (2026-12-18)
+#### partition_c: 1.0 ns hold margin and 10 um macro keepout (2026-12-17)
+
+- **2026-12-17 — 1.0 ns hold margin closes timing; 4 route violations at macro edges; 10 um std-cell keepout added.** Full run on NRP (`30f77891`): the 11 h detailed route ended stuck at 4 violations (unchanged over its last 12 iterations) and `_final` failed PSM-0069 on one of them. A local `_final` with PSM switched off (not committed) measured the routed timing: setup WS **+749 ps**, hold WS **+7.7 ps**, both TNS 0 (hold was −569 ps at the 0.4 ns margin). All 4 violations sit on macro edges: met1 shorts (`bank22_ram0` Wdata[45]/[48]; `bank26_ram0` Wdata[0] vs buffer net `net68994`) and a met1 spacing at x ≈ 6123 um, the NW corner of bank22 and SW corner of bank26; and a met5 short of buffer net `net62899` to VSS at (5050, 2817) um on the top edge of `bank5_ram1`. A final-stage ECO hook was tried and abandoned: a plain incremental `detailed_route` resumes from the 4 markers and ends at the same 4; ripping up the 6 nets (with hand-made guides, or guides from `global_route -start/-end_incremental`) gives 0 violations but the marker-resume DRT (DRT-0627, "resuming from iteration 3") leaves the ripped nets unrouted, the net-dropping pattern in CLAUDE.md's antenna row. Fix: `post_macro_place.tcl` (`POST_MACRO_PLACE_TCL`) runs `cut_rows -halo_width_x 10 -halo_width_y 10`, so no std cell or hold buffer sits within 10 um of a macro (ORFS' `MACRO_ROWS_HALO_X/Y` is asap7-only; sky130hd's tapcell.tcl uses tapcell's default halo). Local floorplan: 4,172 rows cut by 65 macro shapes into 25,033; tapcells 1,316,960 -> 1,298,710. Reruns from floorplan.
+- **2026-12-17 — passes with the macro keepout (`dd475629`).** NRP full run (4 CPU / 48Gi, ~14 h) reached `_final` with PSM on: setup WS **+952 ps**, hold WS **+286 ps**, both TNS 0, period_min 12.65 ns (79.1 MHz), 288.6 mW, die 128.9 mm², std-cell utilization 5.4 %. The detailed route converged and `design_is_routed` passed, so the 4 macro-edge violations are gone. Open: 8,097 max-slew and 659 max-cap violations, and the post-DRT antenna repair stays skipped (waived, as before).
+
+### Known issues / open questions
+- partition_c: 8,097 max-slew and 659 max-cap violations (2026-12-17 run).
+- partition_c / partition_o: post-DRT antenna repair skipped; residual antenna violations waived. Retry on each pin bump.
+
+## gt2n
+
+**Status**: all five partitions finish (GRT-parasitics reports; gt2n has no `_final_report`). Latest: partition_p util 68 (2026-12-18, `5600940d`) setup WS +233.2 ps / hold WS +43.0 ps; partition_o (2026-12-06, `c7a12368`) +117.1 / +34.2 ps; partition_c (2026-12-06, `d00af7b`) −95.6 / −54.7 ps, within the −100 ps target.
+**Last updated**: 2026-12-18 (`5600940d`)
+
+### Configuration
+- All partitions: `SYNTH_HIERARCHICAL = 1`, `MAX_ROUTING_LAYER=M11`, `TNS_END_PERCENT=100`, `PRE_CTS_TCL = pre_cts.tcl` (clock wire RC; plus the `repair_clock_inverters` modnet strip on partition_a and `io_latency_shift` on c/o/p)
+- **partition_a** (no macros, FF-array SRAMs): `CORE_UTILIZATION=80`, `PLACE_DENSITY=0.88`, `MIN_CLK_ROUTING_LAYER=M4`, `HOLD_SLACK_MARGIN=20`, `SYNTH_MEMORY_MAX_BITS=8192` (4352-bit FF instance trips the ORFS default 4096 cap). Clock: 895 ps.
+- **partition_c** (65 SRAM macro instances, 2 macro types: `64x256`/`11x128`): hand-placed 8×8 bank grid `MACRO_PLACEMENT_TCL = macro_placement.tcl`, `DIE_AREA="0 0 855.792 716.928"`, `CORE_AREA="1.008 1.008 854.784 715.808"`, `MIN_CLK_ROUTING_LAYER=M6`. Clock: 1300 ps.
+- **partition_m** (no SRAM macros): `CORE_UTILIZATION=82`, `PLACE_DENSITY=0.87`, `MIN_CLK_ROUTING_LAYER=M4`, `HOLD_SLACK_MARGIN=5`. Clock: 660 ps.
+- **partition_o** (17 SRAM macro instances, 8 macro types): `CORE_UTILIZATION=46`, `MIN_CLK_ROUTING_LAYER=M4`, `GLOBAL_PLACEMENT_ARGS="-routability_max_inflation_ratio 4 -routability_inflation_ratio_coef 5 -routability_max_density 0.6"`, `HOLD_SLACK_MARGIN=40`, `SKIP_ANTENNA_REPAIR_POST_DRT=1`; no RTLMP halo/channel knob. Multi-clock: `nvdla_core_clk` 2270 ps + `nvdla_falcon_clk` 2838 ps, tracked at the NVIDIA reference core:falcon ratio (1.25).
+- **partition_p** (6 SRAM macro instances, 4 macro types): `CORE_UTILIZATION=68`, `PLACE_DENSITY=0.75`, `MIN_CLK_ROUTING_LAYER=M6`, `RTLMP_MIN_CHANNEL_SIZE="10 10"`, `HOLD_SLACK_MARGIN=50`. Clock: 1635 ps.
+
+### Decisions
+
+#### Platform and partition setup
+- **2026-08-17 `b2098088` (initial port) — configuration and QoR then**: partition_a Fmax 1.12 GHz, die 4506 µm²; partition_c `MACRO_BLOCKAGE_HALO=0.5`, Fmax 673.54 MHz; partition_m Fmax 1.68 GHz, die 1334 µm²; partition_o `MACRO_PLACE_HALO="8 8"`, core Fmax 467.90 MHz / falcon 1736.15 MHz, die 54218 µm²; partition_p `CORE_UTILIZATION=45`, `MACRO_PLACE_HALO="5 5"`, `MACRO_BLOCKAGE_HALO=0.5`, Fmax 630.47 MHz, die 33257 µm².
+- **2026-11-06 `1f836c9a`**: 2026-11 pin deprecates RTLMP halos — partition_c and partition_p drop `MACRO_BLOCKAGE_HALO`; `MACRO_PLACE_HALO` migrated to `RTLMP_MIN_CHANNEL_SIZE` (partition_o "16 16", partition_p "10 10").
+- **2026-11-15 partition_o**: channel control moved to `RTLMP_ARGS` (`06e37fe5`), halos dropped (`1de163e5`), then `RTLMP_ARGS` dropped to test GPL routability inflation (`GLOBAL_PLACEMENT_ARGS`, `fd178a0b`) alone (`d7275be4`); no RTLMP channel knob since.
+- **asap7 is not a reliable reference for gt2n targets**: gt2n's per-square sheet resistance is dramatically higher than asap7's even at layers with near-identical pitch — e.g. M4 (0.042µm gt2n vs 0.048µm asap7, only ~12.5% apart) is 3.506 Ω/□ on gt2n vs 0.433 Ω/□ on asap7, an 8.1x gap that pitch differences can't explain. This isn't a material story either — gt2n uses ruthenium at the lower layers specifically because it scales better than copper at nanoscale linewidths, so a real process should look relatively *better* here, not 8x worse. The more plausible explanation is that asap7, an older predictive/academic PDK, is simply optimistic on interconnect resistance relative to what a real advanced-node process delivers. Fmax/area achieved on asap7 for the same RTL should not be treated as a dependable target for gt2n.
+- **FakeRAM cfg**: partitions c/o/p share `fakeram_gt2n.cfg` (14 SRAM macro configs).
+- **partition_c**: uses a hand-placed 8×8 SRAM bank grid (`macro_placement.tcl`). `constraint.sdc` originally carried a fixed −1950 ps output delay and `pre_grt.tcl` a post-CTS +1950 ps input delay to model the clock-network latency boundary signals would see as one die; replaced 2026-12-05 by the measured IO-latency shift (see below). The internal reset synchronizer's async-reset false-paths in `constraint.sdc` match on `q`/`d0`, regs declared directly in NVDLA's `p_SSYNC2DO_C_PP.v` primitive, and error loudly if either net is missing.
+
+#### partition_a: repair_clock_inverters SEGV strip (2026-11 pin)
+
+First k8s run on the 2026-11 pin SEGV'd in CTS (Signal 11 right after
+sourcing pre_cts.tcl): the known OpenROAD #12250 repair_clock_inverters
+modnet crash, same as partition_p-asap7 / partition_a-nangate45. gt2n's
+pre_cts.tcl predated the strip (it only set clock wire RC), so the strip
+block was appended 2026-11-14; watch FLW-9902 for the stripped count.
+Remove with the other strips once the pin passes the upstream fix.
+
+#### 2026-12-05 / 2026-12-06: measured IO latency replaces hand-picked boundary delays
+- **partition_c — IO timing moved to the measured clock-tree latency (2026-12-05).** The hand-picked ±1950 ps boundary delays over-shifted the outputs: the worst hold path is register->output, launched at 1334 ps of clock latency against a 1950 ps hold requirement (hold WS −496 ps at `de8c21f`), which is why hold repair could not converge. `constraint.sdc` now uses the plain 0.2 × period budget on both sides, `pre_grt.tcl` (the +1950 input override and the setup-only repair wrapper) is gone, and `pre_cts.tcl` calls the shared helper `designs/src/common/io_latency_shift.tcl`, which measures the latency from the tree CTS builds. Same intent as before (the partitions share one clock tree as one die), sized from the actual tree.
+- **partition_o / partition_p**: several inter-partition boundary signals are zero-logic passthroughs of primary inputs with no on-chip source register in the standalone per-partition build, so the blanket `set_input_delay` under-budgets their true minimum arrival. Both partitions added scoped `-min` and matching `-max` overrides on those signals; removed 2026-12-05 in favour of the measured IO-latency shift (see below).
+- **partition_o / partition_p — measured IO latency replaces the per-port hold patches (2026-12-05).** The scoped `-min/-max` input delays (partition_o 494/469 ps, partition_p 341/311 ps) were hand-picked stand-ins for the capture-side clock latency on passthrough inputs. Removed; `pre_cts.tcl` calls `designs/src/common/io_latency_shift.tcl`. Reruns from synthesis.
+- **gt2n io_latency_shift measured one period too much (2026-12-05).** partition_p-gt2n's first run with the helper (e9022d3) failed setup by 534 ps at GRT (period_min 2169 ps vs 1635): every input got 2385 ps of delay. The helper read each register's clock-pin `arrival_max_rise`, which on NVDLA's gated clock branches includes the next edge's tag (2123 ps vs a real 446 ps on the same flop). Fixed in the helper: it reads `arrival_min_rise` and shifts each port by its own latency. Re-measured on partition_p's `4_cts.odb`: inputs 425–460 ps, outputs 424–447 ps (spread 35 ps); every IO path meets setup and hold, worst slack is reg-to-reg (−89 ps before CTS repair). partition_c/o/p (gt2n) rerun from CTS.
+- **partition_p-gt2n closes on the corrected helper (2026-12-05, NRP, ec6550a):** reaches `_final` at 1635 ps; GRT-parasitics report setup WS +36.8 ps, hold WS +47.9 ps, TNS 0/0, Fmax 642 MHz (was 630 MHz with the hand-picked per-port delays). IO shift as measured on its `4_cts.odb`: inputs 425–460 ps, outputs 424–447 ps (per port in `4_cts.sdc`). 16-thread DRT needs >48Gi (72Gi pod).
+- **partition_o-gt2n closes on the corrected helper (2026-12-06; CTS/GRT on NRP, DRT local, c7a12368):** 0 DRC; GRT-parasitics setup WS +117.1 ps, hold WS +34.2 ps, TNS 0/0 at 2270 ps (nvdla_core_clk Fmax 489 MHz). Detailed route 58 min locally.
+- **partition_c-gt2n on the corrected helper (2026-12-06, NRP, d00af7b):** reaches `_final` at 1300 ps. IO paths now meet (was hold −496 ps with the hand-picked −1950 ps output delay). Residuals are clock-tree, not IO (GRT report): setup WS/TNS −95.6 ps on one clock-gating check (csc `u_slcg_op_1` negedge enable flop clocked 191 ps after the gating cell; reg-to-reg period_min 1293 ps, 773 MHz) and hold WS −54.7 / TNS −70.4 ps on 2 cbuf reg-to-reg endpoints (174 ps launch/capture skew vs a 124 ps data path; hold repair left them). Open: try HOLD_SLACK_MARGIN or a clock-gate-aware CTS setting on the next rerun.
+
+#### partition_p: utilization 45 -> 60 (2026-12-18)
 
 partitions a and m close on gt2n at 80-82 % utilization; partition_p sat at 45 (26Q4: setup +36.8 ps, hold +47.9 ps, GRT report). Raised to 60 as the first step; 6 macros, RTLMP channel 10 10 kept. Reruns from floorplan on NRP.
 
@@ -387,40 +491,7 @@ Utilization 75 (`9c66e24b`) failed at floorplan: `MPL-0065 The movable cells do 
 
 NRP `_final` at 68 (`5600940d`): die 22 107 µm² (−33 % vs 26Q4's 33 239), GRT-report setup WS **+233.2 ps**, hold WS +43.0 ps, Fmax 883.9 MHz, power 22.0 mW. Within the −100 ps target; 68 is the committed setting (75 does not floorplan).
 
-### partition_a: repair_clock_inverters SEGV strip (2026-11 pin)
-
-First k8s run on the 2026-11 pin SEGV'd in CTS (Signal 11 right after
-sourcing pre_cts.tcl): the known OpenROAD #12250 repair_clock_inverters
-modnet crash, same as partition_p-asap7 / partition_a-nangate45. gt2n's
-pre_cts.tcl predated the strip (it only set clock wire RC), so the strip
-block was appended 2026-11-14; watch FLW-9902 for the stripped count.
-Remove with the other strips once the pin passes the upstream fix.
-
-**Status**: finishing. Per-partition details and known issues below.
-
-### Configuration
-- **partition_a** (no macros, FF-array SRAMs): `CORE_UTILIZATION=80`, `PLACE_DENSITY=0.88`, `MAX_ROUTING_LAYER=M11`, `MIN_CLK_ROUTING_LAYER=M4`, `HOLD_SLACK_MARGIN=20`, `SYNTH_MEMORY_MAX_BITS=8192` (4352-bit FF instance trips the ORFS default 4096 cap). Clock: 895 ps (Fmax 1.12 GHz). Die area 4506 µm².
-- **partition_c** (65 SRAM macro instances, 2 macro types: `64x256`/`11x128`): `DIE_AREA="0 0 855.792 716.928"`, `CORE_AREA="1.008 1.008 854.784 715.808"`, `MAX_ROUTING_LAYER=M11`, `MIN_CLK_ROUTING_LAYER=M6`, `MACRO_BLOCKAGE_HALO=0.5`. Clock: 1300 ps, achieved Fmax 673.54 MHz.
-- **partition_m** (no SRAM macros): `CORE_UTILIZATION=82`, `PLACE_DENSITY=0.87`, `MAX_ROUTING_LAYER=M11`, `MIN_CLK_ROUTING_LAYER=M4`, `HOLD_SLACK_MARGIN=5`. Clock: 660 ps (Fmax 1.68 GHz). Die area 1334 µm².
-- **partition_o** (17 SRAM macro instances, 8 macro types): `CORE_UTILIZATION=46`, `MAX_ROUTING_LAYER=M11`, `MIN_CLK_ROUTING_LAYER=M4`, `MACRO_PLACE_HALO="8 8"`, `HOLD_SLACK_MARGIN=40`. Multi-clock: `nvdla_core_clk` (2270 ps, Fmax 467.90 MHz) + `nvdla_falcon_clk` (2838 ps, Fmax 1736.15 MHz), tracked at the NVIDIA reference core:falcon ratio (1.25). Die area 54218 µm².
-- **partition_p** (6 SRAM macro instances, 4 macro types): `CORE_UTILIZATION=45`, `MAX_ROUTING_LAYER=M11`, `MIN_CLK_ROUTING_LAYER=M6`, `MACRO_PLACE_HALO="5 5"`, `MACRO_BLOCKAGE_HALO=0.5`, `HOLD_SLACK_MARGIN=50`. Clock: 1635 ps (Fmax 630.47 MHz). Die area 33257 µm².
-- `TNS_END_PERCENT=100` on all five.
-
-### Decisions
-- **asap7 is not a reliable reference for gt2n targets**: gt2n's per-square sheet resistance is dramatically higher than asap7's even at layers with near-identical pitch — e.g. M4 (0.042µm gt2n vs 0.048µm asap7, only ~12.5% apart) is 3.506 Ω/□ on gt2n vs 0.433 Ω/□ on asap7, an 8.1x gap that pitch differences can't explain. This isn't a material story either — gt2n uses ruthenium at the lower layers specifically because it scales better than copper at nanoscale linewidths, so a real process should look relatively *better* here, not 8x worse. The more plausible explanation is that asap7, an older predictive/academic PDK, is simply optimistic on interconnect resistance relative to what a real advanced-node process delivers. Fmax/area achieved on asap7 for the same RTL should not be treated as a dependable target for gt2n.
-- **FakeRAM cfg**: partitions c/o/p share `fakeram_gt2n.cfg` (14 SRAM macro configs).
-- **partition_c**: uses a hand-placed 8×8 SRAM bank grid (`macro_placement.tcl`). `constraint.sdc` originally carried a fixed −1950 ps output delay and `pre_grt.tcl` a post-CTS +1950 ps input delay to model the clock-network latency boundary signals would see as one die; replaced 2026-12-05 by the measured IO-latency shift (see below). The internal reset synchronizer's async-reset false-paths in `constraint.sdc` match on `q`/`d0`, regs declared directly in NVDLA's `p_SSYNC2DO_C_PP.v` primitive, and error loudly if either net is missing.
-- **partition_c — IO timing moved to the measured clock-tree latency (2026-12-05).** The hand-picked ±1950 ps boundary delays over-shifted the outputs: the worst hold path is register->output, launched at 1334 ps of clock latency against a 1950 ps hold requirement (hold WS −496 ps at `de8c21f`), which is why hold repair could not converge. `constraint.sdc` now uses the plain 0.2 × period budget on both sides, `pre_grt.tcl` (the +1950 input override and the setup-only repair wrapper) is gone, and `pre_cts.tcl` calls the shared helper `designs/src/common/io_latency_shift.tcl`, which measures the latency from the tree CTS builds. Same intent as before (the partitions share one clock tree as one die), sized from the actual tree.
-- **partition_o / partition_p**: several inter-partition boundary signals are zero-logic passthroughs of primary inputs with no on-chip source register in the standalone per-partition build, so the blanket `set_input_delay` under-budgets their true minimum arrival. Both partitions added scoped `-min` and matching `-max` overrides on those signals; removed 2026-12-05 in favour of the measured IO-latency shift (see below).
-- **partition_o / partition_p — measured IO latency replaces the per-port hold patches (2026-12-05).** The scoped `-min/-max` input delays (partition_o 494/469 ps, partition_p 341/311 ps) were hand-picked stand-ins for the capture-side clock latency on passthrough inputs. Removed; `pre_cts.tcl` calls `designs/src/common/io_latency_shift.tcl`. Reruns from synthesis.
-- **gt2n io_latency_shift measured one period too much (2026-12-05).** partition_p-gt2n's first run with the helper (e9022d3) failed setup by 534 ps at GRT (period_min 2169 ps vs 1635): every input got 2385 ps of delay. The helper read each register's clock-pin `arrival_max_rise`, which on NVDLA's gated clock branches includes the next edge's tag (2123 ps vs a real 446 ps on the same flop). Fixed in the helper: it reads `arrival_min_rise` and shifts each port by its own latency. Re-measured on partition_p's `4_cts.odb`: inputs 425–460 ps, outputs 424–447 ps (spread 35 ps); every IO path meets setup and hold, worst slack is reg-to-reg (−89 ps before CTS repair). partition_c/o/p (gt2n) rerun from CTS.
-- **partition_p-gt2n closes on the corrected helper (2026-12-05, NRP, ec6550a):** reaches `_final` at 1635 ps; GRT-parasitics report setup WS +36.8 ps, hold WS +47.9 ps, TNS 0/0, Fmax 642 MHz (was 630 MHz with the hand-picked per-port delays). IO shift as measured on its `4_cts.odb`: inputs 425–460 ps, outputs 424–447 ps (per port in `4_cts.sdc`). 16-thread DRT needs >48Gi (72Gi pod).
-- **partition_o-gt2n closes on the corrected helper (2026-12-06; CTS/GRT on NRP, DRT local, c7a12368):** 0 DRC; GRT-parasitics setup WS +117.1 ps, hold WS +34.2 ps, TNS 0/0 at 2270 ps (nvdla_core_clk Fmax 489 MHz). Detailed route 58 min locally.
-- **partition_c-gt2n on the corrected helper (2026-12-06, NRP, d00af7b):** reaches `_final` at 1300 ps. IO paths now meet (was hold −496 ps with the hand-picked −1950 ps output delay). Residuals are clock-tree, not IO (GRT report): setup WS/TNS −95.6 ps on one clock-gating check (csc `u_slcg_op_1` negedge enable flop clocked 191 ps after the gating cell; reg-to-reg period_min 1293 ps, 773 MHz) and hold WS −54.7 / TNS −70.4 ps on 2 cbuf reg-to-reg endpoints (174 ps launch/capture skew vs a 124 ps data path; hold repair left them). Open: try HOLD_SLACK_MARGIN or a clock-gate-aware CTS setting on the next rerun.
-
-### Known issues / open questions
-- **partition_c**: 75 setup violations (WNS −184.68 ps) and 2497 hold violations (WNS −529.52 ps) at the 1300 ps target; incremental hold repair at global routing did not converge within ~18h (setup-only repair was used). Re-run 2026-12-05 with the measured IO shift and full hold repair restored; update with the result.
-
+- **partition_c — before the measured IO shift (pre-2026-12-05)**: 75 setup violations (WNS −184.68 ps) and 2497 hold violations (WNS −529.52 ps) at the 1300 ps target; incremental hold repair at global routing did not converge within ~18 h (setup-only repair was used). Superseded by the 2026-12-06 run above.
 - **partition_o gt2n — closed locally; DRT needs ~150 GB (2026-11-21)**:
   with the antenna skip (`7f754e4a`) the route no longer diverges, but
   full-M11-stack DRT peaks 149.6 GB at ~44 threads — 24/48/96 Gi NRP
@@ -431,3 +502,8 @@ Remove with the other strips once the pin passes the upstream fix.
   TNS 0, hold WS +11.5 ps, Fmax 1.171 GHz. Design moved to the
   local-build list; `MAX_ROUTING_LAYER M9` (BSPDN frees the top layers)
   is the untested lever if a k8s path is ever wanted.
+
+### Known issues / open questions
+- **partition_c**: residual clock-tree violations — setup −95.6 ps on one clock-gating check, hold −54.7 ps on 2 cbuf reg-to-reg endpoints (2026-12-06); try `HOLD_SLACK_MARGIN` or a clock-gate-aware CTS setting on the next rerun.
+- **partition_o**: full-M11 DRT peaks ~150 GB, so it stays a local build; post-DRT antenna repair skipped (residual violations waived).
+- **partition_a**: carries the `repair_clock_inverters` modnet strip (OpenROAD#12250); remove once the pin passes the fix.

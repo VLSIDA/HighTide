@@ -39,44 +39,22 @@ FakeRAM macros live at `designs/<platform>/nyuzi/sram/{lef,lib}/` and are wrappe
 
 ## asap7
 
-### SYNTH_MEMORY_MAX_BITS 8192 (2026-11 pin, yosys 0.68)
-
-yosys 0.68 keeps the HighTide wrapper's 8-deep interface FIFOs (8x613 =
-4,904 bits and 8x545 = 4,360 bits, module NyuziProcessor) as inferred
-memories where 0.64 FF-mapped them implicitly, so ORFS's mem_dump gate
-(default SYNTH_MEMORY_MAX_BITS = 4096, unchanged across pins) newly
-fails synth. Raised to 8192 on asap7 + nangate45 so yosys FF-maps them
-again — depth 8 is in the suite's sub-CACTI FF-fallback class, so no
-fakeram macro is warranted. ~5k extra FFs on a 934k-instance design.
-
-
-**Status**: finishing (PR #185, 2026-05-30)
+**Status**: finishing, within the −100 ps target — setup WS +465 ps (TNS 0), hold WS −30.8 ps, Fmax 326 MHz at 3530 ps (2026-12-13)
+**Last updated**: 2026-12-13
 
 ### Configuration
 
 | Knob | Value | Notes |
 |---|---|---|
-| `CORE_UTILIZATION` | 65 | PPA sweep raised 55 → 65; 55 macros are 52% of core, std cells pack the rest. GRT peak 32% on M2 — wide open. |
+| `SYNTH_HIERARCHICAL` | 1 | |
+| `SYNTH_MEMORY_MAX_BITS` | 8192 | yosys 0.68 FF-maps the 8-deep interface FIFOs again (see 2026-11 entry). |
+| `CORE_UTILIZATION` | 65 | 55 macros are 52% of core, std cells pack the rest. |
 | `PLACE_DENSITY_LB_ADDON` | 0.22 | Spread cells slightly given the large macro count. |
-| `MACRO_PLACE_HALO` | `6 6` | Aggressive (cells are small on asap7). |
-| `clk_period` | 3000 ps | Tighter target pushes synth/repair; Fmax = 273.76 MHz (period_min = 3653 ps). WNS reported negative against target — see "Reported WNS" below. |
-| `SKIP_CTS_REPAIR_TIMING` | 1 | ODB-1200 workaround — see [CLAUDE.md](../../../CLAUDE.md) bug table. |
-| `SKIP_INCREMENTAL_REPAIR` | 1 | ODB-0445 workaround — see CLAUDE.md bug table. |
+| `RTLMP_MIN_CHANNEL_SIZE` | `12 12` | Replaces the old `MACRO_PLACE_HALO 6 6` (channel ≈ 2 × halo). |
+| `TNS_END_PERCENT` | 100 | |
 | `PDN_TCL` | `pdn.tcl` (copy of gemmini's) | Required; default platform PDN was too sparse — see PSM-0069 note below. |
-| `PRE_CTS_TCL` | `pre_cts.tcl` | CTS-0105 workaround — see CLAUDE.md bug table. |
 
-### QoR (cached on remote build cache, 2026-05-27)
-
-| Metric | Value |
-|---|---|
-| Fmax | 273.76 MHz |
-| period_min | 3652.77 ps |
-| Core area | 1170 k µm² (1084 × 1084 µm) |
-| Route DRC | 0 |
-| PSM connectivity | 0 warnings |
-| IR-drop violations | 0 |
-| Macros / sequential / combinational | 55 / 40 906 / 209 621 |
-| Power | 162 mW |
+- Clock: `3530 ps` (reg2reg floor × 1.10). No `SKIP_*` / `PRE_CTS_TCL` workarounds (removed 2026-06-04).
 
 ### Decisions
 
@@ -97,22 +75,12 @@ fakeram macro is warranted. ~5k extra FFs on a 934k-instance design.
   - **SDC 3800 → 3000 ps**: looser 3800 ps targets left synth/repair_timing under-motivated; tightening pushed both to pick faster cells and to optimize the wire-bound L2-cache critical path (`sram_l2_data → l2_response[307]`) harder.
 
 - **2026-05-27** — at util 65 the denser placement exposed **ODB-0445** in post-GRT `repair_timing` (`[CRITICAL] No undo_updateField support for type dbTechNonDefaultRule`). The resizer's `Journal::undo` can't unroll changes to non-default routing rules made during repair, so the slack-spiral retry on a single endpoint crashes out. Same workaround family as snitch_cluster/litedram: `SKIP_INCREMENTAL_REPAIR = 1`. Detailed-route hold-repair still runs and DRC stays clean. Documented in CLAUDE.md's bug-workaround table.
+- **2026-05-27 QoR snapshot (util 65, 3000 ps, all three workarounds on)** — Fmax 273.76 MHz (period_min 3652.77 ps), core 1170 k µm² (1084 × 1084 µm), 0 route DRC / 0 PSM / 0 IR-drop violations, 55 macros / 40 906 sequential / 209 621 combinational, 162 mW. Reported WNS was −653 ps against the 3000 ps target: the gap between the SDC target and the achievable period, not a real failure (relaxing the SDC to 3653 ps would let synth slack off).
 - **2026-06-04 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)** — removed **all three** workarounds: `PRE_CTS_TCL` (CTS-0105 #10177, fixed), `SKIP_CTS_REPAIR_TIMING` (ODB-1200, fixed), `SKIP_INCREMENTAL_REPAIR` (ODB-0445, fixed). CTS and full post-GRT `repair_timing` now run without skip or crash, and timing actually improves — reported WNS +417 ps (vs the prior −653 ps SDC-tightness artifact), util 65.7 %, 370 761 logic cells, 55 macros. `pre_cts.tcl` deleted.
+- **2026-06-11/12 freq-push (`a5a9f887`, `fe462783`, `b3c87801`)** — clock 3000 → 2850 → 3000 → 2841 ps (last step: `report_clock_min_period` × 1.10).
+- **2026-11-06 toolchain upgrade (`1f836c9a`)** — `MACRO_PLACE_HALO 6 6` ("aggressive; cells are small on asap7") replaced by `RTLMP_MIN_CHANNEL_SIZE 12 12` (halo x,y ≈ channel 2x,2y; upstream deprecated the halo flags).
 
-### Reported WNS vs achievable Fmax
-
-The flow reports WNS = −653 ps at the 3000 ps target. That's not a real timing failure: it's the gap between the SDC target and the design's achievable period (3653 ps). Setting SDC to 3653 ps would zero the WNS but synth would slack off, increasing the period — a known ORFS pitfall (the [[#sdc-tightness-coupling]] note below). The reported `period_min`/`fmax` from `report_clock_min_period` are the truth: 273.76 MHz.
-
-### Known issues / open questions
-
-- **CTS-0105 false skip** — yosys hierarchical synthesis output port buffers arrive in ODB with `dbSourceType::TIMING`; `PRE_CTS_TCL` resets them to `NETLIST` before CTS runs ([OpenROAD #10177](https://github.com/The-OpenROAD-Project/OpenROAD/issues/10177)).
-- **ODB-1200** in CTS repair_timing — the gemmini-style targeted fix (drop `split_load` from `SETUP_MOVE_SEQUENCE`) didn't clear it for this design; escalated to `SKIP_CTS_REPAIR_TIMING = 1` ([HighTide #75](https://github.com/VLSIDA/HighTide/issues/75)).
-- **ODB-0445** in post-GRT repair_timing — only surfaces at util ≥ 65 here; no upstream issue filed yet.
-- **2026-12-13 — clock to 3530 ps for the −100 ps target (`5b232d78`).** 3530 ps is the reg2reg floor x 1.10. NRP `_final`: setup WS **+465 ps** (TNS 0), hold WS **−30.8 ps** (TNS −215 ps), Fmax 326 MHz, power 161 mW. Within the −100 ps target.
-
-## nangate45
-
-### SYNTH_MEMORY_MAX_BITS 8192 (2026-11 pin, yosys 0.68)
+#### 2026-11 — SYNTH_MEMORY_MAX_BITS 8192 (2026-11 pin, yosys 0.68)
 
 yosys 0.68 keeps the HighTide wrapper's 8-deep interface FIFOs (8x613 =
 4,904 bits and 8x545 = 4,360 bits, module NyuziProcessor) as inferred
@@ -122,21 +90,47 @@ fails synth. Raised to 8192 on asap7 + nangate45 so yosys FF-maps them
 again — depth 8 is in the suite's sub-CACTI FF-fallback class, so no
 fakeram macro is warranted. ~5k extra FFs on a 934k-instance design.
 
+- **2026-12-13 — clock to 3530 ps for the −100 ps target (`5b232d78`).** 3530 ps is the reg2reg floor x 1.10. NRP `_final`: setup WS **+465 ps** (TNS 0), hold WS **−30.8 ps** (TNS −215 ps), Fmax 326 MHz, power 161 mW. Within the −100 ps target.
 
-**Status**: finishing (long-running baseline)
+### Known issues / open questions
+
+- None.
+
+## nangate45
+
+**Status**: finishing — closes clean (WNS +68.8 ps at 4.5 ns after the 2026-06-04 upgrade); 2026-11 pin needs `SYNTH_MEMORY_MAX_BITS` 8192
+**Last updated**: 2026-11
 
 ### Configuration
 
 | Knob | Value | Notes |
 |---|---|---|
+| `SYNTH_HIERARCHICAL` | 1 | |
+| `SYNTH_MEMORY_MAX_BITS` | 8192 | yosys 0.68 FF-maps the 8-deep interface FIFOs again (see 2026-11 entry). |
+| `ABC_AREA` | 1 | |
 | `CORE_UTILIZATION` | 57 | |
 | `PLACE_DENSITY_LB_ADDON` | 0.1 | |
-| `MACRO_PLACE_HALO` | `40 40` | Larger metal pitch needs more keep-out. |
-| `clk_period` | 4.5 ns (4500 ps) | |
-| `ABC_AREA` | 1 | |
+| `RTLMP_MIN_CHANNEL_SIZE` | `80 80` | Replaces the old `MACRO_PLACE_HALO 40 40` (channel ≈ 2 × halo; larger metal pitch needs more keep-out). |
+| `TNS_END_PERCENT` | 100 | |
 | `FASTROUTE_TCL` | `fastroute.tcl` | Per-layer routing adjustments. |
-| `PRE_CTS_TCL` | `pre_cts.tcl` | CTS-0105 workaround. |
+
+- Clock: `4.5 ns`. No `PRE_CTS_TCL` (CTS-0105 workaround removed 2026-06-04).
+
+### Decisions
+
+- None active. **2026-06-04 toolchain upgrade**: removed the `PRE_CTS_TCL` CTS-0105 workaround (fixed upstream, #10177). Closes clean — WNS +68.8 ps, util 57.6 %, 377 350 logic cells (≈ baseline 386 497). `pre_cts.tcl` deleted.
+- **2026-11-06 toolchain upgrade (`1f836c9a`)** — `MACRO_PLACE_HALO 40 40` ("larger metal pitch needs more keep-out") replaced by `RTLMP_MIN_CHANNEL_SIZE 80 80` (halo x,y ≈ channel 2x,2y).
+
+#### 2026-11 — SYNTH_MEMORY_MAX_BITS 8192 (2026-11 pin, yosys 0.68)
+
+yosys 0.68 keeps the HighTide wrapper's 8-deep interface FIFOs (8x613 =
+4,904 bits and 8x545 = 4,360 bits, module NyuziProcessor) as inferred
+memories where 0.64 FF-mapped them implicitly, so ORFS's mem_dump gate
+(default SYNTH_MEMORY_MAX_BITS = 4096, unchanged across pins) newly
+fails synth. Raised to 8192 on asap7 + nangate45 so yosys FF-maps them
+again — depth 8 is in the suite's sub-CACTI FF-fallback class, so no
+fakeram macro is warranted. ~5k extra FFs on a 934k-instance design.
 
 ### Known issues / open questions
 
-- None active. **2026-06-04 toolchain upgrade**: removed the `PRE_CTS_TCL` CTS-0105 workaround (fixed upstream, #10177). Closes clean — WNS +68.8 ps, util 57.6 %, 377 350 logic cells (≈ baseline 386 497). `pre_cts.tcl` deleted.
+- None.

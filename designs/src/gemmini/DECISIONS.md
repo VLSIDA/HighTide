@@ -26,78 +26,84 @@ Large macro-heavy ML accelerator with FakeRAM black-boxes for the accumulator an
 
 ## asap7
 
-**Status**: finishing
-**Last updated**: 2026-05-03 (commit `45b54bd1`)
+**Status**: finishing — 2026-12-13 (`5b232d78`): setup WS +84.3 ps, hold WS +14.4 ps on the 1500 ps clock (Fmax 706.4 MHz); meets the −100 ps target
+**Last updated**: 2026-12-13 (commit `5b232d78`)
 
 ### Configuration
-- `CORE_UTILIZATION = 35` — macro-heavy; lower std-cell density helps router around macro pin clusters
-- `SETUP_MOVE_SEQUENCE` removed 2026-06-04 (ODB-1200 fixed upstream) — default sequence restored
-- `io.tcl`, `pdn.tcl` present (manual IO placement + power grid)
-- Clock: `1.5 ns` (Fmax ~667 MHz)
+- `CORE_UTILIZATION = 43` — macro-heavy; kept moderate so the router can get around macro pin clusters
+- `io.tcl` (`IO_CONSTRAINTS` + `FOOTPRINT_TCL`), `pdn.tcl` (`PDN_TCL`) — manual IO placement + power grid
+- `PRE_CTS_TCL = pre_cts.tcl` — `io_latency_shift` + `io_latency_shift_ft` (base 0.2 × period)
+- Clock: `1500 ps`
 
 ### Decisions
+- **2026-03-19 (initial)**: `CORE_UTILIZATION = 35` — macro-heavy; lower std-cell density helps router around macro pin clusters.
 - **2026-05-03 `45b54bd1`**: closed timing in PR #114 by combining the SETUP_MOVE_SEQUENCE workaround for ODB-1200 with appropriate clock period.
+- **2026-05-20 `25d55d07`**: PPA campaign #2 promoted `CORE_UTILIZATION` 35 → 43 (closed-flow optimum).
 - **2026-06-04 toolchain upgrade**: removed the SETUP_MOVE_SEQUENCE workaround (ODB-1200 fixed in OpenROAD 299f3015). Closes clean on the 1.5 ns clock: WNS +70.5 ps (Fmax 0.70 GHz), util 44.8%, 675388 logic cells. No SDC/RTL change.
+- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68, asap7 BC→TC corner)**: finishes clean (zero DRC/slew/cap violations), 660 386 logic cells (−2.2 % vs 675 388). Timing shows the corner swap: WS −205 ps on the 1.5 ns clock, period_min 1705 ps — advisory per the TC-corner policy; re-derive the clock to ~1.9 ns (period_min × 1.10) in the constraints pass.
+
+#### 2026-12-13 — −100 ps slack target met (`5b232d78`)
+
+The −205 ps setup miss was register→output paths timed against an ideal clock. `pre_cts.tcl` now sources `io_latency_shift.tcl` + `io_latency_shift_ft.tcl` (`io_latency_shift clk [0.2 × period]`); clock unchanged at 1500 ps. NRP `_final`: setup WS **+84.3 ps** (TNS 0), hold WS **+14.4 ps** (TNS 0), Fmax 706.4 MHz (period_min 1416 ps, set/period_min 1.06), power 175.2 mW.
 
 ### Known issues / open questions
 - None.
 
-- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68, asap7 BC→TC corner)**: finishes clean (zero DRC/slew/cap violations), 660 386 logic cells (−2.2 % vs 675 388). Timing shows the corner swap: WS −205 ps on the 1.5 ns clock, period_min 1705 ps — advisory per the TC-corner policy; re-derive the clock to ~1.9 ns (period_min × 1.10) in the constraints pass.
 ## nangate45
 
-**Status**: finishing
-**Last updated**: 2026-05-03 (commit `45b54bd1`)
+**Status**: finishing — 2026-11 toolchain: WS +0.10 ns on the 2.94 ns clock (period_min 2.84 ns), zero violations
+**Last updated**: 2026-11 toolchain upgrade
 
 ### Configuration
-- `CORE_UTILIZATION = 35`
-- `SETUP_MOVE_SEQUENCE` removed 2026-06-04 (ODB-1200 fixed upstream)
-- Clock: `3.0 ns` (Fmax ~333 MHz)
+- `CORE_UTILIZATION = 43`
+- Clock: `2.94 ns`
 
 ### Decisions
-- **2026-05-03 `45b54bd1`**: closed timing in PR #114, same workaround as asap7.
+- **2026-03-21 (initial port)**: `CORE_UTILIZATION = 35`, clock 2.5 ns.
+- **2026-05-03 `45b54bd1`**: closed timing in PR #114, same workaround as asap7; clock 2.5 → 3.0 ns.
+- **2026-05-20 `25d55d07`**: PPA campaign #2 promoted `CORE_UTILIZATION` 35 → 43 and the clock 3.0 → 2.94 ns.
 - **2026-06-04 toolchain upgrade**: removed SETUP_MOVE_SEQUENCE (ODB-1200 fixed). Closes clean: WNS +115.7 ps on the 3.0 ns clock, util 43.7%, 376009 cells.
+- **2026-11 toolchain upgrade**: passes unchanged — WS +0.10 ns at the pushed 2.94 ns clock (period_min 2.84 ns), 368 041 logic cells (−2.1 %), zero violations.
 
 ### Known issues / open questions
 - None.
-
-- **2026-11 toolchain upgrade**: passes unchanged — WS +0.10 ns at the pushed 2.94 ns clock (period_min 2.84 ns), 368 041 logic cells (−2.1 %), zero violations.
-## gt2n
-
-**Status**: finishing
-**Last updated**: 2026-08-30 (commit `369d583`)
-
-### Configuration
-- `CORE_UTILIZATION = 87` (`PLACE_DENSITY = 0.94`) — much higher than the other platforms' 30-35%; unlike asap7/nangate45/sky130hd, gt2n handles this design's macro pin density well at high utilization. 40% was tried and performed far worse (timing-repair non-convergence, 3.3x cell-count blowup); 90% failed outright (GPL-0301, real GP utilization hit 103% against the 90% nominal target).
-- `MAX_ROUTING_LAYER = M11`, `MIN_CLK_ROUTING_LAYER = M4`
-- Clock: `1450 ps` (Fmax 689.7 MHz)
-- Input delay set to standard `clk_io_pct * period` + 67 ps (357 ps vs 290 ps) to relieve hold at the IO boundary — the worst hold violations are on input port feedthrough paths, not reg to reg (which closes clean).
-
-### Decisions
-- **2026-08-30 `369d583`**: initial gt2n port. Setup closes cleanly (WNS +2.38 ps, 0 violations). Hold has 15 residual violations (worst -9.83 ps, TNS -31.85 ps). `HOLD_SLACK_MARGIN` was evaluated as an alternative to the input-delay bump but any value large enough to help (e.g. 67) caused CTS-time repair to insert tens of thousands of hold buffers, congesting detailed placement to a hard failure (DPL-0036); smaller values (5, 10) avoided the crash but didn't reliably improve on the input-delay-only result.
-
-### Known issues / open questions
-- Hold not fully closed (15 violations, worst -9.83 ps). Further input-delay tuning showed diminishing/non-monotonic returns; not yet resolved.
-- **2026-12-05 (local, 2026-11 pin)**: full flow at 1450 ps finishes with 0 DRC. GRT-parasitics report (gt2n has no `_final_report`): setup WS +41.7 ps (Fmax 710 MHz), hold WS/TNS −10.05 ps. Detailed route peaked at 220 GB (16 threads), so gemmini-gt2n stays a local build (the 128Gi NRP pod OOM-killed).
-- **2026-12-06 (local, ac3508a0)**: the `+ 67` ps input-delay literal is gone; `pre_cts.tcl` opts in to `io_latency_shift` (base 0.2 × period). Measured: inputs 373.8–409.4 ps (1120 ports), outputs 373.8–409.6 ps (1632 ports). Closes at 1450 ps with 0 DRC; GRT report setup WS +431.2 ps, hold WS +2.9 ps, TNS 0/0, Fmax 982 MHz (was +41.7 / −10.05 ps, 710 MHz with the literal). The old hold violators were IO paths timed against an ideal clock. Fmax headroom: a tighter clock (period_min ~1019 ps → ~1120 ps target) is the next PPA step.
 
 ## sky130hd
 
-**Status**: finishing
-**Last updated**: 2026-05-03 (commit `45b54bd1`)
+**Status**: finishing — 2026-11 toolchain: WS +0.40 ns on the 13 ns clock (period_min 12.6 ns), zero violations
+**Last updated**: 2026-11 toolchain upgrade
 
 ### Configuration
-- `CORE_UTILIZATION = 30` — lowest util across the three platforms; sky130hd macro-pin congestion is worst here
-- `SETUP_MOVE_SEQUENCE` removed 2026-06-04 (ODB-1200 fixed upstream)
-- Clock: `13 ns` (Fmax ~77 MHz)
+- `CORE_UTILIZATION = 30` — lowest util across the platforms; sky130hd macro-pin congestion is worst here
+- Clock: `13 ns`
 
 ### Decisions
 - **2026-05-03 `45b54bd1`**: closed timing in PR #114.  Util had to drop further than asap7/nangate45 to keep GP overflow under control on the macro-heavy floorplan.
 - **2026-06-04 toolchain upgrade**: removed SETUP_MOVE_SEQUENCE (ODB-1200 fixed). Closes clean: WNS +338.5 ps on the 13 ns clock, util 33.8%, 323582 cells.
+- **2026-11 toolchain upgrade**: passes unchanged — WS +0.40 ns at the 13 ns clock (period_min 12.6 ns), 319 293 logic cells (−1.3 %), zero violations. (Also restored the `## sky130hd` header lost in an earlier edit — this section had been orphaned inside gt2n.)
 
 ### Known issues / open questions
 - None.
-- **2026-11 toolchain upgrade**: passes unchanged — WS +0.40 ns at the 13 ns clock (period_min 12.6 ns), 319 293 logic cells (−1.3 %), zero violations. (Also restored the `## sky130hd` header lost in an earlier edit — this section had been orphaned inside gt2n.)
 
-## 2026-12-13 — asap7: −100 ps slack target met (`5b232d78`)
+## gt2n
 
-The −205 ps setup miss was register→output paths timed against an ideal clock. `pre_cts.tcl` now sources `io_latency_shift.tcl` + `io_latency_shift_ft.tcl` (`io_latency_shift clk [0.2 × period]`); clock unchanged at 1500 ps. NRP `_final`: setup WS **+84.3 ps** (TNS 0), hold WS **+14.4 ps** (TNS 0), Fmax 706.4 MHz (period_min 1416 ps, set/period_min 1.06), power 175.2 mW.
+**Status**: finishing — 2026-12-06 (`ac3508a0`, local, GRT-parasitics report): setup WS +431.2 ps, hold WS +2.9 ps, TNS 0/0 on the 1450 ps clock (Fmax 982 MHz), 0 DRC
+**Last updated**: 2026-12-06 (commit `ac3508a0`)
+
+### Configuration
+- `CORE_UTILIZATION = 87` (`PLACE_DENSITY = 0.94`) — much higher than the other platforms' 30-35%; unlike asap7/nangate45/sky130hd, gt2n handles this design's macro pin density well at high utilization. 40% was tried and performed far worse (timing-repair non-convergence, 3.3x cell-count blowup); 90% failed outright (GPL-0301, real GP utilization hit 103% against the 90% nominal target).
+- `MAX_ROUTING_LAYER = M11`, `MIN_CLK_ROUTING_LAYER = M4`
+- `TNS_END_PERCENT = 100`
+- `io.tcl` (`FOOTPRINT_TCL`)
+- `PRE_CTS_TCL = pre_cts.tcl` — `io_latency_shift` (base 0.2 × period); IO delays in `constraint.sdc` are plain `clk_io_pct * period`
+- Clock: `1450 ps`
+
+### Decisions
+- **2026-08-30 `369d583` (initial configuration)**: clock 1450 ps (Fmax 689.7 MHz); input delay set to `clk_io_pct * period` + 67 ps (357 ps vs 290 ps) to relieve hold at the IO boundary — the worst hold violations were on input-port feedthrough paths, not reg2reg (which closed clean). Replaced by `io_latency_shift` on 2026-12-06.
+- **2026-08-30 `369d583`**: initial gt2n port. Setup closes cleanly (WNS +2.38 ps, 0 violations). Hold has 15 residual violations (worst -9.83 ps, TNS -31.85 ps). `HOLD_SLACK_MARGIN` was evaluated as an alternative to the input-delay bump but any value large enough to help (e.g. 67) caused CTS-time repair to insert tens of thousands of hold buffers, congesting detailed placement to a hard failure (DPL-0036); smaller values (5, 10) avoided the crash but didn't reliably improve on the input-delay-only result.
+- **2026-12-05 (local, 2026-11 pin)**: full flow at 1450 ps finishes with 0 DRC. GRT-parasitics report (gt2n has no `_final_report`): setup WS +41.7 ps (Fmax 710 MHz), hold WS/TNS −10.05 ps. Detailed route peaked at 220 GB (16 threads), so gemmini-gt2n stays a local build (the 128Gi NRP pod OOM-killed).
+- **2026-12-06 (local, ac3508a0)**: the `+ 67` ps input-delay literal is gone; `pre_cts.tcl` opts in to `io_latency_shift` (base 0.2 × period). Measured: inputs 373.8–409.4 ps (1120 ports), outputs 373.8–409.6 ps (1632 ports). Closes at 1450 ps with 0 DRC; GRT report setup WS +431.2 ps, hold WS +2.9 ps, TNS 0/0, Fmax 982 MHz (was +41.7 / −10.05 ps, 710 MHz with the literal). The old hold violators were IO paths timed against an ideal clock. Fmax headroom: a tighter clock (period_min ~1019 ps → ~1120 ps target) is the next PPA step.
+
+### Known issues / open questions
+- No `_final_report` timing on gt2n (no OpenRCX rules); QoR is from the GRT-parasitics report.
+- Detailed route peaks ~220 GB (16 threads), so this stays a local build (128Gi NRP pod OOM-killed).

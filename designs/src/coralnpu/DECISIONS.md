@@ -45,58 +45,69 @@ See the per-platform QoR captured after this port lands.
 
 ## asap7
 
-**Status**: finishing
-**Last updated**: 2026-04-26 (commit `643ba623`)
+**Status**: finishing — 2026-12-13 (`5b232d78`): setup WS +41.3 ps, hold WS +46.9 ps on the 4780 ps clock (Fmax 211 MHz); meets the −100 ps target
+**Last updated**: 2026-12-13 (commit `5b232d78`)
 
 ### Configuration
 - `CORE_UTILIZATION = 40`
 - `PLACE_DENSITY_LB_ADDON = 0.20`
-- `MACRO_PLACE_HALO = "6 6"` — small halo since asap7 cells are physically tiny
-- Clock: `3000 ps` (Fmax ~333 MHz)
+- `RTLMP_MIN_CHANNEL_SIZE = "12 12"` — channel equivalent of the old 6×6 halo (small, since asap7 cells are physically tiny)
+- `SKIP_ANTENNA_REPAIR_POST_DRT = 1` — the post-DRT antenna-repair loop diverges on this design (39 h+ in `5_route`)
+- Clock: `4780 ps` (reg2reg floor × 1.10)
 
 ### Decisions
 - **2026-04-26 `643ba623`**: initial close.  Halo 6×6 chosen to keep std cells out of macro shadow but avoid wasting die area.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. Closes clean: WNS +123 ps on the 3000 ps clock, util 40.5%, 156858 logic cells, 2 macros. No change needed.
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)**: reaches `_final` with no knob changes. WS −1347 ps @ 3000 ps on the new TC corner (advisory per the BC→TC corner policy), period_min 4347 ps → re-derive clock ≈ 4.8 ns in the later asap7 constraints pass. 187 079 logic cells (+19 % vs 156 858) — corner-driven upsizing (TC libs are slower, synth/repair compensate with drive strength), not a flow regression.
+- **2026-11-06 `1f836c9a`**: `MACRO_PLACE_HALO "6 6"` migrated to `RTLMP_MIN_CHANNEL_SIZE "12 12"` (the pin deprecates RTLMP halos; halo x,y ≈ channel 2x,2y).
+- **2026-11-20 `c52b5a00`**: `SKIP_ANTENNA_REPAIR_POST_DRT = 1` — the post-DRT antenna-repair loop diverged (39 h+ inside `5_route`); see the CLAUDE.md antenna-repair divergence row.
+- **2026-12-13 — clock to 4780 ps for the −100 ps target (`5b232d78`).** 4780 ps is the reg2reg floor x 1.10. NRP `_final`: setup WS **+41.3 ps** (TNS 0), hold WS **+46.9 ps** (TNS 0), Fmax 211 MHz, power 14.4 mW. Meets the −100 ps target.
 
 ### Known issues / open questions
-- None.
-- **2026-12-13 — clock to 4780 ps for the −100 ps target (`5b232d78`).** 4780 ps is the reg2reg floor x 1.10. NRP `_final`: setup WS **+41.3 ps** (TNS 0), hold WS **+46.9 ps** (TNS 0), Fmax 211 MHz, power 14.4 mW. Meets the −100 ps target.
+- Post-DRT antenna repair is skipped (`SKIP_ANTENNA_REPAIR_POST_DRT`) to dodge the diverging loop; retry full repair on each pin bump.
 
 ## nangate45
 
-**Status**: finishing
-**Last updated**: 2026-04-26 (commit `643ba623`)
+**Status**: finishing — 2026-11 toolchain: WS −0.09 ns on the 9 ns clock (async reset-removal check, accepted), period_min 9.09 ns
+**Last updated**: 2026-11 toolchain upgrade
 
 ### Configuration
 - `CORE_UTILIZATION = 40`
 - `PLACE_DENSITY_LB_ADDON = 0.20`
-- `MACRO_PLACE_HALO = "40 40"` — much larger than asap7 because nangate45's cells are ~10× wider, so the equivalent stdcell-rows-of-clearance value scales up
-- Clock: `9 ns` (Fmax ~111 MHz)
+- `RTLMP_MIN_CHANNEL_SIZE = "80 80"` — channel equivalent of the old 40×40 halo; much larger than asap7 because nangate45's cells are ~10× wider, so the equivalent stdcell-rows-of-clearance value scales up
+- Clock: `9 ns`
 
 ### Decisions
 - **2026-04-26 `643ba623`**: halo bumped to 40×40 (vs asap7's 6×6) — same number of stdcell tracks of macro clearance, just expressed in micrometers at nangate45's pitch.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. Closes clean: WNS +998 ps on the 9 ns clock, util 40.3%, 140663 logic cells, 2 macros. No change needed.
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)**: reaches `_final` with no knob changes. WS −0.09 ns @ 9 ns, same async reset-removal check path as the sky130hd 2026-06 precedent below (accepted; fixing it would be a constraint change). period_min 9.09 ns. 149 845 logic cells (+6.5 % vs 140 663) — **flagged** (above the ~5 % guideline) but accepted: growth is in timing-repair buffering, no knob recovered it without hurting timing.
+- **2026-11-06 `1f836c9a`**: `MACRO_PLACE_HALO "40 40"` migrated to `RTLMP_MIN_CHANNEL_SIZE "80 80"` (halo x,y ≈ channel 2x,2y).
 
 ### Known issues / open questions
-- None.
+- Setup WS −0.09 ns on an async reset-removal check (accepted; fixing it would be a constraint change).
+- Logic cells +6.5 % since the 2026-11 upgrade (timing-repair buffering), flagged but accepted.
 
 ## sky130hd
 
-**Status**: finishing on the 2026-11 pin (closed 2026-11-16 after a 4-round GRT-0116 ladder)
-**Last updated**: 2026-11-16
+**Status**: finishing — 2026-12-09 (`9e714af3`): setup WS +0.06 ns, hold WS +0.29 ns on the 31.5 ns clock (period_min 31.44 ns, 31.8 MHz)
+**Last updated**: 2026-12-09 (commit `9e714af3`)
 
 ### Configuration
 - `CORE_UTILIZATION = 20` — much lower than asap7/nangate45; sky130hd's coarse pitches plus this design's macro count create heavy local-density hot spots
 - `PLACE_DENSITY = 0.15` — explicit (not addon)
-- `MACRO_PLACE_HALO = "30 30"`
-- Clock: `30 ns` (Fmax ~33 MHz)
+- `GLOBAL_PLACEMENT_ARGS = "-routability_max_inflation_ratio 4 -routability_inflation_ratio_coef 5 -routability_max_density 0.6"` — spreads the macro-pinched logic band (GRT-0116 ladder, 2026-11)
+- `CELL_PAD_IN_SITES_GLOBAL_PLACEMENT = 3`, `CELL_PAD_IN_SITES_DETAIL_PLACEMENT = 1` — relieve met1/met2 pin-access crowding
+- `ROUTING_LAYER_ADJUSTMENT = 0.4` — pushes routing demand up off met1/met2
+- No macro halo / channel knob (RTLMP defaults)
+- `PRE_CTS_TCL = pre_cts.tcl` — sources `io_latency_shift.tcl` (base 0.2 × period, `io_aresetn` excluded)
+- Clock: `31.5 ns`
 
 ### Decisions
 - **2026-04-26 `6d6f2dc2`**: util dropped to 20%, density set explicitly to 0.15 to relieve sky130hd routing congestion on this macro-heavy NPU.
 - **2026-06-04 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)**: reaches `_final`; 148 566 logic cells (−1.2 % vs baseline 150 363), util 23.1 %. Reported WNS +507 → −269 ps on the 30 ns clock — that is −0.9 % of the clock period (achievable Fmax change ~2.3 %, within tolerance) and the worst path is a **reset-removal check** (`csr/resetReg → mcycle[59]`), not a functional setup path. Accepted as-is; no SDC/RTL change (recovering it would require a reset-removal false-path = constraint change).
 
+- **2026-11-15 `4b60cf51`**: clock relaxed 30 → 31.5 ns (5 %) as a first single-variable GRT-0116 attempt — less timing pressure, less repair buffering, less wire demand.
+- **2026-11-15 `1de163e5`**: dropped `RTLMP_MIN_CHANNEL_SIZE "60 60"` (the 2026-11-06 migration of `MACRO_PLACE_HALO "30 30"`), believed a no-op on that ORFS pin; no halo/channel knob since.
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68): does NOT
   validate — deferred.** The new GRT reports GRT-0116 congestion on ~28.7k scattered
   capacity:0/usage:1 gcells (IO/macro-pin nets crossing fully-blocked met1/met2 gcells) that
@@ -123,9 +134,6 @@ See the per-platform QoR captured after this port lands.
   overall usage = **pin-access crowding**; padding + layer-adjustment are the levers, not
   utilization or inflation alone.
 
-### Known issues / open questions
-- Reported WNS marginally negative (−269 ps, a reset-removal check ≈ −0.9 % of period) after the 2026-06 upgrade; design routes and reaches 6_final with area unchanged.
-
 - **2026-12-09 — sky130hd: IO ports timed against the measured clock latency.** The
   2026-12-08 rebuild (NRP, `688b4347`) reached `_final` with setup WS **−2.53 ns** / TNS
   −683 ns at 31.5 ns; every violator is register → output (worst `io_debug_rb_inst_*`), and
@@ -139,3 +147,6 @@ See the per-platform QoR captured after this port lands.
   reg2reg (`fetch/instructionBuffer` deqPtr → `csr/minstret`). Measured shift:
   `IO_LATENCY_SHIFT clock io_aclk base 6.3: input capture 497 ports, 6.213..7.387; output
   launch 1781 ports, 6.077..6.527` (ns; per-port values in `4_cts.sdc`).
+
+### Known issues / open questions
+- No guardband at 31.5 ns (set/period_min ≈ 1.002).

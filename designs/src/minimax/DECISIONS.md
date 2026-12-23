@@ -20,8 +20,20 @@ A small RISC-V core (~10–20k stdcells, no macros).  Used as a real-RTL smoke t
 
 ## asap7
 
+**Status**: finishing — 2026-12-18 (`88f02be2`): setup WS −15.0 ps, hold WS +50.5 ps on the 1140 ps clock (period_min 1155 ps, 866 MHz); meets the −100 ps slack target
+**Last updated**: 2026-12-18 (commit `88f02be2`)
 
-- **bazeltuner sweep — null result, baseline kept (2026-11-19)**: a
+### Configuration
+- `CORE_UTILIZATION = 65` — packs std cells tight; design fits at higher util than typical for asap7
+- `PLACE_DENSITY = 0.7`
+- `CORE_ASPECT_RATIO = 1.0`, `CORE_MARGIN = 4`
+- Clock: `1140 ps` (TC period_min 1034 ps × 1.10)
+
+### Decisions
+- **2026-05-01 `49c7aee5`**: clock relaxed from 400 ps → 900 ps in PR #108.  Old 400 ps was ~50% of the design's actual capability; period_min after FP was ~750 ps and the resizer chased 2000+ violators on every build.  900 ps (vs naive 800 ps) chosen because synthesis becomes less aggressive at relaxed targets, drifting period_min upward — 900 ps is the first round number that closes cleanly.
+- **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. WNS +4.8 → −1.49 ps on the 900 ps clock (achievable-period +0.7%, i.e. Fmax change <1% — within the ~5% tolerance); 16799 logic cells, util 66.3%. The new resizer leaves a single endpoint ~1.5 ps short; not re-tuned since clawing it back via lower util would cost more die area than the sub-1% Fmax gain is worth. No SDC/RTL change.
+- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: finishes at TC; 17628 logic cells (+4.9% vs 16799 -- borderline, the resizer works harder at the slow corner). period_min 1034 ps (Fmax 967 MHz), WNS -134 ps vs the BC-era 900 ps SDC -- advisory; constraint re-derivation at TC pending.
+- **2026-11-19 bazeltuner sweep — null result, baseline kept**: a
   12-trial CLK(650–1050)×UTIL(50–80)×DENSITY(0.60–0.82) campaign landed
   every trial within 2.5 % of the same fmax; the best (750/50/0.66,
   verified at final) and the committed baseline (900/65/0.70) are
@@ -32,77 +44,63 @@ A small RISC-V core (~10–20k stdcells, no macros).  Used as a real-RTL smoke t
   below the real floor (final WS −134 ps on the 2026-11 pin); a clean
   close would need the clock retargeted to ~1140 ps (period_min × 1.10)
   — left for the PPA pass since timing gates are advisory this upgrade.
-
-**Status**: finishing
-**Last updated**: 2026-05-01 (commit `49c7aee5`)
-
-### Configuration
-- `CORE_UTILIZATION = 65` — packs std cells tight; design fits at higher util than typical for asap7
-- `PLACE_DENSITY = 0.7`
-- `CORE_ASPECT_RATIO = 1.0`, `CORE_MARGIN = 4`
-- Clock: `900 ps` (Fmax ~1.11 GHz, WNS +4.8 ps)
-
-### Decisions
-- **2026-05-01 `49c7aee5`**: clock relaxed from 400 ps → 900 ps in PR #108.  Old 400 ps was ~50% of the design's actual capability; period_min after FP was ~750 ps and the resizer chased 2000+ violators on every build.  900 ps (vs naive 800 ps) chosen because synthesis becomes less aggressive at relaxed targets, drifting period_min upward — 900 ps is the first round number that closes cleanly.
-- **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. WNS +4.8 → −1.49 ps on the 900 ps clock (achievable-period +0.7%, i.e. Fmax change <1% — within the ~5% tolerance); 16799 logic cells, util 66.3%. The new resizer leaves a single endpoint ~1.5 ps short; not re-tuned since clawing it back via lower util would cost more die area than the sub-1% Fmax gain is worth. No SDC/RTL change.
+- **2026-12-18 `88f02be2` — clock 900 -> 1140 ps for the -100 ps target.** 1140 ps = TC period_min (1034 ps) x 1.10. Local `_final`: setup WS **-15.0 ps** (TNS -1.17 ns), hold WS **+50.5 ps**, period_min 1155 ps (866 MHz; synthesis eases off at the relaxed target, as the 2026-05 note predicted), 16,523 logic cells, 0 slew/cap violations.
 
 ### Known issues / open questions
-- WNS marginally negative (−1.5 ps) post-upgrade; within Fmax tolerance, design routes and reaches 6_final.
-- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: finishes at TC; 17628 logic cells (+4.9% vs 16799 -- borderline, the resizer works harder at the slow corner). period_min 1034 ps (Fmax 967 MHz), WNS -134 ps vs the BC-era 900 ps SDC -- advisory; constraint re-derivation at TC pending.
-- **2026-12-18 — clock 900 -> 1140 ps for the -100 ps target.** 1140 ps = TC period_min (1034 ps) x 1.10. Local `_final`: setup WS **-15.0 ps** (TNS -1.17 ns), hold WS **+50.5 ps**, period_min 1155 ps (866 MHz; synthesis eases off at the relaxed target, as the 2026-05 note predicted), 16,523 logic cells, 0 slew/cap violations.
+- None.
 
 
 ## nangate45
 
-**Status**: finishing
-**Last updated**: 2026-05-01 (commit `49c7aee5`)
+**Status**: finishing — 2026-11 toolchain: WNS +0.01 ns on the 1.6 ns clock (period_min 1.59 ns); logic cells +12.3 % from yosys 0.68 mapping (flagged)
+**Last updated**: 2026-11 toolchain upgrade
 
 ### Configuration
 - `CORE_UTILIZATION = 60`
 - `PLACE_DENSITY = 0.7`
 - `CORE_ASPECT_RATIO = 1.0`, `CORE_MARGIN = 6`
-- Clock: `1.6 ns` (Fmax ~629 MHz, WNS +9.9 ps)
+- Clock: `1.6 ns`
 
 ### Decisions
 - **2026-05-01 `49c7aee5`**: clock relaxed from 0.8 ns → 1.6 ns in PR #108.  Same shape as asap7 — original constraint was ~50% of achievable Fmax.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. WNS +9.9 → −1.51 ps on the 1.6 ns clock (achievable-period +0.07%, Fmax change <1% — within tolerance); 13795 logic cells, util 62.5%. Single endpoint ~1.5 ps short; not re-tuned (same rationale as asap7). No SDC/RTL change.
+- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: finishes, timing flat (WNS +0.01 ns, period_min 1.59 ns) but **15487 logic cells, +12.3% vs 13795 -- FLAGGED**. Growth is synthesis-side (15372 cells already at 1_synth), i.e. yosys/abc 0.68 mapping, same class as the yosys-0.64 vortex growth; post-synth stages add <1%. Not knob-chased on this small design; watch whether it is systematic across nangate45 as the validation ladder climbs.
 
 ### Known issues / open questions
-- None.
-- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: finishes, timing flat (WNS +0.01 ns, period_min 1.59 ns) but **15487 logic cells, +12.3% vs 13795 -- FLAGGED**. Growth is synthesis-side (15372 cells already at 1_synth), i.e. yosys/abc 0.68 mapping, same class as the yosys-0.64 vortex growth; post-synth stages add <1%. Not knob-chased on this small design; watch whether it is systematic across nangate45 as the validation ladder climbs.
+- Logic-cell count +12.3 % (15487 vs 13795) from yosys/abc 0.68 synthesis mapping since the 2026-11 upgrade; not knob-chased.
 
 
 ## sky130hd
 
-**Status**: finishing
-**Last updated**: 2026-05-01 (commit `49c7aee5`)
+**Status**: finishing — 2026-11 toolchain: WNS −0.01 ns on the 8 ns clock (period_min 8.01 ns, Fmax 125 MHz)
+**Last updated**: 2026-11 toolchain upgrade
 
 ### Configuration
 - `CORE_UTILIZATION = 40`
 - `PLACE_DENSITY = 0.6`
 - `CORE_ASPECT_RATIO = 1.0`, `CORE_MARGIN = 12`
-- Clock: `8 ns` (Fmax ~130 MHz, WNS +310 ps)
+- Clock: `8 ns`
 
 ### Decisions
 - **2026-05-01 `49c7aee5`**: clock relaxed from 4 ns → 8 ns in PR #108.  sky130hd's coarse pitches and slower std cells push period_min above the original target by ~2×.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. WNS +310 → +263 ps on the 8 ns clock (still comfortably positive; achievable-period change <1%); 6760 logic cells, util 46.5%. No change needed.
+- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean, 6915 logic cells (+2.3%), WNS -0.01 ns (the known marginal single endpoint), period_min 8.01 ns (Fmax 125 MHz).
 
 ### Known issues / open questions
 - None.
-- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean, 6915 logic cells (+2.3%), WNS -0.01 ns (the known marginal single endpoint), period_min 8.01 ns (Fmax 125 MHz).
 
 
 ## gt2n
 
 **Status**: finishing
-**Last updated**: 2026-08-13
+**Last updated**: 2026-08-17 (commit `934f62f7`)
 
 ### Configuration
 - `CORE_UTILIZATION = 60`, `PLACE_DENSITY = 0.7`
 - `CORE_ASPECT_RATIO = 1.0`, `CORE_MARGIN = 4`
 - `MAX_ROUTING_LAYER = M11`, `MIN_CLK_ROUTING_LAYER = M4`
 - `TNS_END_PERCENT = 100`
-- Fmax: `1.28 GHz` (780 ps clock period)
+- Clock: `780 ps` (Fmax 1.28 GHz)
 
 ### Decisions
 - Reaches `_final` with 0 DRC violations.

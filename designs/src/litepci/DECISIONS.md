@@ -1,4 +1,4 @@
-# litepci — design decisions
+# litepci Design Decisions
 
 litepci is the [enjoy-digital/litepcie](https://github.com/enjoy-digital/litepcie)
 LitePCIe controller (TLP + DMA + MSI + Wishbone), generated from
@@ -174,7 +174,73 @@ silently reverted PR #143's entire litepci real-FakeRAM + SDC work back
 to mocked memories.  The current state restores #143's logic while
 keeping the post-#143 wd_in-fixed SRAM macros and the `phy/` relocation.
 
-### asap7 — measured (real FakeRAM, wd_in-fixed, util 75)
+### nangate45 / sky130hd — NOT rebuilt; needs reconciliation
+
+These were **not** re-verified in the real-FakeRAM restore.  Their
+`constraint.sdc` and `BUILD.bazel` are still the regressed (`24bbf831`)
+mocked-memory versions, and their SRAM macros were renamed
+(`fakeram45_*` / `fakeram130_*`) by the wd_in-fix reorg so the patcher's
+`fakeram_1rw1r_<W>w<D>d_sram` cell names will not resolve until
+reconciled (rename the macros back, or teach `inline_fakeram.py` /
+`fakeram_<plat>.cfg` the platform-prefixed names).  Until then only
+asap7 carries the real-FakeRAM build.
+
+## 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)
+
+The **CTS-0122 fix is now in the OpenROAD pin** (the local patch was dropped), so the
+clock tree is built normally — the ~2.2/9.3 ns structural CTS skew that dominated litepci
+is gone. **asap7** now closes with a real clock tree: WNS −883 → **+944 ps** (cells +29.7 %,
+the cost of a proper clock + repair vs the prior skew-broken state); both ODB-1200
+workarounds (`SETUP_MOVE_SEQUENCE`, `SKIP_INCREMENTAL_REPAIR`) **removed** — the resizer bug
+is fixed. **nangate45**: both removed, reaches `_final` (its WNS is still dominated by the
+pre-existing forwarded-clock SDC quirk — Fmax≈0, unchanged from baseline; not a regression).
+
+## 2026-07 re-validation (bazel-orfs 6c1bbca / OpenROAD b65c274c) — `SKIP_INCREMENTAL_REPAIR` re-added on asap7 + nangate45
+
+Two new-tools issues surfaced (both k8s-verified fixes):
+
+1. **New-resizer `repair_timing` non-convergence → `SKIP_INCREMENTAL_REPAIR = 1` re-added on
+   asap7 *and* nangate45.** The 553c1c3 upgrade above removed the skip (ODB-1200 was fixed in
+   299f3015). But the b65c274c resizer's post-GRT `repair_timing` **does not converge** on
+   litepci's forwarded-clock reg2reg feedthrough: the worst reg2reg path is the LiteX `user_clk`
+   off-chip forward (WNS ≈ −898 ps), which is structural (io-feedthrough, not silicon) and
+   unrepairable. The pass keeps buffering (~1450 iters/hr, TNS decaying asymptotically) and never
+   terminates (killed at ~2 h / iter ~2200 with TNS still hugely negative). With the skip, both
+   platforms reach `_final`. NOTE: the asap7 arg had long been *described* in a BUILD.bazel
+   comment ("Skip the whole post-GRT repair block") but the argument was never actually set, so
+   the flow had been running the (now non-converging) repair the whole time — now set for real.
+   Result **asap7 PASS**: 71 328 logic cells (−26.6 % — the omitted repair no longer sprays
+   buffers), WNS **+927 ps** (reg2reg met, setup TNS = 0; the +slack is the io-feedthrough),
+   Fmax 0.374 GHz.
+
+## Bug workarounds in the real-FakeRAM build
+
+| Knob | Reason |
+|------|--------|
+| ~~`SETUP_MOVE_SEQUENCE` / `SKIP_INCREMENTAL_REPAIR`~~ | ODB-1200 fixed in OpenROAD 299f3015. Removed on asap7 + nangate45; sky130hd keeps `SETUP_MOVE_SEQUENCE` (split_load-drop) for repair convergence only — see the upgrade section above. |
+
+Note `SKIP_INCREMENTAL_REPAIR = 1` also disables post-GRT hold repair.
+That is *not* the cause of the asap7 hold story above — a ~2.2 ns
+structural CTS skew is far beyond what data-side hold buffering could
+absorb anyway — but it does mean the ~11 k count is fully unrepaired.
+
+## `GDS_ALLOW_EMPTY`
+
+`hightide_design()` defaults to `fakeram.*`. Each platform extends that to
+`fakeram.*|pcie_us` so OpenROAD doesn't insist on a GDS body for the PCIe
+hard-IP blackbox.
+
+## asap7
+
+**Status**: finishing, within the −100 ps target (2026-12-13, `5b232d78`: setup WS +1547 ps, hold WS −27.4 ps).
+
+### Configuration
+
+- `VERILOG_DEFINES` `-D USE_ASAP7_CELLS`, `CORE_UTILIZATION` 75, `PLACE_DENSITY` 0.80, `RTLMP_MIN_CHANNEL_SIZE` `10 10`, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SKIP_INCREMENTAL_REPAIR` 1; `PRE_CTS_TCL` `pre_cts.tcl`. Clock 3600 ps on `pcie_us/user_clk`.
+
+### Decisions
+
+#### Real-FakeRAM restore — measured (real FakeRAM, wd_in-fixed, util 75)
 
 | Metric | Value |
 |--------|------:|
@@ -216,18 +282,7 @@ this fixed RTL.  Closing hold would require modifying the RTL (a clock
 buffer/tree the SoC integrator would normally add), which the benchmark
 charter forbids.
 
-### nangate45 / sky130hd — NOT rebuilt; needs reconciliation
-
-These were **not** re-verified in the real-FakeRAM restore.  Their
-`constraint.sdc` and `BUILD.bazel` are still the regressed (`24bbf831`)
-mocked-memory versions, and their SRAM macros were renamed
-(`fakeram45_*` / `fakeram130_*`) by the wd_in-fix reorg so the patcher's
-`fakeram_1rw1r_<W>w<D>d_sram` cell names will not resolve until
-reconciled (rename the macros back, or teach `inline_fakeram.py` /
-`fakeram_<plat>.cfg` the platform-prefixed names).  Until then only
-asap7 carries the real-FakeRAM build.
-
-### Knob summary (asap7)
+##### Knob summary (asap7)
 
 | Platform  | CORE_UTILIZATION | PLACE_DENSITY | MACRO_PLACE_HALO |
 |-----------|------------------|---------------|------------------|
@@ -236,41 +291,29 @@ asap7 carries the real-FakeRAM build.
 util 75 is the measured best PPA point; the hold limit is structural and
 util-independent, so there is no benefit to trading area for a lower util.
 
-## 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64)
+#### 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
 
-The **CTS-0122 fix is now in the OpenROAD pin** (the local patch was dropped), so the
-clock tree is built normally — the ~2.2/9.3 ns structural CTS skew that dominated litepci
-is gone. **asap7** now closes with a real clock tree: WNS −883 → **+944 ps** (cells +29.7 %,
-the cost of a proper clock + repair vs the prior skew-broken state); both ODB-1200
-workarounds (`SETUP_MOVE_SEQUENCE`, `SKIP_INCREMENTAL_REPAIR`) **removed** — the resizer bug
-is fixed. **nangate45**: both removed, reaches `_final` (its WNS is still dominated by the
-pre-existing forwarded-clock SDC quirk — Fmax≈0, unchanged from baseline; not a regression).
-**sky130hd**: **flagged — does not route on the new tools.** It is the hardest of the three
-ports (1000×1000 `pcie_us` + 20 large FakeRAMs on sky130's coarse pitch). The new OpenROAD
-299f3015 global router cannot resolve its congestion: at util 30 GRT loops its 30 congestion
-iterations indefinitely (~23 h CPU, no convergence); dropping util 30→24 instead hard-fails
-with **GRT-0116** after the iteration budget. `SETUP_MOVE_SEQUENCE` (split_load-drop) +
-`SKIP_INCREMENTAL_REPAIR` are kept but the blocker is GRT routability, not repair. Recovering
-this needs dedicated congestion work (macro re-floorplan, routing-layer adjustment, or a
-larger die) beyond the upgrade's flow-knob scope. asap7 + nangate45 litepci both pass.
+- **asap7 PASS** (TC corner now, timing advisory): WS +1097 ps at the 3600 ps clock (io-feedthrough-dominated as always; reg2reg met, TNS 0), 71 916 logic cells (+0.8 % vs 71 328), zero violations. `SKIP_INCREMENTAL_REPAIR` kept (forwarded-clock path remains structural).
 
-## 2026-07 re-validation (bazel-orfs 6c1bbca / OpenROAD b65c274c) — `SKIP_INCREMENTAL_REPAIR` re-added; nangate45 synth fixed
+#### 2026-12-13 — asap7: input hold fixed with the IO latency helper (`5b232d78`)
 
-Two new-tools issues surfaced (both k8s-verified fixes):
+The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` now sources `io_latency_shift.tcl` + `io_latency_shift_ft.tcl` (`io_latency_shift sys_clk [0.2 × period] {pcie_clk_p pcie_clk_n}`). NRP `_final`: setup WS **+1547 ps** (TNS 0), hold WS **−27.4 ps** (TNS −121 ps), Fmax 487.1 MHz, power 48.1 mW. Within the −100 ps target.
 
-1. **New-resizer `repair_timing` non-convergence → `SKIP_INCREMENTAL_REPAIR = 1` re-added on
-   asap7 *and* nangate45.** The 553c1c3 upgrade above removed the skip (ODB-1200 was fixed in
-   299f3015). But the b65c274c resizer's post-GRT `repair_timing` **does not converge** on
-   litepci's forwarded-clock reg2reg feedthrough: the worst reg2reg path is the LiteX `user_clk`
-   off-chip forward (WNS ≈ −898 ps), which is structural (io-feedthrough, not silicon) and
-   unrepairable. The pass keeps buffering (~1450 iters/hr, TNS decaying asymptotically) and never
-   terminates (killed at ~2 h / iter ~2200 with TNS still hugely negative). With the skip, both
-   platforms reach `_final`. NOTE: the asap7 arg had long been *described* in a BUILD.bazel
-   comment ("Skip the whole post-GRT repair block") but the argument was never actually set, so
-   the flow had been running the (now non-converging) repair the whole time — now set for real.
-   Result **asap7 PASS**: 71 328 logic cells (−26.6 % — the omitted repair no longer sprays
-   buffers), WNS **+927 ps** (reg2reg met, setup TNS = 0; the +slack is the io-feedthrough),
-   Fmax 0.374 GHz.
+### Known issues / open questions
+
+- None.
+
+## nangate45
+
+**Status**: finishing at the relaxed 10 ns probe clock (2026-11: WS +5.87 ns, zero violations); clock not yet tightened to `period_min × 1.10`.
+
+### Configuration
+
+- `VERILOG_DEFINES` `-D USE_NANGATE45_CELLS`, `CORE_UTILIZATION` 60, `PLACE_DENSITY` 0.70, `RTLMP_MIN_CHANNEL_SIZE` `30 30`, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SKIP_INCREMENTAL_REPAIR` 1. Clock 10 ns on `pcie_us/user_clk`.
+
+### Decisions
+
+#### 2026-07 re-validation (bazel-orfs 6c1bbca / OpenROAD b65c274c) — nangate45 synth fixed
 
 2. **nangate45 synth was build-broken by an SDC clock-period sed poisoning → `constraint.sdc`
    comment reworded.** ORFS derives the ABC target clock period by grepping the SDC with a naive
@@ -285,10 +328,42 @@ Two new-tools issues surfaced (both k8s-verified fixes):
    huge +slack is not meaningful; tighten to `period_min × 1.10` from a routed measurement to get
    a real Fmax.
 
+#### 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
+
+- **nangate45 PASS**: WS +5.87 ns at the relaxed 10 ns probe clock (vs +4.27 ns), **61 140 logic cells (−11.3 % vs 68 910 — a real synth-side improvement from yosys/abc 0.68 + slang; opposite sign to the minimax-n45 +12.3 % growth, so the new synth is a mixed bag per-design)**, zero violations. The `period_min × 1.10` tightening follow-up from 2026-07 still stands.
+
+### Known issues / open questions
+
+- Runs at the relaxed 10 ns probe clock (never tightened; the large positive slack is not a
+  meaningful Fmax). Open: tighten to `period_min × 1.10` from a routed measurement.
+
+## sky130hd
+
+**Status**: not finishing — the 2026-12-18 hand macro floorplan (`e63f8e55`) fails the route stage with GRT-0116; last `_final` was 2026-12-13 (`5b232d78`) on the CORE_UTILIZATION 24 die.
+
+### Configuration
+
+- `HOLD_SLACK_MARGIN` 0.4, `VERILOG_DEFINES` `-D USE_SKY130HD_CELLS`, `DIE_AREA` `0 0 7061.04 5059.2`, `CORE_AREA` `5.52 5.44 7055.52 5053.76`, `PLACE_DENSITY` 0.40, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `SKIP_INCREMENTAL_REPAIR` 1, `CTS_BUF_DISTANCE` 60, `SKIP_ANTENNA_REPAIR_POST_DRT` 1; `PRE_CTS_TCL` `pre_cts.tcl`, `MACRO_PLACEMENT_TCL` `macros.tcl`, `POST_MACRO_PLACE_TCL` `post_macro_place.tcl`. Clock 20 ns on `pcie_us/user_clk`.
+
+### Decisions
+
+#### 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64) — does not route
+
+**sky130hd**: **flagged — does not route on the new tools.** It is the hardest of the three
+ports (1000×1000 `pcie_us` + 20 large FakeRAMs on sky130's coarse pitch). The new OpenROAD
+299f3015 global router cannot resolve its congestion: at util 30 GRT loops its 30 congestion
+iterations indefinitely (~23 h CPU, no convergence); dropping util 30→24 instead hard-fails
+with **GRT-0116** after the iteration budget. `SETUP_MOVE_SEQUENCE` (split_load-drop) +
+`SKIP_INCREMENTAL_REPAIR` are kept but the blocker is GRT routability, not repair. Recovering
+this needs dedicated congestion work (macro re-floorplan, routing-layer adjustment, or a
+larger die) beyond the upgrade's flow-knob scope. asap7 + nangate45 litepci both pass.
+
+#### 2026-07 re-validation (bazel-orfs 6c1bbca / OpenROAD b65c274c)
+
 **sky130hd**: still **flagged — does not route** (GRT congestion, unchanged from the 553c1c3
 section above; its stage ODBs also bust the Cloudflare cache cap). asap7 + nangate45 pass.
 
-### 2026-09: sky130hd clock-period parser regression
+#### 2026-09: sky130hd clock-period parser regression
 
 The sky130hd SDC placed a historical reference-clock example before the real 20 ns
 clock-period assignment. The extraction expression in the pinned ORFS revision therefore
@@ -298,31 +373,11 @@ The real assignment now precedes the historical note, and the note no longer con
 parser's conflicting token. This restores synthesis startup only; the later sky130hd GRT
 congestion tracked in [HighTide#204](https://github.com/VLSIDA/HighTide/issues/204) is unchanged.
 
-## Bug workarounds in the real-FakeRAM build
+#### 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
 
-| Knob | Reason |
-|------|--------|
-| ~~`SETUP_MOVE_SEQUENCE` / `SKIP_INCREMENTAL_REPAIR`~~ | ODB-1200 fixed in OpenROAD 299f3015. Removed on asap7 + nangate45; sky130hd keeps `SETUP_MOVE_SEQUENCE` (split_load-drop) for repair convergence only — see the upgrade section above. |
-
-Note `SKIP_INCREMENTAL_REPAIR = 1` also disables post-GRT hold repair.
-That is *not* the cause of the asap7 hold story above — a ~2.2 ns
-structural CTS skew is far beyond what data-side hold buffering could
-absorb anyway — but it does mean the ~11 k count is fully unrepaired.
-
-## `GDS_ALLOW_EMPTY`
-
-`hightide_design()` defaults to `fakeram.*`. Each platform extends that to
-`fakeram.*|pcie_us` so OpenROAD doesn't insist on a GDS body for the PCIe
-hard-IP blackbox.
-
-## 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
-
-- **asap7 PASS** (TC corner now, timing advisory): WS +1097 ps at the 3600 ps clock (io-feedthrough-dominated as always; reg2reg met, TNS 0), 71 916 logic cells (+0.8 % vs 71 328), zero violations. `SKIP_INCREMENTAL_REPAIR` kept (forwarded-clock path remains structural).
-- **nangate45 PASS**: WS +5.87 ns at the relaxed 10 ns probe clock (vs +4.27 ns), **61 140 logic cells (−11.3 % vs 68 910 — a real synth-side improvement from yosys/abc 0.68 + slang; opposite sign to the minimax-n45 +12.3 % growth, so the new synth is a mixed bag per-design)**, zero violations. The `period_min × 1.10` tightening follow-up from 2026-07 still stands.
 - sky130hd remains non-finishing (GRT congestion, pre-existing) — not retried this rung.
 
-
-## 2026-11 toolchain upgrade — sky130hd finishes for the first time (2026-11-19)
+#### 2026-11-19 — sky130hd finishes for the first time (2026-11 toolchain upgrade)
 
 - **sky130hd reaches `_final` on the 2026-11 pin** (OpenROAD 687848dd, NRP
   k8s, config `10f3a0c`): the GRT congestion that blocked every close since
@@ -335,7 +390,7 @@ hard-IP blackbox.
   suspected driver — follow up in the PPA pass with the probe-clock and
   `create_generated_clock` treatment that fixed nangate45).
 
-## 2026-12-09 — sky130hd: IO ports timed against the measured clock latency
+#### 2026-12-09 — sky130hd: IO ports timed against the measured clock latency
 
 - The 2026-11-19 finish failed setup only on register -> output paths
   (worst `u_storage_20` fakeram -> `mmap_slave_axi_lite_arready`, WS
@@ -381,15 +436,11 @@ hard-IP blackbox.
   the −0.38 ns hold is in the accepted band. Moving on; the clock can
   tighten toward period_min × 1.10 (≈15.2 ns) in the PPA pass.
 
-## 2026-12-13 — asap7: input hold fixed with the IO latency helper (`5b232d78`)
-
-The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` now sources `io_latency_shift.tcl` + `io_latency_shift_ft.tcl` (`io_latency_shift sys_clk [0.2 × period] {pcie_clk_p pcie_clk_n}`). NRP `_final`: setup WS **+1547 ps** (TNS 0), hold WS **−27.4 ps** (TNS −121 ps), Fmax 487.1 MHz, power 48.1 mW. Within the −100 ps target.
-
-## 2026-12-13 — sky130hd: hold margin for the −100 ps target (`5b232d78`)
+#### 2026-12-13 — sky130hd: hold margin for the −100 ps target (`5b232d78`)
 
 The previous `_final` closed setup but ended at hold −0.38 ns (TNS −9.99 ns). `HOLD_SLACK_MARGIN 0.4` (ns). NRP `_final`: setup WS **+6.01 ns** (TNS 0), hold WS **−16.6 ps** (one endpoint, TNS −16.6 ps), Fmax 71.5 MHz, power 209.5 mW. Within the −100 ps target.
 
-## 2026-12-18 — sky130hd: hand macro floorplan, die 95 -> 35.7 mm²
+#### 2026-12-18 — sky130hd: hand macro floorplan, die 95 -> 35.7 mm²
 
 `CORE_UTILIZATION 24` sized a 9737 µm square die (94.8 mm²) for 22.2 mm² of
 macros and 2.0 mm² of std cells; RTLMP piled the macros into one corner band
@@ -412,3 +463,10 @@ and gets the same result as the local `_grt` (21217 congested gcells, max overfl
 3-4 per gcell on met1/met2, usage 17.5 %). The local `_grt` stage had accepted that
 result; the route stage does not. The overflow is local, so the floorplan needs
 wider channels or keepouts where it occurs. Not yet retuned.
+
+### Known issues / open questions
+
+- The 2026-12-18 hand macro floorplan (`e63f8e55`) fails the route stage with GRT-0116
+  (21217 congested gcells, local overflow 3–4 per gcell on met1/met2). Open: widen channels /
+  add keepouts where the overflow sits, or revert to the last finishing config
+  (`5b232d78`, CORE_UTILIZATION 24) before the next release.

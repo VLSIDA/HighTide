@@ -10,61 +10,63 @@ The three RTL files are no longer a git submodule + checked-in vendored copy. Th
 
 ## asap7
 
-**Status**: finishing
-**Last updated**: 2026-05-01 (commit `6511fb56`)
+**Status**: finishing — 2026-11 toolchain: period_min 735.56 ps on the 700 ps clock (WNS −35.56 ps, an output path squeezed by `clk_io_pct 0.8`); `clk_io_pct` restored to 0.2 on 2026-12-23 (`a453a5a0`), post-fix QoR not yet recorded
+**Last updated**: 2026-12-23 (commit `a453a5a0`)
 
 ### Configuration
 - `CORE_UTILIZATION = 55` — std-cell-only, fits comfortably tight
 - `TNS_END_PERCENT = 100` — repair every violator (small design, cheap to fix all)
-- Clock: `700 ps` (Fmax ~1.43 GHz)
+- Clock: `700 ps` (IO delays at clk_io_pct 0.2 of the period)
 
 ### Decisions
 - **2026-05-01 `6511fb56`**: clock relaxed from 200 ps → 700 ps in PR #109 to match achievable Fmax — at the prior aggressive target the resizer inserted dozens of buffers chasing an unreachable bound.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. QoR essentially unchanged (WNS 12.38 → 13.22 ps, Fmax 1.45 → 1.46 GHz, 154 cells). No workarounds; no changes needed.
-
-### Known issues / open questions
-- None.
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean to GDS at the new TC corner. period_min 735.56 ps (Fmax 1.36 GHz), 159 logic cells. WNS -35.56 ps against the BC-era SDC -- advisory only; asap7 clock constraints get re-derived at TC after the upgrade settles.
 - **2026-12-23 `a453a5a0` (2027Q1 upgrade branch)**: `clk_io_pct` 0.8 -> 0.2. `76d19b21` (2026-04-08, PR #44) had raised it to 0.8 "to account for clock tree insertion delay", which runs the wrong way: a larger IO delay leaves less of the period. `6511fb56` relaxed the clock to 700 ps without restoring it, so a 560 ps output delay left 140 ps for reg -> XNOR -> buffer -> `data_out`. That path is the -35.5 ps WNS seen on the 2026-11 *and* 2027Q1 toolchains (the 2026-11 note above misattributed it to the BC->TC corner); reg2reg had +563 ps. The 700 ps clock was picked under the 0.8 constraint and is a candidate to tighten. Now guarded by `tools/check_sdc_io.py`.
+
+### Known issues / open questions
+- WNS/period_min after the `clk_io_pct` 0.2 fix not yet re-measured; the 700 ps clock is a candidate to tighten once it is.
 
 
 ## nangate45
 
-**Status**: finishing
-**Last updated**: 2026-03-21 (commit `fb6ec1d4`)
+**Status**: finishing — 2026-11 toolchain: WNS +0.04 ns on the 0.35 ns clock, period_min 0.31 ns (Fmax 3.22 GHz)
+**Last updated**: 2026-11 toolchain upgrade
 
 ### Configuration
 - `CORE_UTILIZATION = 20` — design is so small (~200 cells) that lower util just gives breathing room for IO placement
 - `PLACE_DENSITY_LB_ADDON = 0.20`
 - `TNS_END_PERCENT = 100`
-- Clock: `0.46 ns` (Fmax ~2.17 GHz)
+- Clock: `0.35 ns`
 
 ### Decisions
-- None recorded — initial port closed cleanly with these values.
+- **2026-03-21 (initial)**: clock 0.46 ns (Fmax ~2.17 GHz) — initial port closed cleanly with these values.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. QoR within tolerance (WNS 127.61 → 125.49 ps, Fmax 3.01 → 2.99 GHz, 121 → 126 cells). No changes needed.
+- **2026-06-11 `a5a9f887`**: freq-push, clock 0.46 → 0.37 ns (10 % guardband over the measured floor).
+- **2026-06-12 `b3c87801`**: freq-push round 4, clock 0.37 → 0.35 ns (`report_clock_min_period` × 1.10).
+- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean, WNS +0.04 ns, period_min 0.31 ns (Fmax 3.22 GHz), 123 logic cells. No change needed.
 
 ### Known issues / open questions
 - None.
-- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean, WNS +0.04 ns, period_min 0.31 ns (Fmax 3.22 GHz), 123 logic cells. No change needed.
 
 
 ## sky130hd
 
-**Status**: finishing
-**Last updated**: 2026-05-01 (commit `6511fb56`)
+**Status**: finishing — 2026-11 toolchain: WNS +0.09 ns on the 1.4 ns clock, period_min 1.31 ns (Fmax 766 MHz)
+**Last updated**: 2026-11 toolchain upgrade
 
 ### Configuration
 - `CORE_UTILIZATION = 40`
 - `TNS_END_PERCENT = 100`
-- Clock: `1.4 ns` (Fmax ~715 MHz)
+- Clock: `1.4 ns`
 
 ### Decisions
 - **2026-05-01 `6511fb56`**: clock relaxed in PR #109 (same shape as asap7) to match achievable Fmax on sky130hd's coarser cells.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. QoR within tolerance (WNS 10.95 → 22.01 ps, Fmax 0.72 → 0.73 GHz, 139 → 135 cells). No changes needed.
+- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean, WNS +0.09 ns, period_min 1.31 ns (Fmax 766 MHz), 124 logic cells. No change needed.
 
 ### Known issues / open questions
 - None.
-- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean, WNS +0.09 ns, period_min 1.31 ns (Fmax 766 MHz), 124 logic cells. No change needed.
 
 
 ## gt2n

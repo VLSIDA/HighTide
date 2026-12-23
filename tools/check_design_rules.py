@@ -133,21 +133,167 @@ def check_workaround_comments(rep, plat, dpath, build, text, lines):
                 "CLAUDE.md workaround row it belongs to)", lines)
 
 
-def check_decisions(rep, plat, dpath, build, text, lines):
-    """Every (design, platform) pair has its section in
-    designs/src/<design>/DECISIONS.md (CLAUDE.md "Build status")."""
-    family = dpath.split("/")[0]
-    dec = ROOT / "designs" / "src" / family / "DECISIONS.md"
-    if not dec.exists():
-        rep.add("decisions", dec.relative_to(ROOT), 0,
-                f"missing (needed by {plat}/{dpath})")
-        return
-    # A heading (## to ####) that starts with the platform, alone or in a
-    # list such as "### nangate45 / sky130hd -- ...".
-    heading = r"^#{2,4} +(?:[\w]+ */ *)*%s\b" % re.escape(plat)
-    if not re.search(heading, dec.read_text(), re.M):
-        rep.add("decisions", dec.relative_to(ROOT), 0,
-                f"no '## {plat}' heading for {plat}/{dpath}")
+PLATFORM_ORDER = ("asap7", "nangate45", "sky130hd", "gt2n")
+SECTION_PARTS = ("### Configuration", "### Decisions",
+                 "### Known issues / open questions")
+
+
+def check_decisions_files(rep, targets):
+    """designs/src/<design>/DECISIONS.md follows one regular layout (the
+    template is designs/src/gemmini/DECISIONS.md):
+
+      # <design> Design Decisions
+      ## <design-wide topics>          (any number, all before platforms)
+      ## asap7 / ## nangate45 / ## sky130hd / ## gt2n
+                                       (one per targeted platform, in that
+                                        order, nothing else at ## after)
+        **Status**: ...
+        ### Configuration
+        ### Decisions                  (dated entries live here)
+        ### Known issues / open questions
+
+    Entries appended as new top-level sections after the platform sections
+    (2026-12 audit: cnn, floonoc, gemmini, litedram, vortex, bp_processor)
+    made the per-platform history impossible to read in one place."""
+    for family, plats in sorted(targets.items()):
+        dec = ROOT / "designs" / "src" / family / "DECISIONS.md"
+        rel = dec.relative_to(ROOT)
+        if not dec.exists():
+            rep.add("decisions", rel, 0,
+                    f"missing (needed by {', '.join(sorted(plats))})")
+            continue
+        lines = dec.read_text().splitlines()
+        heads = [(i, l) for i, l in enumerate(lines, 1)
+                 if l.startswith("## ")]
+        seen = []
+        for i, l in heads:
+            name = l[3:].strip()
+            if name in PLATFORM_ORDER:
+                if name in seen:
+                    rep.add("decisions", rel, i, f"second '## {name}' section")
+                seen.append(name)
+            elif seen:
+                rep.add("decisions", rel, i,
+                        f"'{l}' after the platform sections; move it into "
+                        "its platform's ### Decisions (or before the "
+                        "platform sections if design-wide)")
+        for plat in sorted(plats, key=PLATFORM_ORDER.index):
+            if plat not in seen:
+                rep.add("decisions", rel, 0, f"no '## {plat}' section")
+        order = [p for p in PLATFORM_ORDER if p in seen]
+        firsts = list(dict.fromkeys(seen))
+        if firsts != order:
+            rep.add("decisions", rel, 0,
+                    f"platform sections in order {firsts}; expected {order}")
+        # Body of each platform section: Status + the three subsections.
+        bounds = [i for i, _ in heads] + [len(lines) + 1]
+        for k, (i, l) in enumerate(heads):
+            name = l[3:].strip()
+            if name not in PLATFORM_ORDER:
+                continue
+            body = lines[i:bounds[k + 1] - 1]
+            status = [b for b in body if b.startswith("**Status**:")]
+            if len(status) != 1:
+                rep.add("decisions", rel, i,
+                        f"'## {name}' has {len(status)} **Status**: lines; "
+                        "keep one current line (history goes in Decisions)")
+            for part in SECTION_PARTS:
+                if part not in (b.rstrip() for b in body):
+                    rep.add("decisions", rel, i, f"'## {name}' has no '{part}'")
+
+
+KNOB_RE = re.compile(r"`([A-Z][A-Z0-9_]{3,})\s*=\s*([^`]*)`"
+                     r"|^\|\s*`([A-Z][A-Z0-9_]{3,})`\s*\|\s*`?([^|`]*?)`?\s*\|")
+CLOCK_RE = re.compile(r"^- Clock:\s*`([0-9.]+)\s*(ps|ns)`")
+
+
+def build_facts(family, plat):
+    """Knob values and clock periods of every variant of a family on a
+    platform: {KNOB: set(values)}, set(clock periods)."""
+    knobs, clocks = {}, set()
+    base = ROOT / "designs" / plat
+    dirs = [d for d in [base / family] if d.is_dir()]
+    srcs = [build for build in
+            (sorted(dirs[0].glob("**/BUILD.bazel")) if dirs else [])]
+    # Family-wide argument dicts loaded by the BUILDs (bp_processor's
+    # BP_COMMON_ARGS lives in designs/src/<family>/defs.bzl).
+    shared = ROOT / "designs" / "src" / family / "defs.bzl"
+    texts = [b.read_text() for b in srcs]
+    if shared.exists():
+        texts.append(shared.read_text())
+    for text in texts:
+        for k, v in re.findall(r'"([A-Z][A-Z0-9_]+)"\s*:\s*"([^"]*)"', text):
+            knobs.setdefault(k, set()).add(v.strip())
+        # sources = {"PRE_CTS_TCL": [":pre_cts.tcl"], ...}: the file name.
+        for k, v in re.findall(
+                r'"([A-Z][A-Z0-9_]+)"\s*:\s*\[\s*"[^"]*:([^"]+)"', text):
+            knobs.setdefault(k, set()).add(v.strip())
+    for build in srcs:
+        sdc = build.parent / "constraint.sdc"
+        if sdc.exists():
+            for v in re.findall(r"^set\s+clk_period\s+([0-9.]+)",
+                                sdc.read_text(), re.M):
+                clocks.add(float(v))
+            for v in re.findall(r"create_clock\b.*-period\s+([0-9.]+)",
+                                sdc.read_text()):
+                clocks.add(float(v))
+    return knobs, clocks
+
+
+def check_decisions_config(rep, targets):
+    """### Configuration states what the BUILD and SDC hold *now*: every
+    `KNOB = value` / `| `KNOB` | value |` it names must equal the knob in
+    the platform's BUILD.bazel (any variant), and `- Clock: `N ps|ns`` must
+    be a clock period in its constraint.sdc. History goes in ### Decisions.
+    (2026-12 audit: vortex-asap7 still said 1100 ps / MACRO_PLACE_HALO 5 5,
+    gemmini-gt2n a +67 ps input delay removed on 2026-12-06.)"""
+    for family, plats in sorted(targets.items()):
+        dec = ROOT / "designs" / "src" / family / "DECISIONS.md"
+        if not dec.exists():
+            continue
+        rel = dec.relative_to(ROOT)
+        lines = dec.read_text().splitlines()
+        plat = None
+        in_cfg = False
+        for i, l in enumerate(lines, 1):
+            if l.startswith("## "):
+                name = l[3:].strip()
+                plat = name if name in plats else None
+                in_cfg = False
+                continue
+            if l.startswith("### "):
+                in_cfg = plat is not None and l.strip() == "### Configuration"
+                if in_cfg:
+                    knobs, clocks = build_facts(family, plat)
+                continue
+            if not in_cfg or l.startswith("####"):
+                if l.startswith("####"):
+                    in_cfg = False
+                continue
+            for m in KNOB_RE.finditer(l):
+                k = m.group(1) or m.group(3)
+                v = (m.group(2) if m.group(1) else m.group(4)).strip()
+                v = v.strip('"')
+                if k not in knobs:
+                    rep.add("decisions-config", rel, i,
+                            f"{plat}: Configuration names {k} = {v!r}, "
+                            "which the BUILD does not set")
+                elif v not in knobs[k]:
+                    rep.add("decisions-config", rel, i,
+                            f"{plat}: Configuration says {k} = {v!r}; BUILD "
+                            f"has {' / '.join(sorted(knobs[k]))}")
+            m = CLOCK_RE.match(l)
+            sdc_ps = plat in ("asap7", "gt2n")
+            if m:
+                val = float(m.group(1))
+                if m.group(2) == "ns" and sdc_ps:
+                    val *= 1000
+                elif m.group(2) == "ps" and not sdc_ps:
+                    val /= 1000
+            if m and not any(abs(val - c) < 1e-6 for c in clocks):
+                rep.add("decisions-config", rel, i,
+                        f"{plat}: Configuration clock {m.group(1)} {m.group(2)}"
+                        f" not in constraint.sdc ({sorted(clocks)})")
 
 
 def check_helper_inputs(rep, plat, dpath, build, text, lines):
@@ -209,7 +355,7 @@ def check_diff_rules(rep, base):
 
 
 CHECKS = [check_fill_cells, check_routing_floor, check_workaround_comments,
-          check_decisions, check_helper_inputs]
+          check_helper_inputs]
 
 
 def main():
@@ -218,12 +364,16 @@ def main():
     args = ap.parse_args()
     rep = Report()
     n = 0
+    targets = {}
     for plat, dpath, build in design_builds():
         n += 1
         text = build.read_text()
         lines = text.splitlines()
         for chk in CHECKS:
             chk(rep, plat, dpath, build, text, lines)
+        targets.setdefault(dpath.split("/")[0], set()).add(plat)
+    check_decisions_files(rep, targets)
+    check_decisions_config(rep, targets)
     if args.base:
         check_diff_rules(rep, args.base)
     for p in rep.problems:

@@ -30,7 +30,19 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 
 ## asap7
 
+**Status**: finishing — closes at 1040 ps: setup WS +25.5 ps / TNS 0, hold WS +81.8 ps, period_min 1014.5 ps (986 MHz) (2026-12-05)
+**Last updated**: 2026-12-05
 
+### Configuration
+- `CORE_UTILIZATION = 65` — from the 2026-11-19 bazeltuner sweep
+- `PLACE_DENSITY = 0.72`
+- Clock: `1040 ps` (IO delays `clk_period * clk_io_pct`, 0.2)
+
+### Decisions
+- None recorded — initial port closed at these values.
+- **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. Closes clean: WNS +136 ps on the 1000 ps clock (Fmax 1.16 GHz), util 72.5%, 18245 logic cells. No change needed.
+- **2026-06-11/12 freq-push (`a5a9f887`, `b3c87801`)**: clock 1000 → 950 → 929 ps (last step: `report_clock_min_period` × 1.10). Util 70 ("combinational logic packs tight") / density 0.75 unchanged.
+- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: **setup-positive even at TC** -- WNS +73.28 ps, period_min 855.72 ps (Fmax 1.17 GHz), 17994 logic cells. No change needed.
 - **bazeltuner sweep → 850 ps / util 65 / density 0.72 (2026-11-19)**: a
   12-trial CLK×UTIL×DENSITY campaign (VLSIDA/bazeltuner, spec
   `suites/hightide/specs/sha3_asap7.json`, seed 1) found the knob point
@@ -43,52 +55,39 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
   9.1 mW). Committed. Target-chasing note: period_min follows the synth
   target (772.7 @750 → 813.1 @800 → 828.7 @850), so the floor quoted is
   per-target, not absolute.
-
-**Status**: finishing
-**Last updated**: 2026-03-19 (commit `187ef139`)
-
-### Configuration
-- `CORE_UTILIZATION = 70` — combinational logic packs tight
-- `PLACE_DENSITY = 0.75`
-- Clock: `1000 ps` (Fmax ~1 GHz)
-
-### Decisions
-- None recorded — initial port closed at these values.
-- **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. Closes clean: WNS +136 ps on the 1000 ps clock (Fmax 1.16 GHz), util 72.5%, 18245 logic cells. No change needed.
 - **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (0.2). Reruns from synthesis. Result: period_min 947.6 ps (1.055 GHz, −12.6 % vs 828.7 ps), setup WS −97.6 ps / TNS −112 ns at 850 ps, hold +82 ps — sha3's critical paths touch the ports, so the 170 ps per-side budget costs Fmax directly. Clock loosened 850 -> 1040 ps (2026-12-05), period_min x 1.10 per the suite's freq-push rule. Closes at 1040 ps: setup WS +25.5 ps / TNS 0, hold WS +81.8 ps, period_min 1014.5 ps (986 MHz, -18 % vs the 10 ps-budget 1.207 GHz). period_min rose with the looser target (947.6 @ 850 -> 1014.5 @ 1040), so the x1.10 rule doesn't converge here; accepted as closed.
 
 ### Known issues / open questions
 - None.
-- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: **setup-positive even at TC** -- WNS +73.28 ps, period_min 855.72 ps (Fmax 1.17 GHz), 17994 logic cells. No change needed.
-
 
 ## nangate45
 
-**Status**: finishing
-**Last updated**: 2026-03-21 (commit `205e9ff0`)
+**Status**: finishing — clean on the 2026-11 pin (WNS +0.33 ns, period_min 1.76 ns, Fmax 568 MHz)
+**Last updated**: 2026-11
 
 ### Configuration
 - `CORE_UTILIZATION = 45`
 - `PLACE_DENSITY_LB_ADDON = 0.20`
-- Clock: `2.5 ns` (Fmax ~400 MHz)
+- Clock: `2.09 ns`
 
 ### Decisions
 - None recorded.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. Closes clean: WNS +487 ps on the 2.5 ns clock, util 45.4%, 20181 logic cells. No change needed.
+- **2026-06-11/12 freq-push (`a5a9f887`, `b3c87801`)**: clock 2.5 → 2.22 → 2.09 ns (last step: `report_clock_min_period` × 1.10).
+- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean, WNS +0.33 ns, period_min 1.76 ns (Fmax 568 MHz), 16932 logic cells.
 
 ### Known issues / open questions
 - None.
-- **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean, WNS +0.33 ns, period_min 1.76 ns (Fmax 568 MHz), 16932 logic cells.
 
 
 ## sky130hd
 
-**Status**: finishing
-**Last updated**: 2026-05-18 (PPA optimization)
+**Status**: finishing — util 35 on the wide die: setup WS +0.63 ns, hold WS +0.52 ns, Fmax 106.7 MHz (2026-12-18)
+**Last updated**: 2026-12-18
 
 ### Configuration
-- `CORE_UTILIZATION = 35`, `PLACE_DENSITY = 0.42`, `TNS_END_PERCENT = 100`
-- Clock: `10 ns` (Fmax ~100 MHz)
+- `CORE_UTILIZATION = 35`, `CORE_ASPECT_RATIO = 0.6` (wide die balances H/V routing demand), `PLACE_DENSITY = 0.42`, `TNS_END_PERCENT = 100`
+- Clock: `10 ns`
 
 ### Decisions
 - **PPA area optimization (2026-05-18):** old `CORE_UTILIZATION = 25`
@@ -109,9 +108,6 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
   `TNS_END_PERCENT = 100` gives repair_timing full budget for the thin
   positive slack.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. Closes clean with markedly more slack than before — WNS +0.079 → +0.636 ns at the 10 ns clock (the new synth/place leaves the thin-slack design more headroom), util 45.1%, die 387 780 µm² (+4.4% vs the 2026-05-18 number, within tolerance). Left as-is; a future util sweep could reclaim the new slack as area.
-
-### Known issues / open questions
-- None.
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: the new global router tips util 35 into GRT-0116 (42 overflow violations, capacity 15 vs usage 17) -- same routability-trade class as litedram-sky130hd in the 2026-06 upgrade. Relaxed CORE_UTILIZATION 35->30: routes clean, WNS +0.86 ns, period_min 9.14 ns (Fmax 109 MHz), 16870 logic cells.
 - **2026-12-10 die-aspect experiment (GRT only, util 35, density 0.42, local)**: sky130hd has ~4.7 horizontal tracks/µm (met1/met3/met5) vs ~3.3 vertical (met2/met4), and met2 was the busiest layer in 15 of 16 finishing sky designs. Varying `CORE_ASPECT_RATIO` (height/width) at the util that overflows on a square die:
 
@@ -125,17 +121,19 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 
 - **2026-12-18: util 30 -> 35 on the wide die (aspect 0.6), applied.** Local `_final`: die 417 723 -> 358 301 µm² (−14 %), utilization 38.1 -> 43.3 %, setup WS +0.63 ns (was +0.86), hold WS +0.52 ns, Fmax 106.7 MHz (was 110, −3 %), power 32.7 mW (was 33.8). Detailed route took most of the 6.8 h run.
 
+### Known issues / open questions
+- None.
 
 ## gt2n
 
-**Status**: finishing
-**Last updated**: 2026-11-16
+**Status**: finishing — closes at 425 ps (GRT timing): setup WS +67.5 ps / TNS 0, hold WS +5.5 ps, period_min 357.5 ps (2026-12-05)
+**Last updated**: 2026-12-05
 
 ### Configuration
-- `CORE_UTILIZATION = 85`, `PLACE_DENSITY = 0.90` (was 75/0.85)
+- `CORE_UTILIZATION = 85`, `PLACE_DENSITY = 0.90`
 - `MAX_ROUTING_LAYER = M11`, `MIN_CLK_ROUTING_LAYER = M4`
-- `TNS_END_PERCENT = 100`
-- Clock: `425 ps` (period_min 423.17 ps, ratio 1.004 — at util 75; re-measure at 85 on next sweep)
+- `HOLD_SLACK_MARGIN = 3`, `TNS_END_PERCENT = 100`
+- Clock: `425 ps`
 
 ### Decisions
 - Reaches `_final` with 0 DRC/timing violations.
@@ -154,3 +152,4 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 ### Known issues / open questions
 - Knob ceiling ~85–88 before GPL-0301; a 87/88 bracket run could shave
   a few more % if ever needed.
+- Clock has room to tighten after the 2026-12-05 IO-delay change (period_min × 1.10 ≈ 393 ps).

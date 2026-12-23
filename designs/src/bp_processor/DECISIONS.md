@@ -43,61 +43,6 @@ The original 8-size LARGE_CONFIGS list shrinks to 6; two sizes become FF arrays 
 
 Per-bit write masking is necessary for the `bsg_mem_1rw_sync_mask_write_bit_synth` flavour — bp_processor passes `w_mask_i[width_p-1:0]` straight through to `rw0_wmask_in`. The bsg_fakeram fork patch (`write_granularity: 1`) is what makes that legal LEF/LIB/.v emission.
 
-## sky130hd port — bp_uno (2026-05-26)
-
-| Knob | Value | Notes |
-|---|---|---|
-| `DIE_AREA` / `CORE_AREA` | `0 0 8000 8000` / `20 20 7980 7980` | Fixed, not `CORE_UTILIZATION` — the auto-sized 5887 µm core can't host the macro grid (needs ~7600 µm y for 10 rows + channels). |
-| `PLACE_DENSITY_LB_ADDON` | `0.10` | Std-cell utilization ends at 18.6% — plenty of room for routing. |
-| `clk_period` | 36 ns | 3.6× nangate45's 9 ns, in line with the litedram nangate45→sky130hd ratio. Closes at +4.4 ns WNS. |
-| `MACRO_PLACEMENT_TCL` | `macro_placement.tcl` (140 macros, R0, FIRM) | RTLMP's pin-edge-blind clustering of the 64 icache/dcache `data_mems[*]` collided their met2 escape lanes → unroutable congestion (`GRT-0116` at halo=60, then `GRT-0229` overflow saturation at halo=80). Same failure shape as cnn-sky130hd / NVDLA partition_c. |
-
-### Macro grid regeneration
-
-Dump the 140 macro instances from a freshly-floorplanned ODB, then run the grid generator:
-
-```bash
-bazel build //designs/sky130hd/bp_processor/bp_uno:bp_processor_floorplan
-$OPENROAD -no_init tools/dump_macros.tcl >| \
-    designs/src/bp_processor/dev/generated/bp_uno_sky130hd_macros.txt
-python3 tools/gen_macro_grid.py \
-    designs/src/bp_processor/dev/generated/bp_uno_sky130hd_macros.txt \
-    designs/sky130hd/bp_processor/bp_uno/macro_placement.tcl \
-    --gap-x 250 --chan 450
-```
-
-`--chan 450` mirrors NVDLA partition_c — gives every macro's bottom met2 pin edge a routing channel south of the row. `--gap-x 250` keeps adjacent macros' pin escape from colliding. The script sets every macro to R0 + FIRM at the end, so the post-source `rtl_macro_placer` leaves them alone.
-
-### QoR (cached locally — see CLAUDE.md Cloudflare 100 MB note)
-
-| Metric | Value |
-|---|---|
-| Setup WNS / TNS | +4.375 ns / 0 |
-| Hold WNS / TNS | +0.129 ns / 0 |
-| Route DRC | 0 |
-| Sequential cells | 39 641 |
-| Combinational cells | 248 260 |
-| Inverters | 35 155 |
-| Clock buffers | 8 538 |
-| Timing-repair buffers | 28 111 |
-| Total power | 0.294 W |
-| Core utilization | 18.6 % |
-
-`6_final.odb` is ~2.9 GB — far past the Cloudflare-tunnel 100 MB ceiling, so the remote cache reports `NOT CACHED`. Build locally to populate `~/.cache/bazel-disk-cache`; the local-build list in CLAUDE.md tracks this.
-
-## 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64) — bp_uno
-
-- **nangate45**: clean pass, no change — WNS +1963 → **+1943 ps**, util 15.9 %, 439 607 logic
-  cells (≈ baseline 439 722), Fmax 0.19 → 0.20 GHz. Workarounds kept.
-- **asap7**: **flagged regression.** WNS +78 → −459 ps (Fmax 0.31 → 0.26, −16 %), 452 k cells
-  (−2 %). Re-enabling repair (removing `SKIP_INCREMENTAL_REPAIR`) was tried and converged
-  without the old hang, but gave the same −467 ps — the slowdown is netlist/placement-bound
-  on the new RTLMP/router, not repair-fixable (same class as cnn-asap7). Original config
-  (skip kept) restored; not recoverable via flow knobs without RTL/SDC changes.
-- **sky130hd**: clean pass on the new tools — WNS **+4.14 ns** (≈ the +4.4 ns baseline), util
-  18.6 %, 367 437 logic cells, 140 macros. 7.6 M-cell-class / local-only (over the Cloudflare
-  ceiling); built + cached locally. Workarounds (MACRO_PLACEMENT_TCL hand-grid, repair skip) kept.
-
 ## 2026-07 re-validation (bazel-orfs 6c1bbca / OpenROAD b65c274c) — bp_uno
 
 All three platforms **PASS** on the newer pin (built locally; the batch initially failed with a
@@ -106,52 +51,7 @@ not `bp_uno_gallery`). Unlike cnn/litepci, bp_uno's reg2reg is met, so the new r
 post-GRT repair converges normally — no `SKIP_INCREMENTAL_REPAIR` needed here beyond the
 existing config.
 
-- **asap7**: 451 474 logic cells (−0.1 %), WNS **−510 ps** (baseline was already −459; the small
-  negative is the same netlist/placement-bound path noted for the 553c1c3 pin), Fmax 0.260 GHz
-  (+0.1 %), power 271 mW.
-- **nangate45**: 442 511 logic cells (+0.7 %), WNS **+576 ps** (met; base +1943), Fmax 0.212 GHz
-  (+6.1 %), power 523 mW.
-- **sky130hd**: 368 735 logic cells (+0.4 %), WNS **+3489 ps** (met; base +4144), Fmax 0.035 GHz
-  (+15.1 %), power 488 mW. Detail route converged cleanly (1307 → 154 → 27 → 0 violations).
-
-## gt2n — bp_uno (2026-09-25)
-
-**Status**: finishing (not fully clean)
-**Last updated**: 2026-09-25
-
-### Configuration
-- `CORE_UTILIZATION = 35` (`PLACE_DENSITY = 0.42`) — auto-sized via `CORE_UTILIZATION`, unlike the
-  fixed `DIE_AREA` every other bp_uno port needed. RTLMP auto-placement handles the macros here with
-  no hand-placed grid (unlike bp_uno-sky130hd / NVDLA partition_c-gt2n).
-- `MAX_ROUTING_LAYER = M11`, `MIN_CLK_ROUTING_LAYER = M4` — `M6` (NVDLA partition_c's macro-heavy
-  recommendation) was tried and made zero measurable difference; reverted to `M4`.
-- Clock: `4628 ps` (Fmax 216.1 MHz, `period_min` 4620 ps)
-- No `SKIP_INCREMENTAL_REPAIR` — unlike asap7/nangate45, gt2n needs incremental repair enabled to
-  close (matches the snitch_cluster-gt2n finding); skipping it left 671 setup + 2329 hold violations.
-
-### Decisions
-- **2026-09-25**: initial gt2n port. Setup nearly closes (WNS -16.84 ps, 1 violation). Hold
-  violations remained irrespective of loosening/tightening the clock period. `HOLD_SLACK_MARGIN`
-  was tried and reduced hold violations but severely impacted setup timing (WNS to -572.83 ps);
-  not used.
-
-### Known issues / open questions
-- Not fully clean: 1 setup violation (-16.84 ps), 17 hold violations (worst -9.06 ps). Root cause
-  not isolated — further closure may need investigation beyond SDC/margin knobs.
-
-## 2026-11 toolchain upgrade (OpenROAD 687848dd) — bp_uno
-
-### nangate45: repair_clock_inverters SEGV strip (2026-11-14)
-
-First bp_uno-nangate45 CTS on the 2026-11 pin SEGV'd (Signal 11 right
-after setRC, i.e. in repair_clock_inverters) — the known OpenROAD #12250
-modnet crash. Added the standard PRE_CTS_TCL modnet strip (pre_cts.tcl,
-same block as the NVDLA partitions; watch FLW-9902 for the stripped
-count). Per-design on nangate45 only; asap7/sky130hd/gt2n bp_uno get the
-strip if and when they show the same crash. Remove the strips once the
-pin passes the upstream fix (PR #12251).
-
-### Family-wide strip hoist (2026-11-14, same day)
+## 2026-11 toolchain upgrade (OpenROAD 687848dd): family-wide repair_clock_inverters strip hoist (2026-11-14)
 
 asap7 bp_uno then crashed at the identical site (Signal 11 after setRC =
 repair_clock_inverters), 2-for-2 across platforms, so the strip was
@@ -162,21 +62,45 @@ netlist family shares its clock-inverter structure, each un-stripped
 CTS costs a multi-hour run, and a strip on an unaffected netlist is a
 no-op (FLW-9902 = 0).
 
-- **bp_uno sky130hd — pin-aware RTLMP channels validated, grid retired
-  (2026-11-19, NRP, config `5defa597`)**: clean `_final` on the 2026-11 pin
-  with `RTLMP_MIN_CHANNEL_SIZE "300 300"` (enables the native
-  `-pin_aware_channels` plumbing) at CORE_UTILIZATION 25, replacing the
-  hand-generated fixed macro grid that this pin's GRT-0116 had disproven.
-  QoR: setup WS +5.80 ns / TNS 0, hold WS +0.205 ns / TNS 0, 0 setup/hold
-  violation endpoints, Fmax 37.4 MHz (period_min ≈ 26.8 ns vs the 2026-07
-  grid baseline's +3.49 ns WS — comparable class), 826 809 std cells,
-  22 macros (byte-mask rebind), util 27.2 %, power 146 mW. Advisories:
-  6 716 slew / 87 cap DRVs, 17 834 antenna cells inserted. The CLAUDE.md
-  RTLMP row now records pin-aware channels as the preferred fix on this
-  pin; cnn-sky and partition_c-sky still run their grids (retry pin-aware
-  there when next rebuilt).
+## bp_uno asap7 / nangate45: utilization-driven dies (2026-12-18)
 
-## asap7 — bp_quad: IO ports timed against the measured clock latency (2026-12-09)
+Both still ran the fixed dies sized for the pre-rebind 560-macro netlist:
+asap7 900 x 900 um at 22.5 % utilization, nangate45 3500 x 3500 um at 9.1 %
+(26Q4 rows). The nangate45 die's tuning history (MPL-0040 at util 35/25,
+MPL-0065 at a 2500 um die, PDN-0179 at halo 6) was all on 560 macros; the
+netlist now has 22. Re-applied the 2026-11-17 experiment configs (7248a4be,
+411f83f8), which 72c5cfa4 reverted untested so the upgrade validation could
+finish first:
+
+Both rerun from floorplan on NRP.
+
+## asap7
+
+**Status**: bp_uno finishing, within the −100 ps target (2026-12-18: setup WS −29.3 ps, hold WS +2.4 ps); bp_quad finishing at 6000 ps but missing the target (setup WS −311.4 ps / hold WS −165.8 ps, `e7943dea`), GRT-only slack-margin rerun queued (2026-12-16).
+
+### Configuration
+
+- All variants: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`), `PRE_CTS_TCL` modnet strip (`designs/src/bp_processor/pre_cts.tcl`).
+- bp_uno: `CORE_UTILIZATION` 40, `CORE_ASPECT_RATIO` 1, `PLACE_PINS_ARGS` `-min_distance 20 -min_distance_in_tracks`, `RTLMP_MIN_CHANNEL_SIZE` `12 12`, `PLACE_DENSITY_LB_ADDON` 0.10, `SKIP_INCREMENTAL_REPAIR` 1. Clock 3333 ps.
+- bp_quad: `VERILOG_TOP_PARAMS` `bp_params_p 11`, `DIE_AREA` `0 0 3000 3000`, `CORE_AREA` `10 10 2990 2990`, `PLACE_PINS_ARGS` `-min_distance 30 -min_distance_in_tracks`, `PLACE_DENSITY_LB_ADDON` 0.10, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `PWR_NETS_VOLTAGES` / `GND_NETS_VOLTAGES` empty; own `pre_cts.tcl` (IO latency shift), `pre_global_route.tcl` (slack margins), `io.tcl`. Clock 6000 ps.
+
+### Decisions
+
+#### 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64) — bp_uno
+
+- **asap7**: **flagged regression.** WNS +78 → −459 ps (Fmax 0.31 → 0.26, −16 %), 452 k cells
+  (−2 %). Re-enabling repair (removing `SKIP_INCREMENTAL_REPAIR`) was tried and converged
+  without the old hang, but gave the same −467 ps — the slowdown is netlist/placement-bound
+  on the new RTLMP/router, not repair-fixable (same class as cnn-asap7). Original config
+  (skip kept) restored; not recoverable via flow knobs without RTL/SDC changes.
+
+#### 2026-07 re-validation (bazel-orfs 6c1bbca / OpenROAD b65c274c) — bp_uno
+
+- **asap7**: 451 474 logic cells (−0.1 %), WNS **−510 ps** (baseline was already −459; the small
+  negative is the same netlist/placement-bound path noted for the 553c1c3 pin), Fmax 0.260 GHz
+  (+0.1 %), power 271 mW.
+
+#### 2026-12-09 — bp_quad: IO ports timed against the measured clock latency
 
 The 2026-12-08 rebuild (NRP, `b88b81b9`) reached `_final` with setup WS **−2729.6 ps** /
 TNS −13.6 µs and hold WS −2510.5 ps at the 3333 ps clock. Both worst paths are IO paths:
@@ -265,46 +189,208 @@ hold repair needed only 2766 buffers at margin 0.
 
 **2026-12-16 — margin run failed in CTS; margins moved to a GRT-only hook.** `SETUP_SLACK_MARGIN`/`HOLD_SLACK_MARGIN` are scoped to floorplan, CTS and GRT in ORFS `variables.yaml`, so as BUILD arguments (1524b9ca) they invalidated the flow from floorplan. On NRP the floorplan and placement reran, then the CTS stage ran 14 h 52 min (peak 60 GB of the 128 Gi pod) and failed with exit 2; its stdout (6.1 MB) exceeded Bazel's display cap and the failed action left no log, so the error itself is not recorded (most likely the 350/250 ps margin-driven CTS repair on 4.2M instances: RSZ-0060 hold-buffer cap or ODB-1200). The automatic retry pod died in 1 min on an apt mirror failure (`curl: command not found`). Now the margins are set in `pre_global_route.tcl` (`PRE_GLOBAL_ROUTE_TCL`), which reaches only the post-GRT `repair_timing`; `bp_processor_cts` is a cache hit again (checked locally), so the requeued job reruns GRT only.
 
+#### 2026-12-18 — bp_uno: utilization-driven die
 
-## nangate45 — bp_quad: −100 ps slack target (2026-12-15)
-
-- The earlier run missed hold by −4.43 ns on a spurious gated-clock path through the CLINT timer clock mux. `7039425f` false-paths the mux select and `rt_clk_i` (both platforms' SDCs).
-- NRP `_final` at the 9.0 ns clock (`c8dfe27`, includes `7039425f`) meets the target: setup WS 0 (TNS 0, 0 setup violators), hold WS **−85.4 ps** (TNS −3.15 ns, 141 violators), period_min 6.74 ns (Fmax 148 MHz), power 860 mW. Hold is within the target but has only 15 ps of margin. The report also lists 1944 max-cap and 146 max-slew violations, which are not part of the slack target.
-- Not tightened yet: 9.0 / 6.74 = 1.34, so ~7.4 ns is the next step if the clock is pushed.
-
-## bp_uno asap7 / nangate45: utilization-driven dies (2026-12-18)
-
-Both still ran the fixed dies sized for the pre-rebind 560-macro netlist:
-asap7 900 x 900 um at 22.5 % utilization, nangate45 3500 x 3500 um at 9.1 %
-(26Q4 rows). The nangate45 die's tuning history (MPL-0040 at util 35/25,
-MPL-0065 at a 2500 um die, PDN-0179 at halo 6) was all on 560 macros; the
-netlist now has 22. Re-applied the 2026-11-17 experiment configs (7248a4be,
-411f83f8), which 72c5cfa4 reverted untested so the upgrade validation could
-finish first:
 - asap7: `CORE_UTILIZATION` 40, aspect 1, RTLMP channel 12 12 kept.
-- nangate45: `CORE_UTILIZATION` 35, aspect 1, RTLMP channel 50 50, pins at
-  10 tracks (20 overflows the util-sized perimeter, PPL-0024).
-Both rerun from floorplan on NRP.
 
-## gt2n — bp_uno: utilization 35 -> 45 (2026-12-18)
-
-PLACE_DENSITY 0.42 -> 0.52 to keep density ~7 points above utilization. BSPDN keeps M1/M2 free of followpins and stripes, so gt2n should route at a higher utilization than asap7 (bp_uno-asap7 moves to 40 the same day). 26Q4 baseline at 35: setup +75.7 ps, hold +3.0 ps (GRT report). Reruns from floorplan on NRP.
-
-### bp_uno-nangate45 result (NRP, 2026-12-18)
-
-`_final` on the utilization-35 die: 1763 x 1763 µm (3.11 mm²) vs 12.25 mm²
-(−75 %), utilization 34.9 % (std cells 21.6 %). Setup WS +0.619 ns, hold WS
-−5.3 ps, Fmax 214.1 MHz, power 211.8 mW. Within the −100 ps target.
-
-### bp_uno-asap7 result (NRP, 2026-12-18)
+##### bp_uno-asap7 result (NRP, 2026-12-18)
 
 `_final` on the utilization-40 die: 653 x 653 µm (0.427 mm²) vs 0.81 mm²
 (−47 %), utilization 40.5 % (std cells 16.3 %). Setup WS −29.3 ps (was
 +17.3), hold WS +2.4 ps, Fmax 302.7 MHz (was 310), power 61.5 mW (was 64.2).
 Within the −100 ps target.
 
-### bp_uno-gt2n result (NRP, 2026-12-18)
+### Known issues / open questions
+
+- **bp_quad misses the −100 ps target** at 6000 ps: setup WS −311.4 ps / hold WS −165.8 ps
+  (2026-12-16, `e7943dea`). GRT ends clean, so the miss is the global-route → routed-RCX
+  parasitic swing; the GRT-only `SETUP_SLACK_MARGIN 350` / `HOLD_SLACK_MARGIN 250` rerun via
+  `pre_global_route.tcl` is queued, result not yet recorded.
+
+## nangate45
+
+**Status**: bp_uno finishing, within the −100 ps target (2026-12-18: setup WS +0.619 ns, hold WS −5.3 ps); bp_quad finishing at 9.0 ns, within the target (2026-12-15: setup WS 0, hold WS −85.4 ps).
+
+### Configuration
+
+- All variants: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`), `PRE_CTS_TCL` modnet strip (`designs/src/bp_processor/pre_cts.tcl`).
+- bp_uno: `CORE_UTILIZATION` 35, `CORE_ASPECT_RATIO` 1, `RTLMP_MIN_CHANNEL_SIZE` `50 50`, `PLACE_PINS_ARGS` `-min_distance 10 -min_distance_in_tracks`, `PLACE_DENSITY_LB_ADDON` 0.10. Clock 5.29 ns.
+- bp_quad: `VERILOG_TOP_PARAMS` `bp_params_p 11`, `DIE_AREA` `0 0 5000 5000`, `CORE_AREA` `10 10 4990 4990`, `PLACE_DENSITY_LB_ADDON` 0.10, `PLACE_PINS_ARGS` `-min_distance 20 -min_distance_in_tracks`, `SKIP_CTS_REPAIR_TIMING` 1, `SKIP_INCREMENTAL_REPAIR` 1. Clock 9.0 ns.
+
+### Decisions
+
+#### 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64) — bp_uno
+
+- **nangate45**: clean pass, no change — WNS +1963 → **+1943 ps**, util 15.9 %, 439 607 logic
+  cells (≈ baseline 439 722), Fmax 0.19 → 0.20 GHz. Workarounds kept.
+
+#### 2026-07 re-validation (bazel-orfs 6c1bbca / OpenROAD b65c274c) — bp_uno
+
+- **nangate45**: 442 511 logic cells (+0.7 %), WNS **+576 ps** (met; base +1943), Fmax 0.212 GHz
+  (+6.1 %), power 523 mW.
+
+#### 2026-11-14 — bp_uno: repair_clock_inverters SEGV strip (2026-11 toolchain upgrade, OpenROAD 687848dd)
+
+First bp_uno-nangate45 CTS on the 2026-11 pin SEGV'd (Signal 11 right
+after setRC, i.e. in repair_clock_inverters) — the known OpenROAD #12250
+modnet crash. Added the standard PRE_CTS_TCL modnet strip (pre_cts.tcl,
+same block as the NVDLA partitions; watch FLW-9902 for the stripped
+count). Per-design on nangate45 only; asap7/sky130hd/gt2n bp_uno get the
+strip if and when they show the same crash. Remove the strips once the
+pin passes the upstream fix (PR #12251).
+
+#### 2026-12-15 — bp_quad: −100 ps slack target
+
+- The earlier run missed hold by −4.43 ns on a spurious gated-clock path through the CLINT timer clock mux. `7039425f` false-paths the mux select and `rt_clk_i` (both platforms' SDCs).
+- NRP `_final` at the 9.0 ns clock (`c8dfe27`, includes `7039425f`) meets the target: setup WS 0 (TNS 0, 0 setup violators), hold WS **−85.4 ps** (TNS −3.15 ns, 141 violators), period_min 6.74 ns (Fmax 148 MHz), power 860 mW. Hold is within the target but has only 15 ps of margin. The report also lists 1944 max-cap and 146 max-slew violations, which are not part of the slack target.
+- Not tightened yet: 9.0 / 6.74 = 1.34, so ~7.4 ns is the next step if the clock is pushed.
+
+#### 2026-12-18 — bp_uno: utilization-driven die
+
+- nangate45: `CORE_UTILIZATION` 35, aspect 1, RTLMP channel 50 50, pins at
+  10 tracks (20 overflows the util-sized perimeter, PPL-0024).
+
+##### bp_uno-nangate45 result (NRP, 2026-12-18)
+
+`_final` on the utilization-35 die: 1763 x 1763 µm (3.11 mm²) vs 12.25 mm²
+(−75 %), utilization 34.9 % (std cells 21.6 %). Setup WS +0.619 ns, hold WS
+−5.3 ps, Fmax 214.1 MHz, power 211.8 mW. Within the −100 ps target.
+
+### Known issues / open questions
+
+- None.
+
+## sky130hd
+
+**Status**: bp_uno finishing clean on pin-aware RTLMP channels (2026-11-19, `5defa597`: setup WS +5.80 ns, hold WS +0.205 ns, TNS 0).
+
+### Configuration
+
+- bp_uno: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`), `PRE_CTS_TCL` modnet strip (`designs/src/bp_processor/pre_cts.tcl`), `CORE_UTILIZATION` 25, `CORE_ASPECT_RATIO` 1, `RTLMP_MIN_CHANNEL_SIZE` `300 300`, `RTLMP_PIN_AWARE_CHANNELS` 1, `PLACE_PINS_ARGS` `-min_distance 10 -min_distance_in_tracks`, `PLACE_DENSITY_LB_ADDON` 0.10. Clock 36 ns.
+
+### Decisions
+
+#### 2026-05-26 — sky130hd port — bp_uno
+
+| Knob | Value | Notes |
+|---|---|---|
+| `DIE_AREA` / `CORE_AREA` | `0 0 8000 8000` / `20 20 7980 7980` | Fixed, not `CORE_UTILIZATION` — the auto-sized 5887 µm core can't host the macro grid (needs ~7600 µm y for 10 rows + channels). |
+| `PLACE_DENSITY_LB_ADDON` | `0.10` | Std-cell utilization ends at 18.6% — plenty of room for routing. |
+| `clk_period` | 36 ns | 3.6× nangate45's 9 ns, in line with the litedram nangate45→sky130hd ratio. Closes at +4.4 ns WNS. |
+| `MACRO_PLACEMENT_TCL` | `macro_placement.tcl` (140 macros, R0, FIRM) | RTLMP's pin-edge-blind clustering of the 64 icache/dcache `data_mems[*]` collided their met2 escape lanes → unroutable congestion (`GRT-0116` at halo=60, then `GRT-0229` overflow saturation at halo=80). Same failure shape as cnn-sky130hd / NVDLA partition_c. |
+
+##### Macro grid regeneration
+
+Dump the 140 macro instances from a freshly-floorplanned ODB, then run the grid generator:
+
+```bash
+bazel build //designs/sky130hd/bp_processor/bp_uno:bp_processor_floorplan
+$OPENROAD -no_init tools/dump_macros.tcl >| \
+    designs/src/bp_processor/dev/generated/bp_uno_sky130hd_macros.txt
+python3 tools/gen_macro_grid.py \
+    designs/src/bp_processor/dev/generated/bp_uno_sky130hd_macros.txt \
+    designs/sky130hd/bp_processor/bp_uno/macro_placement.tcl \
+    --gap-x 250 --chan 450
+```
+
+`--chan 450` mirrors NVDLA partition_c — gives every macro's bottom met2 pin edge a routing channel south of the row. `--gap-x 250` keeps adjacent macros' pin escape from colliding. The script sets every macro to R0 + FIRM at the end, so the post-source `rtl_macro_placer` leaves them alone.
+
+##### QoR (cached locally — see CLAUDE.md Cloudflare 100 MB note)
+
+| Metric | Value |
+|---|---|
+| Setup WNS / TNS | +4.375 ns / 0 |
+| Hold WNS / TNS | +0.129 ns / 0 |
+| Route DRC | 0 |
+| Sequential cells | 39 641 |
+| Combinational cells | 248 260 |
+| Inverters | 35 155 |
+| Clock buffers | 8 538 |
+| Timing-repair buffers | 28 111 |
+| Total power | 0.294 W |
+| Core utilization | 18.6 % |
+
+`6_final.odb` is ~2.9 GB — far past the Cloudflare-tunnel 100 MB ceiling, so the remote cache reports `NOT CACHED`. Build locally to populate `~/.cache/bazel-disk-cache`; the local-build list in CLAUDE.md tracks this.
+
+#### 2026-06 toolchain upgrade (bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64) — bp_uno
+
+- **sky130hd**: clean pass on the new tools — WNS **+4.14 ns** (≈ the +4.4 ns baseline), util
+  18.6 %, 367 437 logic cells, 140 macros. 7.6 M-cell-class / local-only (over the Cloudflare
+  ceiling); built + cached locally. Workarounds (MACRO_PLACEMENT_TCL hand-grid, repair skip) kept.
+
+#### 2026-07 re-validation (bazel-orfs 6c1bbca / OpenROAD b65c274c) — bp_uno
+
+- **sky130hd**: 368 735 logic cells (+0.4 %), WNS **+3489 ps** (met; base +4144), Fmax 0.035 GHz
+  (+15.1 %), power 488 mW. Detail route converged cleanly (1307 → 154 → 27 → 0 violations).
+
+#### 2026-11-19 — bp_uno: pin-aware RTLMP channels validated, grid retired (2026-11 toolchain upgrade)
+
+- **bp_uno sky130hd — pin-aware RTLMP channels validated, grid retired
+  (2026-11-19, NRP, config `5defa597`)**: clean `_final` on the 2026-11 pin
+  with `RTLMP_MIN_CHANNEL_SIZE "300 300"` (enables the native
+  `-pin_aware_channels` plumbing) at CORE_UTILIZATION 25, replacing the
+  hand-generated fixed macro grid that this pin's GRT-0116 had disproven.
+  QoR: setup WS +5.80 ns / TNS 0, hold WS +0.205 ns / TNS 0, 0 setup/hold
+  violation endpoints, Fmax 37.4 MHz (period_min ≈ 26.8 ns vs the 2026-07
+  grid baseline's +3.49 ns WS — comparable class), 826 809 std cells,
+  22 macros (byte-mask rebind), util 27.2 %, power 146 mW. Advisories:
+  6 716 slew / 87 cap DRVs, 17 834 antenna cells inserted. The CLAUDE.md
+  RTLMP row now records pin-aware channels as the preferred fix on this
+  pin; cnn-sky and partition_c-sky still run their grids (retry pin-aware
+  there when next rebuilt).
+
+### Known issues / open questions
+
+- None.
+
+## gt2n
+
+**Status**: bp_uno finishing, within the −100 ps target (2026-12-18, utilization 45: GRT-report setup WS +78.2 ps, hold WS +0.85 ps).
+
+### Configuration
+
+- bp_uno: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`), `PRE_CTS_TCL` modnet strip (`designs/src/bp_processor/pre_cts.tcl`), `CORE_UTILIZATION` 45, `PLACE_PINS_ARGS` `-min_distance 20 -min_distance_in_tracks`, `RTLMP_MIN_CHANNEL_SIZE` `16 16`, `PLACE_DENSITY` 0.52, `MAX_ROUTING_LAYER` M11, `MIN_CLK_ROUTING_LAYER` M4, `TNS_END_PERCENT` 100. Clock 4628 ps.
+
+### Decisions
+
+#### 2026-09-25 — initial gt2n port (bp_uno)
+
+**Status then**: finishing (not fully clean)
+**Last updated then**: 2026-09-25
+
+##### Configuration at port
+
+- `CORE_UTILIZATION = 35` (`PLACE_DENSITY = 0.42`) — auto-sized via `CORE_UTILIZATION`, unlike the
+  fixed `DIE_AREA` every other bp_uno port needed. RTLMP auto-placement handles the macros here with
+  no hand-placed grid (unlike bp_uno-sky130hd / NVDLA partition_c-gt2n).
+- `MAX_ROUTING_LAYER = M11`, `MIN_CLK_ROUTING_LAYER = M4` — `M6` (NVDLA partition_c's macro-heavy
+  recommendation) was tried and made zero measurable difference; reverted to `M4`.
+- Clock: `4628 ps` (Fmax 216.1 MHz, `period_min` 4620 ps)
+- No `SKIP_INCREMENTAL_REPAIR` — unlike asap7/nangate45, gt2n needs incremental repair enabled to
+  close (matches the snitch_cluster-gt2n finding); skipping it left 671 setup + 2329 hold violations.
+
+##### Decisions at port
+
+- **2026-09-25**: initial gt2n port. Setup nearly closes (WNS -16.84 ps, 1 violation). Hold
+  violations remained irrespective of loosening/tightening the clock period. `HOLD_SLACK_MARGIN`
+  was tried and reduced hold violations but severely impacted setup timing (WNS to -572.83 ps);
+  not used.
+
+##### Known issues at port
+
+- Not fully clean: 1 setup violation (-16.84 ps), 17 hold violations (worst -9.06 ps). Root cause
+  not isolated — further closure may need investigation beyond SDC/margin knobs.
+
+#### 2026-12-18 — bp_uno: utilization 35 -> 45
+
+PLACE_DENSITY 0.42 -> 0.52 to keep density ~7 points above utilization. BSPDN keeps M1/M2 free of followpins and stripes, so gt2n should route at a higher utilization than asap7 (bp_uno-asap7 moves to 40 the same day). 26Q4 baseline at 35: setup +75.7 ps, hold +3.0 ps (GRT report). Reruns from floorplan on NRP.
+
+##### bp_uno-gt2n result (NRP, 2026-12-18)
 
 `_final` at utilization 45: die 299 880 -> 233 468 µm² (−22 %). GRT-report
 setup WS +78.2 ps (was +75.7), hold WS +0.85 ps, Fmax 246.6 MHz (was 240),
 power 42.4 mW (was 46.3). Within the −100 ps target.
+
+### Known issues / open questions
+
+- None.

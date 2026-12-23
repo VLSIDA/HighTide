@@ -56,24 +56,61 @@ nangate45 stays on CACTI; its aspects come out 1.2–1.6 for cnn's four sizes.
   could resolve the macro modules; under slang the macros are blackboxed via
   `--blackboxed-module` (derived from `ADDITIONAL_LIBS`, same as eyeriss/coralnpu), so
   they were dropped from the filegroup (files kept for simulation reference).
-- **asap7**: major recovery of the 2026-06 RTLMP macro regression. WS −1566 ps @ 1000 ps
-  sweep clock (vs −2869 baseline), period_min 2566 ps → Fmax 0.390 GHz (vs 0.22, **+77 %**),
-  204 517 logic cells (−17 % vs 247 053). TC corner (advisory) and it still improves. Pass.
-- **nangate45**: WS −0.58 ns @ 2.5 ns (vs −0.31 baseline), period_min 3.08 ns → Fmax
-  0.325 GHz (vs 0.36, **−9.7 % — flagged**, past the ~5 % gate). 186 471 cells (+1.2 %).
-  Accepted without knob-chasing given cnn's documented RTLMP volatility and the big wins
-  on the other two platforms; candidate recovery per the 2026-06 precedent below is
-  giving RTLMP more room (die/halo/density re-sweep) in a later pass.
-  **Signed off 2026-11-16 (Matt): the RTLMP-driven Fmax swings are accepted for this
-  release — no further recovery work planned.** cnn's critical paths are macro-to-logic
-  across 65 SRAMs, so Fmax is expected to move with every RTLMP change; treat per-pin
-  swings (either direction) as the design's known behavior unless a platform stops
-  finishing.
-- **sky130hd**: WS +0.34 ns @ 10 ns (vs **−4.69 ns** baseline), period_min 9.66 ns → Fmax
-  0.104 GHz (vs 0.07, **+48 %**), 155 759 cells (−4.9 %). Pass — large improvement.
 
 ## asap7
 
+**Status**: finishing — setup WS +64.6 ps, hold WS −24.6 ps at the 2000 ps clock (2026-12-13, `5b232d78`)
+
+### Configuration
+- `SYNTH_HIERARCHICAL = 1`
+- `DIE_AREA = "0 0 2070 1320"`, `CORE_AREA = "2 2 2068 1318"`, `PLACE_DENSITY = 0.50`
+- `MACRO_PLACEMENT_TCL = macros.tcl` (manual floorplan)
+- `PLACE_PINS_ARGS = "-min_distance 30 -min_distance_in_tracks"`
+- `SKIP_INCREMENTAL_REPAIR = 1`
+- `PRE_CTS_TCL = pre_cts.tcl` (`io_latency_shift.tcl` + `io_latency_shift_ft.tcl`)
+- Clock: `2000 ps` (`clk_io_pct 0.125`)
+
+### Decisions
+
+#### Original configuration (before 2026-06)
+
+`hightide_design()` with `CORE_UTILIZATION=60`, `PLACE_DENSITY=0.40`. Default RTLMP places the four `fakeram_w16_l32768` macros. **MPL-0040** workaround required — see CLAUDE.md bug table: `macros.tcl` pre-places the fakeram macros (FIRM) before RTLMP runs.
+
+#### 2026-06-09 — toolchain upgrade k8s parameter sweep
+
+- **2026-06-09 toolchain upgrade — k8s parameter sweep**: the original config (util 60, repair skipped) GRT-*hangs* on the new tools; util 50 routes but with a buffer explosion (WNS −9088 ps, 436 k cells). A 5-variant k8s sweep (util × density × halo × routing-adjustment × repair-on) found the best config: **`CORE_UTILIZATION=45`, `PLACE_DENSITY=0.50`, `MACRO_PLACE_HALO=12 12`, repair ON** (the ODB-1200 `SKIP_*_REPAIR` removed — the new resizer converges). This **reaches `_final` at WNS −3502 ps** (vs −9088 / hang), util 45.5 %, ~240 k cells. Still negative vs the +122 ps baseline — the new RTLMP/router slow this 65-macro design's SRAM paths and no flow-knob combo recovered it fully — so it builds but is a **flagged QoR regression**. Sweep ranking: util45-repair −3502 > util55-repair −3790 > util60-repair −4585 > util50-skips −5208.
+
+#### 2026-06-11 — explicit-die sweep
+
+- **2026-06-11 — explicit-die sweep (a1/a2/a3), inconclusive → e4 retained**: unlike nangate45/sky130 (where a bigger `DIE_AREA` cured an RTLMP-packing / GRT-congestion regression), asap7's regression is buffer/SRAM-path bound, not congestion. Three explicit-die variants (`DIE_AREA` 2400/2800/3200 µm², density 0.45/0.40/0.35, halo 20/30/40, repair-ON) were run on k8s. All three **routed** (each reached `5_2_route` / `6_final.odb`), confirming routability isn't the limiter — but none produced a clean, attributable final WNS: the k8s variants share `top="cnn"` so they collide on the same artifact-PVC path, and every variant's job died at the post-route **gallery GUI render** (`Db save failed` under xvfb), which then triggered a full 24 h flow retry. The sweep yielded no evidence the bigger die beats e4's −3502 ps, so the variant targets were removed and the committed **e4 config is the final answer** (finishes, flagged-negative; deeper recovery needs an RTL pipeline or looser clock, both out of scope). Final run done locally to populate the disk cache.
+
+#### 2026-07 re-validation — `SKIP_INCREMENTAL_REPAIR` added
+
+- **2026-07 re-validation (bazel-orfs 6c1bbca / OpenROAD b65c274c) — `SKIP_INCREMENTAL_REPAIR` added**:
+  on the newer resizer the post-GRT `repair_timing` **does not converge** on cnn-asap7's
+  macro-placement-bound critical path. It cannot fix the structural path (WNS ~−1476 ps at the
+  GRT stage = the same ≈−49 % Fmax macro regression) but keeps iterating; per-iteration
+  incremental STA time explodes past an hour, so the stage never terminates (observed 7 h+ with
+  TNS crawling and no closure — had to be killed). Fix: **`SKIP_INCREMENTAL_REPAIR = 1`** — GRT
+  then finishes in ~37 min and the design reaches `_final` (k8s-verified). **Final post-route QoR**:
+  219 829 logic cells (−11.0 %, the omitted repair no longer sprays buffers), WNS **−2869 ps**
+  (still violated — the macro-placement-bound reg2reg path — but +634 ps *better* than the −3503 ps
+  baseline), Fmax **0.258 GHz** (+17.5 % vs baseline), power 490 mW. So vs the (already-regressed)
+  baseline it is actually a marginal improvement *and* it now finishes; the design still carries the
+  documented **macro-placement Fmax regression** vs the original pre-regression state (repair was
+  never going to fix that). NOTE: cnn-asap7's stage ODBs exceed the Cloudflare 100 MB cache-upload
+  cap (413 on `5_1_grt.odb`), so it stays a local/large build; and its detail route is
+  congestion-slow (~4–5 h) independent of the repair issue (whole flow ~6.5 h on k8s).
+
+#### 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
+
+- **asap7**: major recovery of the 2026-06 RTLMP macro regression. WS −1566 ps @ 1000 ps
+  sweep clock (vs −2869 baseline), period_min 2566 ps → Fmax 0.390 GHz (vs 0.22, **+77 %**),
+  204 517 logic cells (−17 % vs 247 053). TC corner (advisory) and it still improves. Pass.
+
+**Status then**: reaches `_final` on bazel-orfs 553c1c3 via the k8s param sweep; **WNS still flagged-negative** (improved substantially on the 2026-11 pin — see above).
+
+#### 2026-11-20 — manual connectivity-driven floorplan
 
 - **Manual connectivity-driven floorplan — Fmax +31.5 %, die −28 %
   (2026-11-20, `ca2e1465`+`e772ce00`)**: hand placement replacing RTLMP
@@ -94,41 +131,77 @@ nangate45 stays on CACTI; its aspects come out 1.2–1.6 for cnn's four sizes.
   GRT pin_access for exactly this). Follow-up: with the structural path
   improved, retest dropping SKIP_INCREMENTAL_REPAIR.
 
-**Status**: reaches `_final` on bazel-orfs 553c1c3 via the k8s param sweep; **WNS still flagged-negative** (improved substantially on the 2026-11 pin — see above).
+#### 2026-12-05 — IO delays from the period
 
-`hightide_design()` with `CORE_UTILIZATION=60`, `PLACE_DENSITY=0.40`. Default RTLMP places the four `fakeram_w16_l32768` macros. **MPL-0040** workaround required — see CLAUDE.md bug table: `macros.tcl` pre-places the fakeram macros (FIRM) before RTLMP runs.
-
-- **2026-06-09 toolchain upgrade — k8s parameter sweep**: the original config (util 60, repair skipped) GRT-*hangs* on the new tools; util 50 routes but with a buffer explosion (WNS −9088 ps, 436 k cells). A 5-variant k8s sweep (util × density × halo × routing-adjustment × repair-on) found the best config: **`CORE_UTILIZATION=45`, `PLACE_DENSITY=0.50`, `MACRO_PLACE_HALO=12 12`, repair ON** (the ODB-1200 `SKIP_*_REPAIR` removed — the new resizer converges). This **reaches `_final` at WNS −3502 ps** (vs −9088 / hang), util 45.5 %, ~240 k cells. Still negative vs the +122 ps baseline — the new RTLMP/router slow this 65-macro design's SRAM paths and no flow-knob combo recovered it fully — so it builds but is a **flagged QoR regression**. Sweep ranking: util45-repair −3502 > util55-repair −3790 > util60-repair −4585 > util50-skips −5208.
-- **2026-07 re-validation (bazel-orfs 6c1bbca / OpenROAD b65c274c) — `SKIP_INCREMENTAL_REPAIR` added**:
-  on the newer resizer the post-GRT `repair_timing` **does not converge** on cnn-asap7's
-  macro-placement-bound critical path. It cannot fix the structural path (WNS ~−1476 ps at the
-  GRT stage = the same ≈−49 % Fmax macro regression) but keeps iterating; per-iteration
-  incremental STA time explodes past an hour, so the stage never terminates (observed 7 h+ with
-  TNS crawling and no closure — had to be killed). Fix: **`SKIP_INCREMENTAL_REPAIR = 1`** — GRT
-  then finishes in ~37 min and the design reaches `_final` (k8s-verified). **Final post-route QoR**:
-  219 829 logic cells (−11.0 %, the omitted repair no longer sprays buffers), WNS **−2869 ps**
-  (still violated — the macro-placement-bound reg2reg path — but +634 ps *better* than the −3503 ps
-  baseline), Fmax **0.258 GHz** (+17.5 % vs baseline), power 490 mW. So vs the (already-regressed)
-  baseline it is actually a marginal improvement *and* it now finishes; the design still carries the
-  documented **macro-placement Fmax regression** vs the original pre-regression state (repair was
-  never going to fix that). NOTE: cnn-asap7's stage ODBs exceed the Cloudflare 100 MB cache-upload
-  cap (413 on `5_1_grt.odb`), so it stays a local/large build; and its detail route is
-  congestion-slow (~4–5 h) independent of the repair issue (whole flow ~6.5 h on k8s).
-- **2026-06-11 — explicit-die sweep (a1/a2/a3), inconclusive → e4 retained**: unlike nangate45/sky130 (where a bigger `DIE_AREA` cured an RTLMP-packing / GRT-congestion regression), asap7's regression is buffer/SRAM-path bound, not congestion. Three explicit-die variants (`DIE_AREA` 2400/2800/3200 µm², density 0.45/0.40/0.35, halo 20/30/40, repair-ON) were run on k8s. All three **routed** (each reached `5_2_route` / `6_final.odb`), confirming routability isn't the limiter — but none produced a clean, attributable final WNS: the k8s variants share `top="cnn"` so they collide on the same artifact-PVC path, and every variant's job died at the post-route **gallery GUI render** (`Db save failed` under xvfb), which then triggered a full 24 h flow retry. The sweep yielded no evidence the bigger die beats e4's −3502 ps, so the variant targets were removed and the committed **e4 config is the final answer** (finishes, flagged-negative; deeper recovery needs an RTL pipeline or looser clock, both out of scope). Final run done locally to populate the disk cache.
 - **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (the SDC's existing clk_io_pct 0.125, previously unused). Reruns from synthesis.
+
+#### 2026-12-13 — −100 ps slack target met (`5b232d78`)
+
+Clock 1000 → 2000 ps (reg2reg floor × 1.10; the 1000 ps build missed setup by −1022 ps, the macro-placement-bound path), plus the IO latency helper (base 0.125 × period). NRP `_final`: setup WS **+64.6 ps** (TNS 0), hold WS **−24.6 ps** (TNS −199 ps), Fmax 516.7 MHz (period_min 1935 ps, set/period_min 1.03 — converged), power 231.1 mW.
+
+### Known issues / open questions
+- None.
 
 ## nangate45
 
-**Status**: **fixed on bazel-orfs 553c1c3 via the k8s param sweep** (bigger die).
+**Status**: finishing — setup WS +432 ps, hold WS +19 ps at the 3.15 ns clock (2026-12-13, `5b232d78`)
+
+### Configuration
+- `SYNTH_HIERARCHICAL = 1`
+- `DIE_AREA = "0 0 7000 7000"`, `CORE_AREA = "2 2 6998 6998"`, `PLACE_DENSITY = 0.45`
+- `RTLMP_MIN_CHANNEL_SIZE = "100 100"`
+- `PLACE_PINS_ARGS = "-exclude top:* -exclude left:* -exclude right:* -min_distance 4 -min_distance_in_tracks"`
+- `PRE_CTS_TCL = pre_cts.tcl` (`io_latency_shift.tcl` + `io_latency_shift_ft.tcl`)
+- Clock: `3.15 ns` (`clk_io_pct 0.2`)
+
+### Decisions
+
+#### Original configuration (before 2026-06)
 
 Fixed `DIE_AREA = 0 0 4502 4277` (auto-sizing didn't leave enough room for the 4 large macros). All 367 IO pins force-placed onto the bottom edge with `PLACE_PINS_ARGS` to avoid clustering and shorten routes to the stdcell band below the four `w16_l32768` macros at the top of the die. Default RTLMP for macro placement.
+
+#### 2026-06 — toolchain upgrade + k8s parameter sweep
 
 - **2026-06-04 toolchain upgrade**: at the old 4502×4277 µm die the new RTLMP packed cnn's 65 macros too tightly, lengthening the SRAM paths — WNS −362 → −3113 ps, Fmax 0.35 → 0.18 GHz (−49 %).
 - **2026-06-10 — k8s param sweep**: same fix as sky130 — **give RTLMP more room**. A 4-variant die sweep found **`DIE_AREA = 0 0 7000 7000`, `PLACE_DENSITY = 0.45`, `MACRO_PLACE_HALO = 50 50`** recovers it: **WNS −60 ps** (≈ closed, vs the −362 ps baseline) at **Fmax 0.39 GHz** (better than the 0.35 baseline), util 19 %. Smaller dies were progressively worse (6×6 → −1571 ps), so the 7×7 die is the sweet spot. **Recovered.**
 
+**Status then**: **fixed on bazel-orfs 553c1c3 via the k8s param sweep** (bigger die).
+
+#### 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
+
+- **nangate45**: WS −0.58 ns @ 2.5 ns (vs −0.31 baseline), period_min 3.08 ns → Fmax
+  0.325 GHz (vs 0.36, **−9.7 % — flagged**, past the ~5 % gate). 186 471 cells (+1.2 %).
+  Accepted without knob-chasing given cnn's documented RTLMP volatility and the big wins
+  on the other two platforms; candidate recovery per the 2026-06 precedent below is
+  giving RTLMP more room (die/halo/density re-sweep) in a later pass.
+  **Signed off 2026-11-16 (Matt): the RTLMP-driven Fmax swings are accepted for this
+  release — no further recovery work planned.** cnn's critical paths are macro-to-logic
+  across 65 SRAMs, so Fmax is expected to move with every RTLMP change; treat per-pin
+  swings (either direction) as the design's known behavior unless a platform stops
+  finishing.
+
+#### 2026-12-13 — −100 ps slack target met (`5b232d78`)
+
+Clock 2.5 → 3.15 ns (reg2reg floor × 1.10; the 2.5 ns build missed setup by −578 ps), plus the IO latency helper (`pre_cts.tcl`: `io_latency_shift.tcl` + `io_latency_shift_ft.tcl`, base 0.2 × period). NRP `_final`: setup WS **+432 ps** (TNS 0), hold WS **+19 ps** (TNS 0), Fmax 368.0 MHz (period_min 2.72 ns), power 1132.6 mW. set/period_min = 1.16, so there is room to tighten toward ~3.0 ns later.
+
+### Known issues / open questions
+- None.
+
 ## sky130hd
 
-**Status**: **fixed on bazel-orfs 553c1c3 via the k8s param sweep.** The 7×7 mm die hard-failed routing (GRT-0116 / GRT-0183) on the new global router. The sweep found that a **larger die fixes it**: `DIE_AREA = 0 0 8000 8000`, `PLACE_DENSITY = 0.35`, `MACRO_PLACE_HALO = 80 80` routes clean to `_final` at **WNS +770 ps**, util 44 %. (A 9×9 mm variant also passed; 8×8 is the smaller of the two. Halo 100 on the 7×7 die instead hit MPL-0004 — cluster too big; routing-adjustment alone on the 7×7 die failed GRT-0183.)
+**Status**: finishing — WS +0.34 ns at the 10 ns clock (2026-11 toolchain upgrade)
+
+### Configuration
+- `SYNTH_HIERARCHICAL = 1`
+- `DIE_AREA = "0 0 8000 8000"`, `CORE_AREA = "5 5 7995 7995"`, `PLACE_DENSITY = 0.35`
+- `RTLMP_MIN_CHANNEL_SIZE = "160 160"`
+- Clock: `10.0 ns` (`clk_io_pct 0.2`)
+
+### Decisions
+
+#### 2026-05-16 — first full RTL→GDS
+
+- **2026-05-16**: full RTL→GDS, 0 GRT overflow on every layer (met2 1.46% usage), detail route 100% with 0 violations.
 
 This was the hardest port — full RTL→GDS only landed after a stack of three independent fixes:
 
@@ -136,7 +209,11 @@ This was the hardest port — full RTL→GDS only landed after a stack of three 
 2. **Fixed-grid `MACRO_PLACEMENT_TCL`** (all macros R0, channel below every row) — every fakeram puts all signal pins on its bottom met2 edge; RTLMP was pin-edge-blind and clustered them so escape lanes collided. The hand grid faces every pin edge onto a clear channel.
 3. **`PLACE_DENSITY=0.20` + `MACRO_PLACE_HALO=300`** — spread the 28.6% std-cell utilization across the near-empty die instead of clumping them onto the macro pin edges.
 
-### R4 banks experiment (2026-05-20)
+cnn-asap7 and cnn-nangate45 pass with RTLMP; only sky130's coarse pitch needed the hand grid + spread.
+
+#### R4 banks experiment (2026-05-20)
+
+- **2026-05-20** (R4): banks experiment shrunk macros 94% — die from 400 mm² to 49 mm².
 
 After the close, the four 32K macros were sub-banked via cfg (`w16_l32768 banks=16`, `w16_l8192 banks=4`) — `4.93 × 4.01 mm → 1.23 × 1.00 mm` per macro (**−94% macro area**). With tiny macros the floorplan was retuned:
 
@@ -149,17 +226,14 @@ After the close, the four 32K macros were sub-banked via cfg (`w16_l32768 banks=
 
 The hand-placed coordinates from #2 above were valid for the old enormous macros and are obsolete now. Inline rationale lives in `designs/sky130hd/cnn/BUILD.bazel`.
 
-### Decisions
+#### 2026-06 — toolchain upgrade k8s parameter sweep
 
-- **2026-05-16**: full RTL→GDS, 0 GRT overflow on every layer (met2 1.46% usage), detail route 100% with 0 violations.
-- **2026-05-20** (R4): banks experiment shrunk macros 94% — die from 400 mm² to 49 mm².
+**Status then**: **fixed on bazel-orfs 553c1c3 via the k8s param sweep.** The 7×7 mm die hard-failed routing (GRT-0116 / GRT-0183) on the new global router. The sweep found that a **larger die fixes it**: `DIE_AREA = 0 0 8000 8000`, `PLACE_DENSITY = 0.35`, `MACRO_PLACE_HALO = 80 80` routes clean to `_final` at **WNS +770 ps**, util 44 %. (A 9×9 mm variant also passed; 8×8 is the smaller of the two. Halo 100 on the 7×7 die instead hit MPL-0004 — cluster too big; routing-adjustment alone on the 7×7 die failed GRT-0183.)
 
-cnn-asap7 and cnn-nangate45 pass with RTLMP; only sky130's coarse pitch needed the hand grid + spread.
+#### 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
 
-## 2026-12-13 — nangate45: −100 ps slack target met (`5b232d78`)
+- **sky130hd**: WS +0.34 ns @ 10 ns (vs **−4.69 ns** baseline), period_min 9.66 ns → Fmax
+  0.104 GHz (vs 0.07, **+48 %**), 155 759 cells (−4.9 %). Pass — large improvement.
 
-Clock 2.5 → 3.15 ns (reg2reg floor × 1.10; the 2.5 ns build missed setup by −578 ps), plus the IO latency helper (`pre_cts.tcl`: `io_latency_shift.tcl` + `io_latency_shift_ft.tcl`, base 0.2 × period). NRP `_final`: setup WS **+432 ps** (TNS 0), hold WS **+19 ps** (TNS 0), Fmax 368.0 MHz (period_min 2.72 ns), power 1132.6 mW. set/period_min = 1.16, so there is room to tighten toward ~3.0 ns later.
-
-## 2026-12-13 — asap7: −100 ps slack target met (`5b232d78`)
-
-Clock 1000 → 2000 ps (reg2reg floor × 1.10; the 1000 ps build missed setup by −1022 ps, the macro-placement-bound path), plus the IO latency helper (base 0.125 × period). NRP `_final`: setup WS **+64.6 ps** (TNS 0), hold WS **−24.6 ps** (TNS −199 ps), Fmax 516.7 MHz (period_min 1935 ps, set/period_min 1.03 — converged), power 231.1 mW.
+### Known issues / open questions
+- None.
