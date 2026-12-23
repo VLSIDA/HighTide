@@ -78,6 +78,10 @@ single_version_override(
         "//patches:yosys-0005-rom-names-per-module-memory-bmux2rom.patch",
         "//patches:yosys-0007-techmap-order-by-name.patch",
         "//patches:yosys-0009-python-generated-file-remote-exec.patch",
+        # HighTide-only: backport of YosysHQ/yosys#6671 (yosys#6676, a 0.72
+        # fsm_extract regression; litedram fails synth without it). Drop
+        # when bazel-orfs moves to a yosys that carries 26e00b61.
+        "//patches:yosys-6671-consteval-cell-without-y-port.patch",
     ],
 )
 

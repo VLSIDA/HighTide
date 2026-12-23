@@ -1,0 +1,23 @@
+yosys: ConstEval returns false for a cell without a Y port (fsm_extract)
+
+Backport of YosysHQ/yosys#6671 (merged 2026-12-16, 26e00b61), which
+fixes yosys#6676: a 0.72 regression where fsm_extract asserts
+`cell->hasPort(ID::Y)` in kernel/consteval.h when one FSM's control
+input is driven by another, already-extracted FSM. litedram (asap7,
+nangate45, sky130hd) hits it in the first synth pass. Retires at a
+yosys release that contains 26e00b61.
+
+diff --git a/kernel/consteval.h b/kernel/consteval.h
+index 23339da5882..865af8bb042 100644
+--- a/kernel/consteval.h
++++ b/kernel/consteval.h
+@@ -133,7 +133,8 @@ struct ConstEval
+ 
+ 		RTLIL::SigSpec sig_a, sig_b, sig_s, sig_y;
+ 
+-		log_assert(cell->hasPort(ID::Y));
++		if (!cell->hasPort(ID::Y))
++			return false;
+ 		sig_y = values_map(assign_map(cell->getPort(ID::Y)));
+ 		if (sig_y.is_fully_const())
+ 			return true;
