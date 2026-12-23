@@ -14,7 +14,7 @@ PDKS = {
 def _gallery_image(name, src):
     """Render a final-stage screenshot from a routed ODB.
 
-    Produces <name>.png via xvfb-run + OpenROAD GUI.
+    Produces <name>.png headless via save_image -web (no Qt/xvfb).
     """
     orfs_run(
         name = name,
@@ -25,9 +25,7 @@ def _gallery_image(name, src):
         # `arguments` against variables.yaml, so they go in user_arguments.
         user_arguments = {
             "GALLERY_IMAGE": "$(location :" + name + ".png)",
-            "OR_ARGS": "-gui",
         },
-        extra_args = "OPENROAD_CMD='xvfb-run -a $(OPENROAD_EXE) -exit $(OPENROAD_ARGS)'",
         script = "//tools/gallery:final_image.tcl",
     )
 

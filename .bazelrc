@@ -9,11 +9,9 @@ try-import %workspace%/bazel-orfs/.bazelrc
 # is already retargeted to tools/downloader.cfg further down.
 build --workspace_status_command=
 
-# Build OpenROAD from source with the GUI enabled (needed by the _gallery
-# image render, which runs `openroad -gui` under xvfb).  bazel-orfs carried
-# this in its own .bazelrc until 553c1c3 dropped it; declare it here so the
-# gallery targets keep working across submodule bumps.
-build --@openroad//:platform=gui
+# No --@openroad//:platform=gui: since bazel-orfs e6f9b6c6 OpenROAD builds
+# without Qt (patch 0251; the flag only accepts "cli") and the _gallery
+# render uses the headless save_image -web renderer.
 
 # Remote cache (R2-backed Cloudflare Worker, see tools/r2-cache/) —
 # publicly readable, auth required to write.  To enable writes, add to .bazelrc.user

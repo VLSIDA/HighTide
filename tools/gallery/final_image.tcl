@@ -1,6 +1,5 @@
 # Final-stage gallery screenshot for HighTide designs.
-# Mirrors bazel-orfs/gallery/scripts/route_image.tcl: routed view with
-# signal nets visible, power/ground hidden.
+# Routed view with signal nets visible, power/ground hidden.
 
 read_db $::env(ODB_FILE)
 
@@ -15,13 +14,15 @@ set width_um [expr {$xhi - $xlo}]
 set height_um [expr {$yhi - $ylo}]
 set width_px [expr {$width_um > $height_um ? 2000 : int(2000.0 * $width_um / $height_um)}]
 
-gui::clear_highlights -1
-gui::clear_selections
-
-gui::set_display_controls "Nets/Power" visible false
-gui::set_display_controls "Nets/Ground" visible false
-gui::set_display_controls "Nets/Signal" visible true
-gui::set_display_controls "Misc/Scale bar" visible true
-
-gui::fit
-save_image -area [list $xlo $ylo $xhi $yhi] -width $width_px $::env(GALLERY_IMAGE)
+# Headless web renderer (save_image -web): the 2027Q1 toolchain builds
+# OpenROAD without Qt, so there is no -gui / xvfb path any more.
+save_image -web -width $width_px \
+  -area [list $xlo $ylo $xhi $yhi] \
+  -display_option {{Nets/Power} false} \
+  -display_option {{Nets/Ground} false} \
+  -display_option {{Nets/Signal} true} \
+  -display_option {{Misc/Scale bar} true} \
+  $::env(GALLERY_IMAGE)
+if { ![file exists $::env(GALLERY_IMAGE)] } {
+  error "save_image -web wrote no file at $::env(GALLERY_IMAGE)"
+}

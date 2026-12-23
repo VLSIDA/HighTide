@@ -51,7 +51,7 @@ Caveat: this is a portable *input* contract, not a complete tool-independent flo
 
 ### Key Relationships
 
-- **`MODULE.bazel`** — Mirrors `bazel-orfs`'s root-only overrides (it pins ORFS/OpenROAD via `archive_override` tarballs, builds OpenROAD from source, yosys `0.64`, sv-lang/scip/sed/boost.unordered `single_version_override`s) and adds HighTide's yosys-slang plugin. Keep in sync with `bazel-orfs/MODULE.bazel` at the pinned submodule commit when bumping (see the `upgrade-tools` skill). `.bazelrc` carries `--@openroad//:platform=gui` (needed by the `_gallery` render)
+- **`MODULE.bazel`** — Mirrors `bazel-orfs`'s root-only overrides (it pins ORFS/OpenROAD via `archive_override` tarballs, builds OpenROAD from source, yosys `0.72`, sv-elab `single_version_override`s); the slang plugin comes from `@sv-elab` via `orfs.default()`. Keep in sync with `bazel-orfs/MODULE.bazel` at the pinned submodule commit when bumping (see the `upgrade-tools` skill). Since bazel-orfs `e6f9b6c6` OpenROAD builds without Qt; the `_gallery` render uses headless `save_image -web` (no xvfb, no `platform=gui` flag)
 - **`defs.bzl`** — `hightide_design()` macro wrapping `orfs_flow()` with common defaults (`GDS_ALLOW_EMPTY`, platform-to-PDK mapping)
 - **`BUILD.bazel`** (root) — Defines the `merge_yosys_share` target that bundles the yosys-slang plugin
 - Each design has a `BUILD.bazel` calling `hightide_design()` with its parameters (utilization, density, SRAMs, etc.)
