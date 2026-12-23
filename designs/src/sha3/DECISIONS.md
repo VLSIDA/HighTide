@@ -63,8 +63,8 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 
 ## nangate45
 
-**Status**: finishing — clean on the 2026-11 pin (WNS +0.33 ns, period_min 1.76 ns, Fmax 568 MHz)
-**Last updated**: 2026-11
+**Status**: finishing — 2027Q1 toolchain (`3aa9c6cf`): setup WS +328.2 ps, hold WS +117.3 ps on the 2.09 ns clock, period_min 1.76 ns (568 MHz); logic cells +16.2 % (flagged)
+**Last updated**: 2026-12-23 (commit `3aa9c6cf`)
 
 ### Configuration
 - `CORE_UTILIZATION = 45`
@@ -77,8 +77,10 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 - **2026-06-11/12 freq-push (`a5a9f887`, `b3c87801`)**: clock 2.5 → 2.22 → 2.09 ns (last step: `report_clock_min_period` × 1.10).
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean, WNS +0.33 ns, period_min 1.76 ns (Fmax 568 MHz), 16932 logic cells.
 
+- **2026-12-23 `3aa9c6cf` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. Timing unchanged: setup WS +328.2 ps, hold WS +117.3 ps, period_min 1.76 ns (568 MHz). **19,670 logic cells, +16.2 % vs 16,932 — FLAGGED** (15,525 combinational, 1,600 sequential, 1,386 timing-repair buffers, 630 inverters, 529 clock buffers/inverters). The 2026-11 per-class split was not recorded, so the growth is not yet attributed to synthesis vs repair; compare `1_synth` stats against the 2026-11 build.
+
 ### Known issues / open questions
-- None.
+- Logic cells +16.2 % on the 2027Q1 toolchain with timing unchanged; source (yosys 0.72 mapping vs resizer) not yet attributed.
 
 
 ## sky130hd
