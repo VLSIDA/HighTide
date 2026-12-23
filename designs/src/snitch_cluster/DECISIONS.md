@@ -66,6 +66,7 @@ its macros with the new names after this lands.
 - **2026-12-16 — 6860 ps clock (period_min × 1.10): meets the −100 ps target.** NRP, a9a1802: setup WS **−52.0 ps** / TNS −2.67 ns, hold WS **+25.2 ps** / TNS 0, period_min 6912 ps (144.7 MHz). The final stage was OOM-killed at 96 Gi twice with route cached and finished at 160 Gi / 4 CPU (`k8s/design_resources.conf`; restore 16 CPU if route reruns). Open: 15 850 max-slew and 12 max-cap violations are reported; both repair passes are skipped, so nothing fixes them after CTS.
 
 - **2026-12-18 — die 1500 -> 1100 um.** The 26Q4 result (setup -52 ps, hold +25 ps) used 16.3 % of a 2.22 mm2 core: 0.215 mm2 of std cells and 0.146 mm2 of macros. 1100 um gives ~30 % utilization, std-cell density ~18 %; RTLMP re-places the macros. Reruns from floorplan.
+- **2026-12-19 — 1100 um misses the target (NRP, `43a89dd2`).** Die 1.21 mm², utilization 29.9 % (std cells 20.1 %). Setup WS **−189.4 ps** (26Q4 at 1500 um: −52 ps), hold WS +9.0 ps, Fmax 141.9 MHz. The smaller die cost ~137 ps of setup. Parked until the next release (user, 2026-12-23); options then: an intermediate die (~1300 um) or back to 1500.
 
 ## nangate45
 

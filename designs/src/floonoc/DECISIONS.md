@@ -74,6 +74,7 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
   may need a smaller proxy RAM (e.g. w64_l4096) or a huge die; decide at
   retune. PSM-0069 edge_margin fix must be redone on the new sky
   floorplan.
+- **2026-12-19 — rework run failed on NRP.** The pod log was gone before it was read, so the failing stage is not recorded. Parked until the next release (user, 2026-12-23); floonoc-asap7 stays out of 26Q4.
 
 ## nangate45
 
@@ -176,3 +177,4 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 ### Known issues / open questions
 - Possible refinement: separate output shift (~2330 ps) from the input shift (2500 ps) to remove the ~800 reg->HBM-output hold endpoints at CTS.
 - Clock still at the 7000 ps probe value; tighten via `period_min` after `_final`.
+- **2026-12-19 — finishes and meets the −100 ps target (NRP).** GRT report: setup WS **+744.6 ps**, hold WS **−84.3 ps**, Fmax 159.9 MHz. Die 2.75 mm², std-cell utilization 17.7 % (83.8 % with fill). Not in 26Q4 (in flight at the tag); goes into the next release.
