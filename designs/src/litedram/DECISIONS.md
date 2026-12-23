@@ -146,7 +146,7 @@ Cell breakdown (excluding fill/tap/tie): 4393 sequential, 16486 multi_input_comb
 
 ## nangate45
 
-**Status**: finishing — WS +0.14 ns at the 1.98 ns clock (2026-11-06 `litedram_asic` validation)
+**Status**: finishing — 2027Q1 toolchain (`6a910b87`): setup WS +303.2 ps, hold WS +34.4 ps on the 1.98 ns clock, period_min 1.68 ns (596 MHz) (2026-12-23)
 
 ### Configuration
 - `top = "litedram_asic"`
@@ -183,8 +183,10 @@ util=90 still has +6.87 ns slack on the 12 ns clock — clock could be tightened
 
 - **nangate45**: WS +0.14 ns at 1.98 ns (period_min 1.84 ns), 17 843 cells, zero violations.
 
+- **2026-12-23 `6a910b87` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72 + the yosys#6671 backport), k8s.** No config change. Synthesis needed the backport (yosys#6676). Setup WS **+303.2 ps**, hold WS +34.4 ps, period_min **1.68 ns** (596 MHz, **+9.5 %** vs 1.84 ns), 19,066 logic cells (+6.9 % vs 17,843, flagged; the cells buy the faster period). set/period_min = 1.18, so the clock could tighten to ~1.85 ns in a PPA pass.
+
 ### Known issues / open questions
-- None.
+- Logic cells +6.9 % on the 2027Q1 toolchain alongside a 9.5 % faster period_min; the 1.98 ns clock is 1.18x period_min (tighten in a PPA pass).
 
 ## sky130hd
 
