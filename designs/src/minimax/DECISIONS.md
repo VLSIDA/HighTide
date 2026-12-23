@@ -20,8 +20,8 @@ A small RISC-V core (~10–20k stdcells, no macros).  Used as a real-RTL smoke t
 
 ## asap7
 
-**Status**: finishing — 2026-12-18 (`88f02be2`): setup WS −15.0 ps, hold WS +50.5 ps on the 1140 ps clock (period_min 1155 ps, 866 MHz); meets the −100 ps slack target
-**Last updated**: 2026-12-18 (commit `88f02be2`)
+**Status**: finishing — 2026-12-23 2027Q1 toolchain (`6a910b87`): setup WS +9.8 ps, hold WS +51.7 ps on the 1140 ps clock (period_min 1130 ps, 885 MHz); meets the −100 ps slack target
+**Last updated**: 2026-12-23 (commit `6a910b87`)
 
 ### Configuration
 - `CORE_UTILIZATION = 65` — packs std cells tight; design fits at higher util than typical for asap7
@@ -45,6 +45,7 @@ A small RISC-V core (~10–20k stdcells, no macros).  Used as a real-RTL smoke t
   close would need the clock retargeted to ~1140 ps (period_min × 1.10)
   — left for the PPA pass since timing gates are advisory this upgrade.
 - **2026-12-18 `88f02be2` — clock 900 -> 1140 ps for the -100 ps target.** 1140 ps = TC period_min (1034 ps) x 1.10. Local `_final`: setup WS **-15.0 ps** (TNS -1.17 ns), hold WS **+50.5 ps**, period_min 1155 ps (866 MHz; synthesis eases off at the relaxed target, as the 2026-05 note predicted), 16,523 logic cells, 0 slew/cap violations.
+- **2026-12-23 `6a910b87` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. Setup WS **+9.8 ps** (was −15.0), hold WS **+51.7 ps**, period_min 1130 ps (885 MHz, +2.2 % vs 1155 ps), 16,448 logic cells (−0.5 %). Within the ~5 % QoR rule.
 
 ### Known issues / open questions
 - None.
