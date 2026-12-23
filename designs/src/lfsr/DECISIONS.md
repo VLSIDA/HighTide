@@ -59,8 +59,8 @@ The three RTL files are no longer a git submodule + checked-in vendored copy. Th
 
 ## sky130hd
 
-**Status**: finishing — 2026-11 toolchain: WNS +0.09 ns on the 1.4 ns clock, period_min 1.31 ns (Fmax 766 MHz)
-**Last updated**: 2026-11 toolchain upgrade
+**Status**: finishing — 2027Q1 toolchain (`3aa9c6cf`): setup WS +101.0 ps, hold WS +291.5 ps on the 1.4 ns clock, period_min 1.30 ns (770 MHz)
+**Last updated**: 2026-12-23 (commit `3aa9c6cf`)
 
 ### Configuration
 - `CORE_UTILIZATION = 40`
@@ -71,6 +71,8 @@ The three RTL files are no longer a git submodule + checked-in vendored copy. Th
 - **2026-05-01 `6511fb56`**: clock relaxed in PR #109 (same shape as asap7) to match achievable Fmax on sky130hd's coarser cells.
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. QoR within tolerance (WNS 10.95 → 22.01 ps, Fmax 0.72 → 0.73 GHz, 139 → 135 cells). No changes needed.
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: clean, WNS +0.09 ns, period_min 1.31 ns (Fmax 766 MHz), 124 logic cells. No change needed.
+
+- **2026-12-23 `3aa9c6cf` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. Setup WS +101.0 ps, hold WS +291.5 ps, period_min 1.30 ns (770 MHz, +0.8 %), 117 logic cells (−7). set/period_min = 1.08, converged.
 
 ### Known issues / open questions
 - None.

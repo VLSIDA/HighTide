@@ -53,8 +53,8 @@ A small RISC-V core (~10–20k stdcells, no macros).  Used as a real-RTL smoke t
 
 ## nangate45
 
-**Status**: finishing — 2026-11 toolchain: WNS +0.01 ns on the 1.6 ns clock (period_min 1.59 ns); logic cells +12.3 % from yosys 0.68 mapping (flagged)
-**Last updated**: 2026-11 toolchain upgrade
+**Status**: finishing — 2027Q1 toolchain (`3aa9c6cf`): setup WS −3.0 ps, hold WS +104.9 ps on the 1.6 ns clock (period_min 1.60 ns, 624 MHz)
+**Last updated**: 2026-12-23 (commit `3aa9c6cf`)
 
 ### Configuration
 - `CORE_UTILIZATION = 60`
@@ -67,8 +67,10 @@ A small RISC-V core (~10–20k stdcells, no macros).  Used as a real-RTL smoke t
 - **2026-06-04**: validated on the bazel-orfs 553c1c3 / OpenROAD 299f3015 / yosys 0.64 upgrade. WNS +9.9 → −1.51 ps on the 1.6 ns clock (achievable-period +0.07%, Fmax change <1% — within tolerance); 13795 logic cells, util 62.5%. Single endpoint ~1.5 ps short; not re-tuned (same rationale as asap7). No SDC/RTL change.
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68.bcr.2; Bazel 9.1.1; asap7 corner BC->TC)**: finishes, timing flat (WNS +0.01 ns, period_min 1.59 ns) but **15487 logic cells, +12.3% vs 13795 -- FLAGGED**. Growth is synthesis-side (15372 cells already at 1_synth), i.e. yosys/abc 0.68 mapping, same class as the yosys-0.64 vortex growth; post-synth stages add <1%. Not knob-chased on this small design; watch whether it is systematic across nangate45 as the validation ladder climbs.
 
+- **2026-12-23 `3aa9c6cf` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. Setup WS **−3.0 ps**, hold WS +104.9 ps, period_min 1.60 ns (624 MHz, −0.6 % vs 1.59 ns). **13,866 logic cells**, −10.5 % vs the flagged 15,487 and +0.5 % vs the pre-0.68 13,795, so yosys 0.72 removed the 0.68 mapping growth. Within the ~5 % QoR rule; the flag is cleared.
+
 ### Known issues / open questions
-- Logic-cell count +12.3 % (15487 vs 13795) from yosys/abc 0.68 synthesis mapping since the 2026-11 upgrade; not knob-chased.
+- None. (The yosys 0.68 logic-cell growth is gone on 0.72: 13,866 cells.)
 
 
 ## sky130hd
