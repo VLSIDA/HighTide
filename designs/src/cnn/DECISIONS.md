@@ -144,7 +144,7 @@ Clock 1000 → 2000 ps (reg2reg floor × 1.10; the 1000 ps build missed setup by
 
 ## nangate45
 
-**Status**: finishing — setup WS +432 ps, hold WS +19 ps at the 3.15 ns clock (2026-12-13, `5b232d78`)
+**Status**: finishing within the −100 ps target on the 2027Q1 toolchain (2026-12-24, `25965e95`): setup WS +803.2 ps, hold WS −33.7 ps at the 3.15 ns clock, period_min 2.35 ns.
 
 ### Configuration
 - `SYNTH_HIERARCHICAL = 1`
@@ -184,8 +184,11 @@ Fixed `DIE_AREA = 0 0 4502 4277` (auto-sizing didn't leave enough room for the 4
 
 Clock 2.5 → 3.15 ns (reg2reg floor × 1.10; the 2.5 ns build missed setup by −578 ps), plus the IO latency helper (`pre_cts.tcl`: `io_latency_shift.tcl` + `io_latency_shift_ft.tcl`, base 0.2 × period). NRP `_final`: setup WS **+432 ps** (TNS 0), hold WS **+19 ps** (TNS 0), Fmax 368.0 MHz (period_min 2.72 ns), power 1132.6 mW. set/period_min = 1.16, so there is room to tighten toward ~3.0 ns later.
 
+#### 2026-12-24 — 2027Q1 toolchain (`25965e95`)
+- NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+803.2 ps**, hold WS **−33.7 ps**, period_min **2.35 ns** (426.1 MHz, +15.8 % vs 2.72 ns), 180,334 logic cells (−3.3 % vs the 2026-11 186,471), 1165.6 mW. 0 max-slew / 37 max-cap violations (advisory). set/period_min = 1.34: PPA candidate, tighten to ~2.6 ns (period_min × 1.10).
+
 ### Known issues / open questions
-- None.
+- 3.15 ns clock is 1.34 × the 2027Q1 period_min; tightening to ~2.6 ns is an open PPA item.
 
 ## sky130hd
 
