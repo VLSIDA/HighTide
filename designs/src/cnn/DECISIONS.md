@@ -59,7 +59,7 @@ nangate45 stays on CACTI; its aspects come out 1.2–1.6 for cnn's four sizes.
 
 ## asap7
 
-**Status**: finishing — setup WS +64.6 ps, hold WS −24.6 ps at the 2000 ps clock (2026-12-13, `5b232d78`)
+**Status**: rerunning on the 2027Q1 toolchain at a 2340 ps clock (2026-12-24): the 2000 ps run missed setup by 127.0 ps reg2reg (period_min 2127.0 ps). Last pass: setup WS +64.6 ps, hold WS −24.6 ps at 2000 ps (2026-12-13, `5b232d78`)
 
 ### Configuration
 - `SYNTH_HIERARCHICAL = 1`
@@ -68,7 +68,7 @@ nangate45 stays on CACTI; its aspects come out 1.2–1.6 for cnn's four sizes.
 - `PLACE_PINS_ARGS = "-min_distance 30 -min_distance_in_tracks"`
 - `SKIP_INCREMENTAL_REPAIR = 1`
 - `PRE_CTS_TCL = pre_cts.tcl` (`io_latency_shift.tcl` + `io_latency_shift_ft.tcl`)
-- Clock: `2000 ps` (`clk_io_pct 0.125`)
+- Clock: `2340 ps` (`clk_io_pct 0.125`; 2027Q1 period_min 2127 ps × 1.10)
 
 ### Decisions
 
@@ -138,6 +138,12 @@ nangate45 stays on CACTI; its aspects come out 1.2–1.6 for cnn's four sizes.
 #### 2026-12-13 — −100 ps slack target met (`5b232d78`)
 
 Clock 1000 → 2000 ps (reg2reg floor × 1.10; the 1000 ps build missed setup by −1022 ps, the macro-placement-bound path), plus the IO latency helper (base 0.125 × period). NRP `_final`: setup WS **+64.6 ps** (TNS 0), hold WS **−24.6 ps** (TNS −199 ps), Fmax 516.7 MHz (period_min 1935 ps, set/period_min 1.03 — converged), power 231.1 mW.
+
+#### 2026-12-24 — 2027Q1 toolchain: reg2reg setup miss, clock to 2340 ps
+
+- NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72 (`e53063ae`), no config change: **setup WS −127.0 ps**, hold WS −68.1 ps, period_min **2127.0 ps** (470.2 MHz, **−8.2 %** vs 512.4 MHz), 171,143 logic cells, 230.2 mW, 669 max-slew / 1 max-cap.
+- Worst setup path is reg2reg (`_tmp_2626` -> `__variable_wdata_2552[13]`). The 2000 ps clock now sits below period_min.
+- Clock 2000 -> 2340 ps (period_min × 1.10, the freq-push rule); IO delays follow the period. Full rerun from synth.
 
 ### Known issues / open questions
 - None.
