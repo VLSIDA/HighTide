@@ -238,8 +238,8 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 ## nangate45
 
-**Status**: all five partitions reach `_final`. partitions a/c/m/p validated on the 2026-11 pin (partition_c last measured 2026-11-17 at `f59c367f`: setup WS +751 ps, hold WS −16.2 ps; the `eb822da9` DFT-port false-path rebuild result is not recorded); partition_o last recorded at the 2026-06 upgrade (WNS +1125 ps). 2027Q1 toolchain: partition_a (2026-12-23, `0a746956`) setup +159.7 ps / hold +18.1 ps (unchanged without the modnet strip, `9cfeeadd`); partition_m (`d50fbd8c`) +246.4 / +13.9 ps.
-**Last updated**: 2026-12-23 (`d50fbd8c`)
+**Status**: all five partitions reach `_final`. partitions a/c/m/p validated on the 2026-11 pin (partition_c last measured 2026-11-17 at `f59c367f`: setup WS +751 ps, hold WS −16.2 ps; the `eb822da9` DFT-port false-path rebuild result is not recorded); partition_o last recorded at the 2026-06 upgrade (WNS +1125 ps). 2027Q1 toolchain: partition_a (2026-12-23, `0a746956`) setup +159.7 ps / hold +18.1 ps (unchanged without the modnet strip, `9cfeeadd`); partition_m (`d50fbd8c`) +246.4 / +13.9 ps; partition_p (`69ced508`) +8.2 / −9.7 ps.
+**Last updated**: 2026-12-23 (`69ced508`)
 
 ### Configuration
 - All partitions: `SYNTH_HIERARCHICAL = 1`, `TNS_END_PERCENT = 100`
@@ -282,6 +282,8 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 - **partition_a nangate45 — 2027Q1 toolchain (2026-12-23, `0a746956`)**: NRP `_final`, no config change: setup WS **+159.7 ps**, hold WS **+18.1 ps** (was −18 ps), period_min **1.48 ns** (675 MHz, **+8.1 %** vs 1.60 ns), 48,069 logic cells (−14.4 % vs 56,140). The `repair_clock_inverters` fix ([OpenROAD#12250](https://github.com/The-OpenROAD-Project/OpenROAD/issues/12250), PR#12267) is in the 19d21ae0 pin, so `pre_cts.tcl` and `PRE_CTS_TCL` are removed and the design reruns; keep the removal if it lands within ~5 %. **Result (`9cfeeadd`)**: setup +159.7 ps, hold +18.1 ps, period_min 1.48 ns, 48,069 cells — identical; removal kept.
 
 - **partition_m nangate45 — 2027Q1 toolchain (2026-12-23, `d50fbd8c`)**: NRP `_final`, no config change: setup WS **+246.4 ps**, hold WS **+13.9 ps**, period_min **1.96 ns** (509 MHz, −2.6 % vs 1.91 ns), 12,876 logic cells (−0.6 %). Within the ~5 % rule.
+
+- **partition_p nangate45 — 2027Q1 toolchain (2026-12-23, `69ced508`)**: NRP `_final`, no config change: setup WS **+8.2 ps**, hold WS **−9.7 ps**, period_min **1.93 ns** (517 MHz, +2.0 % vs 1.97 ns), 68,421 logic cells (−2.3 % vs 69,998). Within the ~5 % rule.
 
 ### Known issues / open questions
 - partition_c: modnet strip removed 2026-12-23 (OpenROAD#12250 fixed in the 2027Q1 pin; partition_p-asap7 and partition_a-nangate45 were identical without it); not yet measured.

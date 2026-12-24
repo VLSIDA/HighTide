@@ -33,8 +33,8 @@ Decisions under 2026-11-16.
 
 ## asap7
 
-**Status**: finishing, −100 ps target met — setup WS +32.6 ps / hold WS +25.7 ps (TNS 0), Fmax 731.3 MHz at 1400 ps (2026-12-13, `5b232d78`)
-**Last updated**: 2026-12-13
+**Status**: finishing, −100 ps target met — 2027Q1 toolchain (`43e3f3d6`): setup WS +29.6 ps / hold WS +35.4 ps, period_min 1370.4 ps (729.7 MHz) at 1400 ps
+**Last updated**: 2026-12-23 (commit `43e3f3d6`)
 
 ### Configuration
 - `SYNTH_HDL_FRONTEND = slang`, `SYNTH_HIERARCHICAL = 0`
@@ -84,6 +84,8 @@ Clock 1100 → 1400 ps (reg2reg floor × 1.10; the 1100 ps build missed setup by
 | power | — | 143.5 mW |
 
 period_min 1367 ps vs the 1400 ps target (ratio 1.02): converged; a tighter clock would re-open setup.
+
+- **2026-12-23 `43e3f3d6` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. Setup WS **+29.6 ps**, hold WS **+35.4 ps**, period_min 1370.4 ps (729.7 MHz, −0.2 % vs 731.3 MHz), 205,220 logic cells. Within the ~5 % rule.
 
 ### Known issues / open questions
 - None. (Setup met at 1400 ps since 2026-12-13; period_min/target ratio 1.02, so a tighter
