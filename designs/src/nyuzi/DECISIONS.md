@@ -98,8 +98,8 @@ fakeram macro is warranted. ~5k extra FFs on a 934k-instance design.
 
 ## nangate45
 
-**Status**: finishing — closes clean (WNS +68.8 ps at 4.5 ns after the 2026-06-04 upgrade); 2026-11 pin needs `SYNTH_MEMORY_MAX_BITS` 8192
-**Last updated**: 2026-11
+**Status**: finishing — 2027Q1 toolchain (`45d72828`): setup WS +471.1 ps, hold WS −5.5 ps on the 4.5 ns clock, period_min 3.31 ns (302 MHz)
+**Last updated**: 2026-12-23 (commit `45d72828`)
 
 ### Configuration
 
@@ -130,6 +130,8 @@ memories where 0.64 FF-mapped them implicitly, so ORFS's mem_dump gate
 fails synth. Raised to 8192 on asap7 + nangate45 so yosys FF-maps them
 again — depth 8 is in the suite's sub-CACTI FF-fallback class, so no
 fakeram macro is warranted. ~5k extra FFs on a 934k-instance design.
+
+- **2026-12-23 `45d72828` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. Setup WS **+471.1 ps**, hold WS **−5.5 ps**, period_min **3.31 ns** (302 MHz; the last recorded result, 2026-06 WNS +68.8 ps at 4.5 ns, implies ~4.43 ns, so Fmax is up ~34 %; the 2026-11 pin's period_min was not recorded), 367,873 logic cells (−2.5 % vs 377,350). Meets the −100 ps target. The 4.5 ns clock is 1.36x period_min: PPA-pass candidate (~3.65 ns).
 
 ### Known issues / open questions
 
