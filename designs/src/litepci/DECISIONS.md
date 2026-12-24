@@ -234,7 +234,7 @@ hard-IP blackbox.
 
 ## asap7
 
-**Status**: not finishing on the 2027Q1 toolchain since the registered `pcie_us` outputs (`d1bae0ff`: GRT-0116 after 19,842 CTS hold buffers); `macro_latency_shift` rerun pending (2026-12-23). Last `_final` `cc2cec95`: setup WS +1291 ps, hold WS −153 ps.
+**Status**: finishing within the −100 ps target on the 2027Q1 toolchain (2026-12-24, `d44150f7`, registered `pcie_us` outputs + `macro_latency_shift`): setup WS +1189.7 ps, hold WS −60.0 ps, period_min 2410.4 ps.
 **Last updated**: 2026-12-23
 
 ### Configuration
@@ -318,6 +318,7 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 - Cause: the macro's output registers launch at the clock source pin (0 latency); the registers they feed are clocked ~1 ns later through the tree, so the hold check charges the full tree latency to every macro -> register path. nangate45 shows the same paths (hold WS −557 ps, `pcie_us/user_reset` -> async-set pins).
 - Fix (chosen by the user over lowering utilization or dropping the arcs): new helper `designs/src/common/macro_latency_shift.tcl`, run right after `io_latency_shift` at CTS. Per `pcie_us` output it measures the CK->Q arrival and the latest clock latency of the registers it feeds, disables the macro arcs and sets `set_input_delay -max/-min` = CK->Q + latency on the pin (in `4_cts.sdc`). Outputs stay timed as registers on `user_clk`, launched with the core's clock alignment.
 - **First version did not work (nangate45 `f7270215`: hold WS −351 ps, setup +6208.5 ps, period_min 3.79 ns, 62,412 cells).** The shift was applied (`pcie_us/user_reset` input delay 0.50 ns), but with the macro arcs disabled OpenSTA computes no delays downstream of the pins: every hold buffer on `user_reset` timed at 0 ps, so hold repair stacked buffers that did nothing. Reproduced on a toy netlist; also confirmed there that an internal-pin input delay adds a launch rather than replacing the arc's. Fixed: keep the arcs, `set_false_path -from pcie_us/user_clk` (the arcs' startpoint) removes the macro's own launches, and the input delays carry the timing; the helper logs a check that no path through a pin still starts at the arc. asap7 and nangate45 resubmitted.
+- **asap7 result (`d44150f7`)**: `_final`, **setup WS +1189.7 ps** (TNS 0), **hold WS −60.0 ps** (TNS −0.59 ns), within the −100 ps target. sys_clk period_min 2410.4 ps (414.9 MHz, −4.2 % vs `cc2cec95`'s 2308.7 ps), 76,663 logic cells, 48.4 mW. CTS log: `MACRO_LATENCY_SHIFT ... 734 pins (248 with register loads), latency 0..1471` ps, check `0 pins still launched by the macro arc`; CTS hold repair 798 endpoints / 4784 buffers (was 7975 / 19,842), GRT repair 16 / 16. Max-slew violations 948, worst 2.2 ps over the limit (was 1129, up to 8.8 ns on `rst`): the `rst` net is buffered now. Worst hold: `pcie_us/user_reset` -> `FDPE_10` removal check. Clock skew is still ~1.1 ns. Open: clock 3600 ps vs period_min 2410 ps (ratio 1.49), a PPA candidate.
 
 ### Known issues / open questions
 
