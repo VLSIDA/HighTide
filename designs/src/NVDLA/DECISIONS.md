@@ -301,7 +301,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 - partition_a: `CORE_UTILIZATION = 43`, `PLACE_DENSITY = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = "120 120"`, `SYNTH_MEMORY_MAX_BITS = 8192`; clock `7.61 ns`
 - partition_c: `CORE_UTILIZATION = 25`, `PLACE_DENSITY = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "300 300"`; hand-placed macro grid `MACRO_PLACEMENT_TCL = macro_placement.tcl` (bank13_ram1 R90 in the top band); `POST_MACRO_PLACE_TCL = post_macro_place.tcl` (10 um std-cell keepout via `cut_rows`); `POST_PDN_TCL = post_pdn.tcl` (met5 VDD stripes for the rotated macro); `PRE_GLOBAL_ROUTE_TCL = pre_global_route.tcl` (GRT layer adjustment 0.10); `GLOBAL_ROUTE_ARGS = "-congestion_iterations 60"`; `MAX_REPAIR_ANTENNAS_ITER_GRT = 2`; `SKIP_ANTENNA_REPAIR_POST_DRT = 1`; `HOLD_SLACK_MARGIN = 1.0`; `PRE_CTS_TCL = pre_cts.tcl` (`io_latency_shift`); clock `15.0 ns`
 - partition_m: `CORE_UTILIZATION = 53`, `PLACE_DENSITY = 0.40`; clock `10.18 ns`
-- partition_o: `CORE_UTILIZATION = 20`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = "120 120"`, `SKIP_ANTENNA_REPAIR_POST_DRT = 1`, `HOLD_SLACK_MARGIN = 0.3`; clocks `20.0 ns` (core) / `25.0 ns` (falcon)
+- partition_o: `CORE_UTILIZATION = 20`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = "120 120"`, `SKIP_ANTENNA_REPAIR_POST_DRT = 1`, `HOLD_SLACK_MARGIN = 0.3`, `CTS_ARGS = "-sink_clustering_enable -repair_clock_nets -no_insertion_delay"`; clocks `20.0 ns` (core) / `25.0 ns` (falcon)
 - partition_p: `CORE_UTILIZATION = 28`, `PLACE_DENSITY = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "80 80"`, `HOLD_SLACK_MARGIN = 0.3`, `CTS_ARGS = "-sink_clustering_enable -repair_clock_nets -no_insertion_delay"` (2026-12-23); clock `15.0 ns`
 
 ### Decisions
@@ -465,6 +465,11 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 - Worst path: `u_sdp/u_rdma/u_mrdma/u_eg/u_cmd/u_sfifo/spt_fifo_count[1]` -> `nvdla_core_clk_mgate/p_clkgate/qd$_DFF_N_`, a half-cycle path into a clock gate's negative-edge enable flop. The launching register is behind two clock gates; CTS latency balancing put a 2.3 ns delay-buffer chain (`delaybuf_101`–`105`) under the first gate (`nvdla_core_clk_slcg_0`), so it is clocked at 6.61 ns. The enable flop sits upstream of that chain and is clocked much earlier, so the half cycle (7.5 ns) runs out. `report_clock_min_period` does not see this path (period_min 9.54 ns).
 - Fix: `CTS_ARGS` = the ORFS cts.tcl default (`-sink_clustering_enable -repair_clock_nets`) plus `-no_insertion_delay`, which turns off `balanceMacroRegisterLatencies`. Gated subtrees then keep their natural (shorter) latency; hold repair covers the extra skew.
 - **Result (`82ad27fd`)**: setup WS **+1035.6 ps** (was −582.2), hold WS **+303.8 ps**, period_min 9.70 ns (103 MHz, −1.6 % vs 9.54 ns), 63,494 logic cells (−4.6 %). Within the −100 ps target; kept.
+
+#### partition_o: 2027Q1 setup miss from CTS latency balancing (2026-12-24)
+- NRP `_final` (`03fe981f`), no config change: **setup WS −122.9 ps** (falcon-clock group reports the same path), hold WS +137.6 ps, core period_min 19.24 ns at the 20 ns clock, falcon period_min 6.18 ns, 186,250 logic cells (+0.4 % vs the 2026-06 185,458).
+- Worst path: `u_NV_NVDLA_mcif/u_read/u_eg/ro6_fifo0/ro_wr_busy_int` -> `u_NV_NVDLA_mcif/u_read/u_cq/nvdla_core_clk_rd_mgate_skid/p_clkgate/qd$_DFF_N_`, a half-cycle path into a clock gate's negative-edge enable flop. The launch clock runs through a 2.6 ns `delaybuf_458`–`463` chain at the root and a further 0.8 ns `delaybuf_8`–`11` chain before `ro6_fifo0`'s gate, so the register launches at 5.79 ns. Same mechanism as partition_p's 2027Q1 miss; `report_clock_min_period` does not see it.
+- Fix: the partition_p `CTS_ARGS` (ORFS default plus `-no_insertion_delay`). Rerun from CTS.
 
 ### Known issues / open questions
 - partition_c: 8,097 max-slew and 659 max-cap violations (2026-12-17 run).

@@ -15,6 +15,12 @@ hightide_design(
         # 2026-12-13 (-100 ps slack target): last finish left reg2reg hold at
         # -0.25 ns (cdp rdma -> mcif pipe); repair to a margin so the routed result lands inside the band.
         "HOLD_SLACK_MARGIN": "0.3",
+        # 2027Q1: CTS latency balancing (delaybuf chains, ~2.6 ns at the root
+        # plus ~0.8 ns before mcif ro6_fifo0's clock gate) starved the
+        # half-cycle path into u_cq's negative-edge clock-gate enable flop
+        # (setup -123 ps). Same fix as partition_p: ORFS cts.tcl default
+        # arguments plus -no_insertion_delay (balancer off).
+        "CTS_ARGS": "-sink_clustering_enable -repair_clock_nets -no_insertion_delay",
         "SYNTH_HIERARCHICAL": "1",
         "VERILOG_INCLUDE_DIRS": "bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/include bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/vlibs",
         "CORE_UTILIZATION": "20",
