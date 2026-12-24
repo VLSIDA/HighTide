@@ -147,8 +147,8 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 ## asap7
 
-**Status**: all five partitions finish; partition_c/o within the −100 ps target (2026-12-13, `5b232d78`); partition_a/m/p SDCs re-derived from `$clk_period` (2026-12-23, `e88bb7bb`), partition_a re-measured on the 2027Q1 toolchain (setup +233.5 ps, hold +10.2 ps; 2026-12-23, `e680df27`); partition_m/p pending.
-**Last updated**: 2026-12-23 (`e680df27`)
+**Status**: all five partitions finish; partition_c/o within the −100 ps target (2026-12-13, `5b232d78`); partition_a/m/p SDCs re-derived from `$clk_period` (2026-12-23, `e88bb7bb`), partition_a re-measured on the 2027Q1 toolchain (setup +233.5 ps, hold +10.2 ps; 2026-12-23, `e680df27`) and partition_m (setup +146.9 ps, hold +39.8 ps; `43e3f3d6`); partition_p pending.
+**Last updated**: 2026-12-23 (`43e3f3d6`)
 
 ### Configuration
 - All partitions: `SYNTH_HIERARCHICAL = 1`, `TNS_END_PERCENT = 100`
@@ -224,8 +224,11 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 #### partition_a: 2027Q1 toolchain result (2026-12-23, `e680df27`)
 - NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72 with the derived SDC (1265 ps, 50 % waveform, 253 ps IO delays): setup WS **+233.5 ps**, hold WS **+10.2 ps**, period_min **1031.5 ps** (969 MHz), 66,911 logic cells. Against the last recorded run (2026-11 pin, 1500 ps clock: WNS +344.8 ps, i.e. period_min ~1155 ps, 62,350 cells) that is Fmax +12 % and cells +7.3 %; the clock and SDC changed in between, so this is not a like-for-like toolchain delta. set/period_min = 1.23: candidate to tighten to ~1135 ps in a PPA pass.
 
+#### partition_m: 2027Q1 toolchain result (2026-12-23, `43e3f3d6`)
+- NRP `_final`, no config change (the SDC derivation is a no-op at 1500 ps): setup WS **+146.9 ps**, hold WS **+39.8 ps**, period_min **1353.1 ps** (739 MHz, **+3.5 %** vs the 2026-11 pin's 1399.8 ps), 19,499 logic cells (−0.9 % vs 19,667). Within the ~5 % rule.
+
 ### Known issues / open questions
-- partition_m/p: QoR not yet re-measured after the 2026-12-23 SDC derivation.
+- partition_p: QoR not yet re-measured after the 2026-12-23 SDC derivation.
 - partition_c: CTS and post-GRT `repair_timing` skipped (`SKIP_CTS_REPAIR_TIMING`, `SKIP_INCREMENTAL_REPAIR`).
 - partition_o: post-DRT antenna repair skipped; residual antenna violations waived. Retry on each pin bump.
 
