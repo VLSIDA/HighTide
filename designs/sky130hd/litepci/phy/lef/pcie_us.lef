@@ -5,6 +5,14 @@ MACRO pcie_us
   FOREIGN pcie_us 0 0 ;
   SYMMETRY X Y R90 ;
   SIZE 1000.000 BY 1000.000 ;
+  PIN user_clk
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER met3 ;
+      RECT 999.320 884.190 1000.000 884.490 ;
+    END
+  END user_clk
   PIN cfg_config_space_enable
     DIRECTION INPUT ;
     USE SIGNAL ;
@@ -10405,14 +10413,6 @@ MACRO pcie_us
       RECT 999.320 882.830 1000.000 883.130 ;
     END
   END s_axis_rq_tready[3]
-  PIN user_clk
-    DIRECTION OUTPUT ;
-    USE SIGNAL ;
-    PORT
-      LAYER met3 ;
-      RECT 999.320 884.190 1000.000 884.490 ;
-    END
-  END user_clk
   PIN user_lnk_up
     DIRECTION OUTPUT ;
     USE SIGNAL ;

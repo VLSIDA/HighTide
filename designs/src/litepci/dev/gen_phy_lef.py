@@ -101,6 +101,25 @@ def snap(v, grid):
     return round(v / grid) * grid
 
 
+def clock_pin_first(lef: str, pin: str = "user_clk") -> str:
+    """Move the `pin` PIN block ahead of every other PIN (geometry unchanged).
+
+    OpenROAD CTS latency balancing (LatencyBalancer::buildGraph, 19d21ae0)
+    walks the clock root's instance through dbInst::getFirstOutput(); when
+    the root is this macro's user_clk, the first output in master order was
+    cfg_current_speed[0], so the walk followed a data net and balancing
+    inserted 0 delay buffers (sky130hd hold miss, 2026-12-24). Declaring
+    user_clk first makes getFirstOutput() return the clock pin.
+    """
+    m = re.search(r"^  PIN %s\n.*?^  END %s\n" % (re.escape(pin), re.escape(pin)), lef, re.M | re.S)
+    if not m:
+        return lef
+    block = m.group(0)
+    lef = lef[:m.start()] + lef[m.end():]
+    first = re.search(r"^  PIN ", lef, re.M)
+    return lef[:first.start()] + block + lef[first.start():]
+
+
 def emit_lef(module, ports, params) -> str:
     sx, sy = params["size_um"]
     layer  = params["pin_layer"]
@@ -356,7 +375,7 @@ def main():
     if not ports:
         sys.exit("no ports found in stub")
 
-    Path(args.out_lef).write_text(emit_lef(args.module, ports, params))
+    Path(args.out_lef).write_text(clock_pin_first(emit_lef(args.module, ports, params)))
     # Prepend a bus_type definition to the lib so the bus() blocks parse.
     bus_widths = sorted({w for _, _, w in ports if w > 1})
     lib_body = emit_lib(args.module, ports,

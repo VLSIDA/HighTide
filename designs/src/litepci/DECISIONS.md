@@ -367,11 +367,11 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 
 ## sky130hd
 
-**Status**: finishing on the 2027Q1 toolchain with the hand floorplan, but hold missed the −100 ps target (2026-12-24, `05c6af3a`: setup WS +4817.0 ps, hold WS −818.7 ps); rerunning from CTS with `HOLD_SLACK_MARGIN` 1.5.
+**Status**: finishing on the 2027Q1 toolchain with the hand floorplan, but hold missed the −100 ps target (2026-12-24, `05c6af3a`: setup WS +4817.0 ps, hold WS −818.7 ps); a `HOLD_SLACK_MARGIN` 1.5 rerun was worse (−1312.3 ps); rerunning from synthesis with `user_clk` declared first in the `pcie_us` LEF so CTS latency balancing works.
 
 ### Configuration
 
-- `HOLD_SLACK_MARGIN` 1.5 (2026-12-24; was 0.4), `VERILOG_DEFINES` `-D USE_SKY130HD_CELLS`, `DIE_AREA` `0 0 7061.04 5059.2`, `CORE_AREA` `5.52 5.44 7055.52 5053.76`, `PLACE_DENSITY` 0.40, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `SKIP_INCREMENTAL_REPAIR` 1, `CTS_BUF_DISTANCE` 60, `SKIP_ANTENNA_REPAIR_POST_DRT` 1; `PRE_CTS_TCL` `pre_cts.tcl` (`io_latency_shift` + `_ft`, then `macro_latency_shift sys_clk pcie_us`, 2026-12-23), `MACRO_PLACEMENT_TCL` `macros.tcl`, `POST_MACRO_PLACE_TCL` `post_macro_place.tcl`. Clock 20 ns on `pcie_us/user_clk`.
+- `HOLD_SLACK_MARGIN` 0.4, `VERILOG_DEFINES` `-D USE_SKY130HD_CELLS`, `DIE_AREA` `0 0 7061.04 5059.2`, `CORE_AREA` `5.52 5.44 7055.52 5053.76`, `PLACE_DENSITY` 0.40, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `SKIP_INCREMENTAL_REPAIR` 1, `CTS_BUF_DISTANCE` 60, `SKIP_ANTENNA_REPAIR_POST_DRT` 1; `PRE_CTS_TCL` `pre_cts.tcl` (`io_latency_shift` + `_ft`, then `macro_latency_shift sys_clk pcie_us`, 2026-12-23), `MACRO_PLACEMENT_TCL` `macros.tcl`, `POST_MACRO_PLACE_TCL` `post_macro_place.tcl`. Clock 20 ns on `pcie_us/user_clk`.
 
 ### Decisions
 
@@ -499,6 +499,10 @@ wider channels or keepouts where it occurs. Not yet retuned.
 - CTS hold repair (`-hold_margin 0.4`) inserted 3984 hold buffers and ended at +0.401 ns; the routed result is 1.22 ns worse, and with `SKIP_INCREMENTAL_REPAIR` nothing repairs hold after CTS.
 - Fix: `HOLD_SLACK_MARGIN` 0.4 -> 1.5 (ns). Setup has 4.8 ns of reg2reg headroom at the 20 ns clock. Rerun from CTS on NRP. Why the balancer inserts nothing is open; removing `SKIP_INCREMENTAL_REPAIR` (done on asap7) is the next lever if the margin falls short.
 
+- **Margin 1.5 rerun (`75f5bc9d`)**: worse. CTS hold repair could not reach the 1.5 ns margin (`RSZ-0064`, stuck at −1.729 ns on `litepciedma0_writer_table_self_fifo_in_last`) after inserting 16,233 hold buffers (was 3984); routed setup WS +3091.8 ps, **hold WS −1312.3 ps** (128 violators, TNS −102.5 ns), period_min 16.91 ns, 68,476 logic cells. Worst hold: fakeram `u_storage_15` -> `dma1_reader_axi_tdata[0]`, same ~5 ns tree mismatch. Margin reverted to 0.4.
+- **Root cause of the 0 delay buffers** (OpenROAD 19d21ae0 `cts/src/LatencyBalancer.cpp`): `buildGraph` starts at the clock net's driver iterm (`pcie_us/user_clk`) and descends through `driverInst->getFirstOutput()->getNet()`. For a multi-output macro that returns the first output in master (LEF) order, which was `cfg_current_speed[0]`, so the walk follows a data net, never reaches the macro and register tree builders, and `CTS-0036` reports 0 delay buffers. Balancing only works when the clock root's cell has the clock as its first output; fakeram has no LIB insertion delay, so nothing else delays the macro tree.
+- **Fix**: `gen_phy_lef.py` now moves `PIN user_clk` ahead of every other pin (`clock_pin_first`; geometry unchanged), applied to the committed sky130hd `pcie_us.lef`. The asap7 / nangate45 LEFs have the same order but pass the target, so they stay as they are until their next rerun. Full rerun from synthesis (the LEF feeds the synth ODB). Upstream fix: walk `rootOutputITerm`'s own net for the root node instead of `getFirstOutput()`; not filed yet.
+
 ### Known issues / open questions
 
-- CTS macro/register latency balancing inserts 0 delay buffers on this design (macro tree ~5 ns earlier than the register tree); hold is covered by `HOLD_SLACK_MARGIN` 1.5 instead. Not yet root-caused.
+- CTS latency balancing walks the wrong net when the clock root is a multi-output macro pin that is not the master's first output (OpenROAD 19d21ae0, `LatencyBalancer::buildGraph`); worked around by declaring `user_clk` first in the sky130hd `pcie_us.lef`. asap7 / nangate45 LEFs not yet reordered. Upstream issue not filed.
