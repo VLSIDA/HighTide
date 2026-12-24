@@ -147,7 +147,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 ## asap7
 
-**Status**: all five partitions finish; partition_c/o within the −100 ps target (2026-12-13, `5b232d78`); partition_a/m/p SDCs re-derived from `$clk_period` (2026-12-23, `e88bb7bb`), partition_a re-measured on the 2027Q1 toolchain (setup +233.5 ps, hold +10.2 ps; 2026-12-23, `e680df27`) and partition_m (setup +146.9 ps, hold +39.8 ps; `43e3f3d6`); partition_p pending.
+**Status**: all five partitions finish; partition_c/o within the −100 ps target (2026-12-13, `5b232d78`); partition_a/m/p SDCs re-derived from `$clk_period` (2026-12-23, `e88bb7bb`), partition_a re-measured on the 2027Q1 toolchain (setup +233.5 ps, hold +10.2 ps; 2026-12-23, `e680df27`) partition_m (setup +146.9 ps, hold +39.8 ps; `43e3f3d6`) and partition_p (setup −8.5 ps, hold +18.3 ps; `43e3f3d6`); partition_p clock-inverter strip removal under test.
 **Last updated**: 2026-12-23 (`43e3f3d6`)
 
 ### Configuration
@@ -156,7 +156,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 - partition_c: `CORE_UTILIZATION = 30`, `PLACE_DENSITY_LB_ADDON = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = "10 10"`, `SKIP_CTS_REPAIR_TIMING = 1` (ODB-1200), `SKIP_INCREMENTAL_REPAIR = 1` (post-GRT repair non-convergence), `PRE_CTS_TCL = pre_cts.tcl` (`io_latency_shift` + feedthrough add-on); clock `2610 ps`
 - partition_m: `CORE_UTILIZATION = 55`, `PLACE_DENSITY_LB_ADDON = 0.2`, `RTLMP_MIN_CHANNEL_SIZE = "10 10"`; clock `1500 ps`
 - partition_o: `CORE_UTILIZATION = 40`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = "14 14"`, `SKIP_ANTENNA_REPAIR_POST_DRT = 1`; clocks `2120 ps` (core) / `2500 ps` (falcon)
-- partition_p: `CORE_UTILIZATION = 45`, `PLACE_DENSITY_LB_ADDON = 0.25`, `RTLMP_MIN_CHANNEL_SIZE = "10 10"`, `PRE_CTS_TCL = pre_cts.tcl` (`repair_clock_inverters` modnet strip); clock `1500 ps`
+- partition_p: `CORE_UTILIZATION = 45`, `PLACE_DENSITY_LB_ADDON = 0.25`, `RTLMP_MIN_CHANNEL_SIZE = "10 10"`; clock `1500 ps`
 
 ### Decisions
 
@@ -227,8 +227,12 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 #### partition_m: 2027Q1 toolchain result (2026-12-23, `43e3f3d6`)
 - NRP `_final`, no config change (the SDC derivation is a no-op at 1500 ps): setup WS **+146.9 ps**, hold WS **+39.8 ps**, period_min **1353.1 ps** (739 MHz, **+3.5 %** vs the 2026-11 pin's 1399.8 ps), 19,499 logic cells (−0.9 % vs 19,667). Within the ~5 % rule.
 
+#### partition_p: 2027Q1 toolchain result and strip removal (2026-12-23)
+- NRP `_final` (`43e3f3d6`), no config change (SDC derivation is a no-op at 1500 ps): setup WS **−8.5 ps**, hold WS **+18.3 ps**, period_min **1457.8 ps** (686 MHz, −1.3 % vs 1439.1 ps), **98,892 logic cells (−11.1 % vs 111,260)**, 6,785 clock inverters. Within the −100 ps target.
+- The `repair_clock_inverters` SEGV ([OpenROAD#12250](https://github.com/The-OpenROAD-Project/OpenROAD/issues/12250)) is fixed by PR#12267, which is in the 19d21ae0 pin. Removed `pre_cts.tcl` (the modnet strip) and `PRE_CTS_TCL`; rerun on NRP. Keep the removal if it finishes within ~5 % of the result above.
+
 ### Known issues / open questions
-- partition_p: QoR not yet re-measured after the 2026-12-23 SDC derivation.
+- partition_p: modnet-strip removal not yet measured.
 - partition_c: CTS and post-GRT `repair_timing` skipped (`SKIP_CTS_REPAIR_TIMING`, `SKIP_INCREMENTAL_REPAIR`).
 - partition_o: post-DRT antenna repair skipped; residual antenna violations waived. Retry on each pin bump.
 
