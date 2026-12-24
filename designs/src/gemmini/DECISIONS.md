@@ -26,7 +26,7 @@ Large macro-heavy ML accelerator with FakeRAM black-boxes for the accumulator an
 
 ## asap7
 
-**Status**: finishing — 2026-12-13 (`5b232d78`): setup WS +84.3 ps, hold WS +14.4 ps on the 1500 ps clock (Fmax 706.4 MHz); meets the −100 ps target
+**Status**: finishing — 2027Q1 toolchain (2026-12-24, `d44150f7`): setup WS +102.7 ps, hold WS +17.1 ps on the 1500 ps clock (period_min 1397.3 ps, Fmax 715.7 MHz); meets the −100 ps target
 **Last updated**: 2026-12-13 (commit `5b232d78`)
 
 ### Configuration
@@ -45,6 +45,9 @@ Large macro-heavy ML accelerator with FakeRAM black-boxes for the accumulator an
 #### 2026-12-13 — −100 ps slack target met (`5b232d78`)
 
 The −205 ps setup miss was register→output paths timed against an ideal clock. `pre_cts.tcl` now sources `io_latency_shift.tcl` + `io_latency_shift_ft.tcl` (`io_latency_shift clk [0.2 × period]`); clock unchanged at 1500 ps. NRP `_final`: setup WS **+84.3 ps** (TNS 0), hold WS **+14.4 ps** (TNS 0), Fmax 706.4 MHz (period_min 1416 ps, set/period_min 1.06), power 175.2 mW.
+
+#### 2026-12-24 — 2027Q1 toolchain (`d44150f7`)
+- NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+102.7 ps**, hold WS **+17.1 ps**, period_min **1397.3 ps** (715.7 MHz, +1.3 % vs 1416 ps; set/period_min 1.07), 606,884 logic cells (−8.1 % vs the 2026-11 660,386), 168.1 mW (−4.1 %). 151 max-slew violations, 0 max-cap (advisory).
 
 ### Known issues / open questions
 - None.
