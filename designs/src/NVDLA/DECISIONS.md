@@ -293,8 +293,8 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 ## sky130hd
 
-**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps.
-**Last updated**: 2026-12-17 (`dd475629`)
+**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps. 2027Q1 toolchain: partition_a (2026-12-23, `516f08ed`) setup +651.7 ps / hold −27.3 ps.
+**Last updated**: 2026-12-23 (`516f08ed`)
 
 ### Configuration
 - All partitions: `SYNTH_HIERARCHICAL = 1`, `TNS_END_PERCENT = 100`
@@ -453,6 +453,9 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 
 - **2026-12-17 — 1.0 ns hold margin closes timing; 4 route violations at macro edges; 10 um std-cell keepout added.** Full run on NRP (`30f77891`): the 11 h detailed route ended stuck at 4 violations (unchanged over its last 12 iterations) and `_final` failed PSM-0069 on one of them. A local `_final` with PSM switched off (not committed) measured the routed timing: setup WS **+749 ps**, hold WS **+7.7 ps**, both TNS 0 (hold was −569 ps at the 0.4 ns margin). All 4 violations sit on macro edges: met1 shorts (`bank22_ram0` Wdata[45]/[48]; `bank26_ram0` Wdata[0] vs buffer net `net68994`) and a met1 spacing at x ≈ 6123 um, the NW corner of bank22 and SW corner of bank26; and a met5 short of buffer net `net62899` to VSS at (5050, 2817) um on the top edge of `bank5_ram1`. A final-stage ECO hook was tried and abandoned: a plain incremental `detailed_route` resumes from the 4 markers and ends at the same 4; ripping up the 6 nets (with hand-made guides, or guides from `global_route -start/-end_incremental`) gives 0 violations but the marker-resume DRT (DRT-0627, "resuming from iteration 3") leaves the ripped nets unrouted, the net-dropping pattern in CLAUDE.md's antenna row. Fix: `post_macro_place.tcl` (`POST_MACRO_PLACE_TCL`) runs `cut_rows -halo_width_x 10 -halo_width_y 10`, so no std cell or hold buffer sits within 10 um of a macro (ORFS' `MACRO_ROWS_HALO_X/Y` is asap7-only; sky130hd's tapcell.tcl uses tapcell's default halo). Local floorplan: 4,172 rows cut by 65 macro shapes into 25,033; tapcells 1,316,960 -> 1,298,710. Reruns from floorplan.
 - **2026-12-17 — passes with the macro keepout (`dd475629`).** NRP full run (4 CPU / 48Gi, ~14 h) reached `_final` with PSM on: setup WS **+952 ps**, hold WS **+286 ps**, both TNS 0, period_min 12.65 ns (79.1 MHz), 288.6 mW, die 128.9 mm², std-cell utilization 5.4 %. The detailed route converged and `design_is_routed` passed, so the 4 macro-edge violations are gone. Open: 8,097 max-slew and 659 max-cap violations, and the post-DRT antenna repair stays skipped (waived, as before).
+
+#### partition_a: 2027Q1 toolchain result (2026-12-23, `516f08ed`)
+- NRP `_final`, no config change: setup WS **+651.7 ps**, hold WS **−27.3 ps**, period_min **6.87 ns** (146 MHz) at the 7.61 ns clock, 32,806 logic cells (−8.4 % vs the 2026-06 35,825; no measurement at the 7.61 ns clock was recorded). Within the −100 ps target.
 
 ### Known issues / open questions
 - partition_c: 8,097 max-slew and 659 max-cap violations (2026-12-17 run).
