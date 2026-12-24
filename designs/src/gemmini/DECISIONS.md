@@ -54,8 +54,8 @@ The −205 ps setup miss was register→output paths timed against an ideal cloc
 
 ## nangate45
 
-**Status**: finishing — 2026-11 toolchain: WS +0.10 ns on the 2.94 ns clock (period_min 2.84 ns), zero violations
-**Last updated**: 2026-11 toolchain upgrade
+**Status**: finishing — 2027Q1 toolchain (2026-12-24, `6ca6ba52`): setup WS +133.0 ps, hold WS +54.8 ps on the 2.94 ns clock (period_min 2.81 ns); meets the −100 ps target
+**Last updated**: 2026-12-24 (commit `6ca6ba52`)
 
 ### Configuration
 - `CORE_UTILIZATION = 43`
@@ -67,6 +67,7 @@ The −205 ps setup miss was register→output paths timed against an ideal cloc
 - **2026-05-20 `25d55d07`**: PPA campaign #2 promoted `CORE_UTILIZATION` 35 → 43 and the clock 3.0 → 2.94 ns.
 - **2026-06-04 toolchain upgrade**: removed SETUP_MOVE_SEQUENCE (ODB-1200 fixed). Closes clean: WNS +115.7 ps on the 3.0 ns clock, util 43.7%, 376009 cells.
 - **2026-11 toolchain upgrade**: passes unchanged — WS +0.10 ns at the pushed 2.94 ns clock (period_min 2.84 ns), 368 041 logic cells (−2.1 %), zero violations.
+- **2026-12-24 — 2027Q1 toolchain (`6ca6ba52`)**: NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+133.0 ps**, hold WS **+54.8 ps**, period_min **2.81 ns** (356.3 MHz, +1.1 % vs 2.84 ns), 352,806 logic cells (−4.1 % vs 368,041), 331.4 mW. 0 max-slew / 1 max-cap violation (advisory).
 
 ### Known issues / open questions
 - None.
