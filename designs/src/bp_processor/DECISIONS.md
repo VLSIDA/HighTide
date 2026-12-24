@@ -285,7 +285,7 @@ result stands for the current config.
 
 ## sky130hd
 
-**Status**: bp_uno finishing clean on pin-aware RTLMP channels (2026-11-19, `5defa597`: setup WS +5.80 ns, hold WS +0.205 ns, TNS 0).
+**Status**: bp_uno finishing within the −100 ps target on the 2027Q1 toolchain (2026-12-24, `69ced508`: setup WS +7529.1 ps, hold WS +221.4 ps, period_min 26.26 ns at the 36 ns clock). Earlier: pin-aware RTLMP channels (2026-11-19, `5defa597`: setup WS +5.80 ns, hold WS +0.205 ns).
 
 ### Configuration
 
@@ -362,9 +362,22 @@ python3 tools/gen_macro_grid.py \
   pin; cnn-sky and partition_c-sky still run their grids (retry pin-aware
   there when next rebuilt).
 
+##### bp_uno-sky130hd: 2027Q1 toolchain (2026-12-24, `69ced508`)
+
+NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no
+config change: setup WS **+7529.1 ps**, hold WS **+221.4 ps**, period_min
+**26.26 ns** (38.1 MHz; the 2026-11-19 WS +5.80 ns at 36 ns implies
+~30.2 ns, so about +15 %), 356,682 logic cells, 144.8 mW, 5607 max-slew /
+120 max-cap violations (advisory). Within the −100 ps target. The job
+cloned `69ced508`, before the modnet strip was removed (`1b8d1c1b`); the
+strip is a no-op on this pin (bit-identical QoR on partition_p-asap7 and
+partition_a-nangate45; bp_uno-asap7 passes without it), so the result
+stands for the current config. The 36 ns clock is 1.37 × period_min:
+candidate to tighten to ~28.9 ns.
+
 ### Known issues / open questions
 
-- None.
+- bp_uno: 36 ns clock is 1.37 × the 2027Q1 period_min; tightening to ~28.9 ns is an open PPA item.
 
 ## gt2n
 
