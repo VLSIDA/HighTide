@@ -75,8 +75,8 @@ A small RISC-V core (~10–20k stdcells, no macros).  Used as a real-RTL smoke t
 
 ## sky130hd
 
-**Status**: finishing — 2027Q1 toolchain (`651d3c78`): setup WS −133.9 ps on the 8 ns clock (misses the −100 ps target); clock relaxed to 8.9 ns, rerun pending
-**Last updated**: 2026-12-23 (commit `651d3c78`)
+**Status**: finishing — 2027Q1 toolchain (`35290ef1`): setup WS +219.4 ps, hold WS +445.0 ps on the 8.9 ns clock, period_min 8.68 ns (115 MHz); meets the −100 ps target
+**Last updated**: 2026-12-23 (commit `35290ef1`)
 
 ### Configuration
 - `CORE_UTILIZATION = 40`
@@ -91,9 +91,10 @@ A small RISC-V core (~10–20k stdcells, no macros).  Used as a real-RTL smoke t
 
 - **2026-12-23 `651d3c78` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. Setup WS **−133.9 ps**, hold WS +447.8 ps, period_min 8.13 ns (123 MHz, −1.5 % vs 8.01 ns), 6,969 logic cells (+0.8 %). QoR is within the ~5 % rule, but the 8 ns clock had no guardband (it sat at period_min since the 2026-11 pin), so the small drift misses the −100 ps target.
 - **2026-12-23 — clock 8 -> 8.9 ns** (period_min 8.13 ns x 1.10, the suite's freq-push recipe; same fix as asap7's 900 -> 1140 ps on 2026-12-18).
+- **2026-12-23 8.9 ns result (NRP, `35290ef1`)**: setup WS **+219.4 ps**, hold WS +445.0 ps, period_min **8.68 ns** (115 MHz), 6,915 logic cells. Synthesis eased off at the looser target (period_min 8.13 -> 8.68 ns, as on asap7 and sha3-asap7), so the ×1.10 rule does not converge downward here; accepted as closed at set/period_min = 1.03.
 
 ### Known issues / open questions
-- Clock 8 -> 8.9 ns (2026-12-23) not yet measured.
+- None.
 
 
 ## gt2n
