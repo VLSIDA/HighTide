@@ -2,7 +2,7 @@ current_design Vortex
 
 set clk_name clk
 set clk_port_name clk
-set clk_period 10.0
+set clk_period 11.2
 set clk_io_pct 0.1
 
 set clk_port [get_ports $clk_name]

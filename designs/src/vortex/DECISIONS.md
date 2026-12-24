@@ -136,14 +136,14 @@ period_min 1367 ps vs the 1400 ps target (ratio 1.02): converged; a tighter cloc
 
 ## sky130hd
 
-**Status**: finishing at util 48 — 99.7 MHz, setup WS −34 ps (6 endpoints, within the −100 ps target), hold +160 ps, 0 DRC (2026-11-25)
+**Status**: rerunning on the 2027Q1 toolchain at an 11.2 ns clock (2026-12-24): the 10 ns run missed setup by 188 ps (period_min 10.19 ns). Last pass: util 48, 99.7 MHz, setup WS −34 ps, hold +160 ps (2026-11-25)
 **Last updated**: 2026-11-25
 
 ### Configuration
 - `SYNTH_HDL_FRONTEND = slang`, `SYNTH_HIERARCHICAL = 0`
 - `CORE_UTILIZATION = 48`, `PLACE_DENSITY_LB_ADDON = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = 160 160`
 - `TNS_END_PERCENT = 100`
-- Clock: `10.0 ns`
+- Clock: `11.2 ns` (2027Q1: period_min 10.19 ns × 1.10)
 
 ### Decisions
 - **2026-06-04**: WNS +130 → **−172.6 ps** (SRAM-bound path, same as asap7) and **94 627 →
@@ -183,6 +183,11 @@ and `_final` builds. Clock stays at 10 ns.
   route. **Util 60** fails global route (GRT-0116 congestion); **66 and 72**
   fail RTLMP (MPL-0065).
 - Nothing else cleared the noise band. `GLOBAL_ROUTE_USE_CUGR=1` hurt (-17.8 %).
+
+#### 2026-12-24 — 2027Q1 toolchain: setup miss at 10 ns, clock to 11.2 ns
+- NRP `_final` (`03fe981f`), no config change: **setup WS −188.0 ps**, hold WS −51.6 ps, period_min **10.19 ns** (98.2 MHz, −1.5 % vs 99.7 MHz), 107,712 logic cells, 412.7 mW, 2302 max-slew / 156 max-cap violations.
+- Worst setup path is reg2reg: issue-slice dispatch buffer `data_out[430]` -> `muldiv_unit.g_multiplier[3]` pipeline register. The 10 ns clock sat at period_min × 0.98, below its own floor, so a 1.5 % slowdown is a miss. Worst hold path is the `mem_rsp_data[83]` input into the mem-arbiter response buffer (−51.6 ps, within target).
+- Clock 10.0 -> 11.2 ns (period_min × 1.10, the freq-push rule). Full rerun from synth.
 
 ### Known issues / open questions
 - Setup 34 ps short on 6 endpoints at util 48 (within the −100 ps target); retargeting the
