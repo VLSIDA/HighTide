@@ -452,8 +452,8 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 
 ## gt2n
 
-**Status**: all five partitions finish (GRT-parasitics reports; gt2n has no `_final_report`). Latest: partition_p util 68 (2026-12-18, `5600940d`) setup WS +233.2 ps / hold WS +43.0 ps; partition_o (2026-12-06, `c7a12368`) +117.1 / +34.2 ps; partition_c (2026-12-06, `d00af7b`) −95.6 / −54.7 ps, within the −100 ps target.
-**Last updated**: 2026-12-18 (`5600940d`)
+**Status**: all five partitions finish (GRT-parasitics reports; gt2n has no `_final_report`). Latest: partition_p util 68 (2026-12-18, `5600940d`) setup WS +233.2 ps / hold WS +43.0 ps; partition_o (2026-12-06, `c7a12368`) +117.1 / +34.2 ps; partition_c (2026-12-06, `d00af7b`) −95.6 / −54.7 ps, within the −100 ps target. 2027Q1 toolchain: partition_m (2026-12-23, `2f5c84eb`) +93.3 / +5.5 ps.
+**Last updated**: 2026-12-23 (`2f5c84eb`)
 
 ### Configuration
 - All partitions: `SYNTH_HIERARCHICAL = 1`, `MAX_ROUTING_LAYER=M11`, `TNS_END_PERCENT=100`, `PRE_CTS_TCL = pre_cts.tcl` (clock wire RC; plus the `repair_clock_inverters` modnet strip on partition_a and `io_latency_shift` on c/o/p)
@@ -512,6 +512,9 @@ NRP `_final` at 68 (`5600940d`): die 22 107 µm² (−33 % vs 26Q4's 33 239), GR
   TNS 0, hold WS +11.5 ps, Fmax 1.171 GHz. Design moved to the
   local-build list; `MAX_ROUTING_LAYER M9` (BSPDN frees the top layers)
   is the untested lever if a k8s path is ever wanted.
+
+#### partition_m: 2027Q1 toolchain result (2026-12-23, `2f5c84eb`)
+- NRP `_grt_report` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+93.3 ps**, hold WS **+5.5 ps**, period_min **566.7 ps** (1.765 GHz, +5 % vs the initial port's 1.68 GHz; no later measurement was recorded), 28,996 logic cells. Within the −100 ps target.
 
 ### Known issues / open questions
 - **partition_c**: residual clock-tree violations — setup −95.6 ps on one clock-gating check, hold −54.7 ps on 2 cbuf reg-to-reg endpoints (2026-12-06); try `HOLD_SLACK_MARGIN` or a clock-gate-aware CTS setting on the next rerun.
