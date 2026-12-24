@@ -19,9 +19,16 @@
 # built, per pin: measure the Liberty CK->Q arrival (min and max over rise
 # and fall, with the placement parasitics) and the latest capture latency L
 # of its register endpoints (up to 200, from the worst hold paths through
-# the pin); then disable the macro's arcs and set
+# the pin); then false-path the macro's own launches
+# (set_false_path -from <macro clock pin>) and set
 #   set_input_delay -max (CK->Q max + L) / -min (CK->Q min + L)
-# on the pin. A pin that only reaches ports gets L = 0 (its arc timing,
+# on the pin. An input delay on an internal pin adds a second launch at the
+# pin but does not replace the arc's (min analysis would keep the early arc
+# arrival), so the arc launch has to go. Not set_disable_timing on the
+# macro (first version, f7270215): with its arcs disabled OpenSTA computes
+# no delays downstream of the pins (every buffer on the net times at 0 ps;
+# litepci-nangate45 hold repair stacked zero-delay buffers and ended at
+# -351 ps). With the arcs kept, the drive and slew still come from them. A pin that only reaches ports gets L = 0 (its arc timing,
 # unchanged). The values land in 4_cts.sdc, so CTS repair and every later
 # stage see them. The log prints a MACRO_LATENCY_SHIFT summary and one
 # MACRO_LATENCY_PIN line per pin; record the summary in the design's
@@ -122,7 +129,9 @@ proc macro_latency_shift_apply {clock inst} {
             ? [format "%.4g..%.4g" [lindex $v 0] [lindex $v end]] : "-"}]]
   if {![llength $pin_set]} { return }
 
-  set_disable_timing $cell
+  foreach ck [get_pins -of_objects $cell -filter "is_clock==1"] {
+    set_false_path -from $ck
+  }
   foreach e $pin_set {
     lassign $e p amin amax lat
     puts [format "MACRO_LATENCY_PIN %s ckq %.4g..%.4g latency %.4g" \
@@ -130,4 +139,15 @@ proc macro_latency_shift_apply {clock inst} {
     set_input_delay -max [expr {$amax + $lat}] -clock $clock $p
     set_input_delay -min [expr {$amin + $lat}] -clock $clock $p
   }
+  # Check: the worst hold path through each pin must now start at the pin.
+  set bad 0
+  foreach e $pin_set {
+    set p [lindex $e 0]
+    foreach pe [find_timing_paths -path_delay min -through $p] {
+      if {[get_full_name [get_property $pe startpoint]] ne [get_full_name $p]} {
+        incr bad
+      }
+    }
+  }
+  puts "MACRO_LATENCY_SHIFT check: $bad pins still launched by the macro arc"
 }
