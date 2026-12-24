@@ -180,7 +180,9 @@ def emit_lib(module, ports) -> str:
     """Stub liberty: inputs are direction=input; outputs are functionless,
     except clock-source outputs which are tagged `clock : true`.
 
-    An earlier draft set every output to `function : "0"`, which made STA
+    An earlier draft set every output to `function : "0"` (data outputs kept
+    it until 2026-12-23, so STA treated them as tie-low and the resizer never
+    buffered nets such as `rst`), which made STA
     fold `pcie_us/user_clk` (the clock that drives the entire `pcie` clock
     domain inside litepcie_core) to a constant — every downstream flop
     became "no clock" and the design lost all register-to-register paths
@@ -217,8 +219,6 @@ def emit_lib(module, ports) -> str:
                 lines.append("      capacitance : 0.001;")
             elif name in CLOCK_OUTPUTS:
                 lines.append("      clock : true;")
-            else:
-                lines.append("      function : \"0\";")
             lines.append("    }")
         else:
             lines.append(f"    bus({name}) {{")
@@ -229,8 +229,6 @@ def emit_lib(module, ports) -> str:
                 lines.append(f"        direction : {d};")
                 if d == "input":
                     lines.append("        capacitance : 0.001;")
-                else:
-                    lines.append("        function : \"0\";")
                 lines.append("      }")
             lines.append("    }")
     lines.append("  }")
