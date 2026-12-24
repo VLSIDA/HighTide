@@ -21,5 +21,12 @@ hightide_design(
         "PLACE_DENSITY": "0.20",
         "RTLMP_MIN_CHANNEL_SIZE": "80 80",  # was MACRO_PLACE_HALO 40 40 (halo x,y ~ channel 2x,2y)
         "TNS_END_PERCENT": "100",
+        # 2026-12-23 (2027Q1): CTS latency balancing put a 2.3 ns delay-buffer
+        # chain (delaybuf_101-105) under the sdp mrdma clock gate, so the
+        # registers behind it launch 6.6 ns into the cycle and the half-cycle
+        # path into the next gate's negative-edge enable flop failed setup by
+        # 582 ps (that flop sits upstream of the chain). Same arguments as the
+        # ORFS cts.tcl default plus -no_insertion_delay (balancer off).
+        "CTS_ARGS": "-sink_clustering_enable -repair_clock_nets -no_insertion_delay",
     },
 )

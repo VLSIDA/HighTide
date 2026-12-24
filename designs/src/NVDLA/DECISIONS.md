@@ -293,7 +293,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 ## sky130hd
 
-**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps. 2027Q1 toolchain: partition_a (2026-12-23, `516f08ed`) setup +651.7 ps / hold −27.3 ps.
+**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps. 2027Q1 toolchain: partition_a (2026-12-23, `516f08ed`) setup +651.7 ps / hold −27.3 ps; partition_m (`9aa81fd5`) +1207.9 / +338.1 ps; **partition_p misses setup (−582.2 ps, `03fe981f`)**, `-no_insertion_delay` rerun pending.
 **Last updated**: 2026-12-23 (`516f08ed`)
 
 ### Configuration
@@ -302,7 +302,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 - partition_c: `CORE_UTILIZATION = 25`, `PLACE_DENSITY = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "300 300"`; hand-placed macro grid `MACRO_PLACEMENT_TCL = macro_placement.tcl` (bank13_ram1 R90 in the top band); `POST_MACRO_PLACE_TCL = post_macro_place.tcl` (10 um std-cell keepout via `cut_rows`); `POST_PDN_TCL = post_pdn.tcl` (met5 VDD stripes for the rotated macro); `PRE_GLOBAL_ROUTE_TCL = pre_global_route.tcl` (GRT layer adjustment 0.10); `GLOBAL_ROUTE_ARGS = "-congestion_iterations 60"`; `MAX_REPAIR_ANTENNAS_ITER_GRT = 2`; `SKIP_ANTENNA_REPAIR_POST_DRT = 1`; `HOLD_SLACK_MARGIN = 1.0`; `PRE_CTS_TCL = pre_cts.tcl` (`io_latency_shift`); clock `15.0 ns`
 - partition_m: `CORE_UTILIZATION = 53`, `PLACE_DENSITY = 0.40`; clock `10.18 ns`
 - partition_o: `CORE_UTILIZATION = 20`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = "120 120"`, `SKIP_ANTENNA_REPAIR_POST_DRT = 1`, `HOLD_SLACK_MARGIN = 0.3`; clocks `20.0 ns` (core) / `25.0 ns` (falcon)
-- partition_p: `CORE_UTILIZATION = 28`, `PLACE_DENSITY = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "80 80"`, `HOLD_SLACK_MARGIN = 0.3`; clock `15.0 ns`
+- partition_p: `CORE_UTILIZATION = 28`, `PLACE_DENSITY = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "80 80"`, `HOLD_SLACK_MARGIN = 0.3`, `CTS_ARGS = "-sink_clustering_enable -repair_clock_nets -no_insertion_delay"` (2026-12-23); clock `15.0 ns`
 
 ### Decisions
 
@@ -456,6 +456,14 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 
 #### partition_a: 2027Q1 toolchain result (2026-12-23, `516f08ed`)
 - NRP `_final`, no config change: setup WS **+651.7 ps**, hold WS **−27.3 ps**, period_min **6.87 ns** (146 MHz) at the 7.61 ns clock, 32,806 logic cells (−8.4 % vs the 2026-06 35,825; no measurement at the 7.61 ns clock was recorded). Within the −100 ps target.
+
+#### partition_m: 2027Q1 toolchain result (2026-12-23, `9aa81fd5`)
+- NRP `_final`, no config change: setup WS **+1207.9 ps**, hold WS **+338.1 ps**, period_min **8.97 ns** (111 MHz) at the 10.18 ns clock, 10,698 logic cells (−2.9 % vs the 2026-06 11,022). Within the −100 ps target.
+
+#### partition_p: 2027Q1 setup miss from CTS latency balancing (2026-12-23)
+- NRP `_final` (`03fe981f`), no config change: **setup WS −582.2 ps** (TNS −0.58 ns, one endpoint), hold WS +172.7 ps, period_min 9.54 ns (105 MHz) at the 15 ns clock, 66,577 logic cells. The 2026-12-13 run had setup +570 ps.
+- Worst path: `u_sdp/u_rdma/u_mrdma/u_eg/u_cmd/u_sfifo/spt_fifo_count[1]` -> `nvdla_core_clk_mgate/p_clkgate/qd$_DFF_N_`, a half-cycle path into a clock gate's negative-edge enable flop. The launching register is behind two clock gates; CTS latency balancing put a 2.3 ns delay-buffer chain (`delaybuf_101`–`105`) under the first gate (`nvdla_core_clk_slcg_0`), so it is clocked at 6.61 ns. The enable flop sits upstream of that chain and is clocked much earlier, so the half cycle (7.5 ns) runs out. `report_clock_min_period` does not see this path (period_min 9.54 ns).
+- Fix: `CTS_ARGS` = the ORFS cts.tcl default (`-sink_clustering_enable -repair_clock_nets`) plus `-no_insertion_delay`, which turns off `balanceMacroRegisterLatencies`. Gated subtrees then keep their natural (shorter) latency; hold repair covers the extra skew. Rerun pending.
 
 ### Known issues / open questions
 - partition_c: 8,097 max-slew and 659 max-cap violations (2026-12-17 run).

@@ -93,7 +93,7 @@ period_min 1367 ps vs the 1400 ps target (ratio 1.02): converged; a tighter cloc
 
 ## nangate45
 
-**Status**: finishing — 2026-11 pin PASS: period_min 2232 ps (Fmax 0.448 GHz), setup WS +228 ps, hold +21 ps
+**Status**: finishing — 2027Q1 toolchain (2026-12-23, `69ced508`): setup WS +342.4 ps, hold WS +53.6 ps, period_min 2.12 ns (Fmax 0.472 GHz)
 **Last updated**: 2026-11-16
 
 ### Configuration
@@ -126,6 +126,10 @@ period_min 1367 ps vs the 1400 ps target (ratio 1.02): converged; a tighter cloc
 
 - **nangate45**: PASS — period_min 2232 ps (Fmax 0.448 vs 0.46, −2.6 %), WS
   +228 ps, hold +21 ps, power −2.4 %.
+
+#### 2026-12-23 — 2027Q1 toolchain (`69ced508`)
+
+- NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+342.4 ps**, hold WS **+53.6 ps**, period_min **2.12 ns** (472 MHz, +5.3 % vs 2232 ps) at the 2.46 ns clock, 148,798 logic cells. Within the −100 ps target.
 
 ### Known issues / open questions
 - None.

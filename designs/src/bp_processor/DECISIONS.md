@@ -213,7 +213,7 @@ Within the −100 ps target.
 
 ## nangate45
 
-**Status**: bp_uno finishing, within the −100 ps target (2026-12-18: setup WS +0.619 ns, hold WS −5.3 ps); bp_quad finishing at 9.0 ns, within the target (2026-12-15: setup WS 0, hold WS −85.4 ps).
+**Status**: bp_uno finishing, within the −100 ps target (2027Q1, 2026-12-23: setup WS +331.2 ps, hold WS +26.9 ps, Fmax 201.7 MHz, −5.8 %); bp_quad finishing at 9.0 ns, within the target (2026-12-15: setup WS 0, hold WS −85.4 ps).
 
 ### Configuration
 
@@ -259,6 +259,17 @@ pin passes the upstream fix (PR #12251).
 `_final` on the utilization-35 die: 1763 x 1763 µm (3.11 mm²) vs 12.25 mm²
 (−75 %), utilization 34.9 % (std cells 21.6 %). Setup WS +0.619 ns, hold WS
 −5.3 ps, Fmax 214.1 MHz, power 211.8 mW. Within the −100 ps target.
+
+##### bp_uno-nangate45: 2027Q1 toolchain (2026-12-23, `0a746956`)
+
+NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no
+config change: setup WS **+331.2 ps**, hold WS **+26.9 ps**, period_min
+**4.96 ns** (201.7 MHz, **−5.8 %** vs 214.1 MHz) at the 5.29 ns clock,
+415,562 logic cells. Within the −100 ps target; the Fmax drop is just past
+the ~5 % rule (flagged, not attributed). The job cloned `0a746956`, before
+the modnet strip was removed (`1b8d1c1b`); the strip is a no-op on this pin
+(bit-identical QoR on partition_p-asap7 and partition_a-nangate45), so the
+result stands for the current config.
 
 ### Known issues / open questions
 
