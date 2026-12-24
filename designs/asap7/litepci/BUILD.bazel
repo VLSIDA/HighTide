@@ -67,15 +67,11 @@ hightide_design(
         "RTLMP_MIN_CHANNEL_SIZE": "10 10",  # was MACRO_PLACE_HALO 5 5 (halo x,y ~ channel 2x,2y)
         # Allow no GDS for fakeram macros and the pcie_us blackbox.
         "GDS_ALLOW_EMPTY": "fakeram.*|pcie_us",
-        # Skip the post-GRT repair_timing block.  Two reasons:
-        #  (1) ODB-1200 — InsertBufferBeforeLoads iterates a stale load list and
-        #      aborts when SplitLoadMove fires; the hold pass calls split_load too.
-        #  (2) new resizer (2026-06 tools) — repair_timing does not converge on the
-        #      forwarded-clock reg2reg path (WNS ~-898 ps is a structural LiteX
-        #      user_clk feedthrough, not silicon; TNS decays asymptotically and the
-        #      pass never terminates, ~1450 iters/hr with no closure).
-        # NOTE: this arg was previously described in a comment but never actually
-        # set, so the flow ran the (non-converging) repair anyway.  Now set.
-        "SKIP_INCREMENTAL_REPAIR": "1",
+        # SKIP_INCREMENTAL_REPAIR removed 2026-12-23 (2027Q1 toolchain): with the
+        # skip, post-GRT repair_design never ran and the new pin left 1496
+        # max-slew violations and a 820 ps-slew clock leaf (hold WS -184 ps).
+        # Its original reasons were ODB-1200 (fixed by the resizer rewrite) and
+        # repair_timing spinning on the forwarded-clock path, which the
+        # generated clock on clk_fwd has since removed (setup WS +1276 ps).
     },
 )
