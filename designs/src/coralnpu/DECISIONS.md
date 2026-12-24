@@ -45,7 +45,7 @@ See the per-platform QoR captured after this port lands.
 
 ## asap7
 
-**Status**: finishing — 2026-12-13 (`5b232d78`): setup WS +41.3 ps, hold WS +46.9 ps on the 4780 ps clock (Fmax 211 MHz); meets the −100 ps target
+**Status**: finishing — 2027Q1 toolchain (2026-12-24, `03fe981f`): setup WS +29.8 ps, hold WS +42.4 ps on the 4780 ps clock (Fmax 210.5 MHz); meets the −100 ps target
 **Last updated**: 2026-12-13 (commit `5b232d78`)
 
 ### Configuration
@@ -62,6 +62,7 @@ See the per-platform QoR captured after this port lands.
 - **2026-11-06 `1f836c9a`**: `MACRO_PLACE_HALO "6 6"` migrated to `RTLMP_MIN_CHANNEL_SIZE "12 12"` (the pin deprecates RTLMP halos; halo x,y ≈ channel 2x,2y).
 - **2026-11-20 `c52b5a00`**: `SKIP_ANTENNA_REPAIR_POST_DRT = 1` — the post-DRT antenna-repair loop diverged (39 h+ inside `5_route`); see the CLAUDE.md antenna-repair divergence row.
 - **2026-12-13 — clock to 4780 ps for the −100 ps target (`5b232d78`).** 4780 ps is the reg2reg floor x 1.10. NRP `_final`: setup WS **+41.3 ps** (TNS 0), hold WS **+46.9 ps** (TNS 0), Fmax 211 MHz, power 14.4 mW. Meets the −100 ps target.
+- **2026-12-24 — 2027Q1 toolchain (`03fe981f`).** NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+29.8 ps**, hold WS **+42.4 ps**, period_min **4750.2 ps** (210.5 MHz, −0.2 % vs 211 MHz) at the 4780 ps clock, 168,398 logic cells (−10.0 % vs the 2026-11 187,079). Meets the −100 ps target.
 
 ### Known issues / open questions
 - Post-DRT antenna repair is skipped (`SKIP_ANTENNA_REPAIR_POST_DRT`) to dodge the diverging loop; retry full repair on each pin bump.
