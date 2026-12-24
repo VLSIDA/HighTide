@@ -81,8 +81,8 @@ The three RTL files are no longer a git submodule + checked-in vendored copy. Th
 
 ## gt2n
 
-**Status**: finishing
-**Last updated**: 2026-08-13
+**Status**: finishing — 2027Q1 toolchain (`9744cae1`): GRT-parasitics setup WS +29.3 ps, hold WS +11.0 ps on the 160 ps clock, period_min 130.7 ps (7.65 GHz)
+**Last updated**: 2026-12-23 (commit `9744cae1`)
 
 ### Configuration
 - `CORE_UTILIZATION = 80`, `PLACE_DENSITY = 0.85`
@@ -98,6 +98,8 @@ The three RTL files are no longer a git submodule + checked-in vendored copy. Th
 - Reaches `_final` with WNS = 0, 0 DRC violations. Congestion never exceeded ~25% usage on any layer.
 - **No antenna cells**: gt2n PDK ships no antenna filler cells. GRT-0246 ("no antenna cell found in the design library") fires on every gt2n build — benign; the router uses wire-jumping to resolve antenna violations, reaching 0 antenna DRC violations in the final report.
 - **Backside PDN**: gt2n uses BSPDN (BPR followpins → BM1 → BM2 stripes, entirely on the backside stack). Signal layers M1–M13 carry no power. No `pdn.tcl` override is needed for std-cell-only designs — `platforms/gt2n/pdn.tcl` handles BSPDN correctly out of the box.
+
+- **2026-12-23 `9744cae1` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. `_grt_report` (gt2n has no RCX rules): setup WS **+29.3 ps**, hold WS **+11.0 ps**, period_min 130.7 ps (7.65 GHz, **+6.6 %** vs 139.38 ps), 207 logic cells. Matches the local bring-up build of the same pin. set/period_min = 1.22: PPA-pass candidate (~145 ps).
 
 ### Known issues / open questions
 - None.
