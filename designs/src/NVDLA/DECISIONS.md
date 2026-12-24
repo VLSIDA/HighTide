@@ -241,7 +241,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 ## nangate45
 
-**Status**: all five partitions reach `_final`. partitions a/c/m/p validated on the 2026-11 pin (partition_c last measured 2026-11-17 at `f59c367f`: setup WS +751 ps, hold WS −16.2 ps; the `eb822da9` DFT-port false-path rebuild result is not recorded); partition_o last recorded at the 2026-06 upgrade (WNS +1125 ps). 2027Q1 toolchain: partition_a (2026-12-23, `0a746956`) setup +159.7 ps / hold +18.1 ps (unchanged without the modnet strip, `9cfeeadd`); partition_m (`d50fbd8c`) +246.4 / +13.9 ps; partition_p (`69ced508`) +8.2 / −9.7 ps; partition_o (`9cfeeadd`) +134.8 / −11.9 ps.
+**Status**: all five partitions reach `_final`. partitions a/c/m/p validated on the 2026-11 pin (partition_c last measured 2026-11-17 at `f59c367f`: setup WS +751 ps, hold WS −16.2 ps; the `eb822da9` DFT-port false-path rebuild result is not recorded); partition_o last recorded at the 2026-06 upgrade (WNS +1125 ps). 2027Q1 toolchain: partition_a (2026-12-23, `0a746956`) setup +159.7 ps / hold +18.1 ps (unchanged without the modnet strip, `9cfeeadd`); partition_m (`d50fbd8c`) +246.4 / +13.9 ps; partition_p (`69ced508`) +8.2 / −9.7 ps; partition_o (`9cfeeadd`) +134.8 / −11.9 ps; partition_c (2026-12-24, `c7026a60`, no modnet strip) +851.3 / −40.2 ps.
 **Last updated**: 2026-12-23 (`9cfeeadd`)
 
 ### Configuration
@@ -290,9 +290,10 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 - **partition_o nangate45 — 2027Q1 toolchain (2026-12-23, `9cfeeadd`)**: NRP `_final`, no config change: setup WS **+134.8 ps**, hold WS **−11.9 ps**, core period_min **3.34 ns** (300 MHz) at the 3.62 ns clock, falcon period_min 0.58 ns, 196,622 logic cells (+3.9 % vs the 2026-06 189,268; no later measurement was recorded). Within the −100 ps target.
 
+- **partition_c nangate45 — 2027Q1 toolchain (2026-12-24, `c7026a60`)**: NRP `_final` without the modnet strip (removed 2026-12-23) and with the `eb822da9` DFT/clock-override port false paths: setup WS **+851.3 ps**, hold WS **−40.2 ps**, period_min **2.90 ns** (345 MHz; the 2026-11-17 WS +751 ps at 3.90 ns implies ~3.15 ns, so about +8.6 %), 228,802 logic cells, 197.9 mW. `repair_clock_inverters` ran without crashing, so the strip removal is kept. 0 max-slew / 246 max-cap violations (advisory). Within the −100 ps target. set/period_min = 1.34: candidate to tighten to ~3.2 ns.
+
 ### Known issues / open questions
-- partition_c: modnet strip removed 2026-12-23 (OpenROAD#12250 fixed in the 2027Q1 pin; partition_p-asap7 and partition_a-nangate45 were identical without it); not yet measured.
-- partition_c: result of the `eb822da9` rebuild (DFT/clock-override port false paths) not yet recorded.
+- partition_c: 3.90 ns clock is 1.34 × the 2027Q1 period_min; tightening to ~3.2 ns is an open PPA item.
 
 ## sky130hd
 
