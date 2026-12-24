@@ -74,8 +74,8 @@ The −205 ps setup miss was register→output paths timed against an ideal cloc
 
 ## sky130hd
 
-**Status**: finishing — 2026-11 toolchain: WS +0.40 ns on the 13 ns clock (period_min 12.6 ns), zero violations
-**Last updated**: 2026-11 toolchain upgrade
+**Status**: finishing — 2027Q1 toolchain (2026-12-24, `3f4942f5`): setup WS +466.8 ps, hold WS +294.7 ps on the 13 ns clock (period_min 12.53 ns, 79.8 MHz); meets the −100 ps target
+**Last updated**: 2026-12-24 (commit `3f4942f5`)
 
 ### Configuration
 - `CORE_UTILIZATION = 30` — lowest util across the platforms; sky130hd macro-pin congestion is worst here
@@ -85,6 +85,8 @@ The −205 ps setup miss was register→output paths timed against an ideal cloc
 - **2026-05-03 `45b54bd1`**: closed timing in PR #114.  Util had to drop further than asap7/nangate45 to keep GP overflow under control on the macro-heavy floorplan.
 - **2026-06-04 toolchain upgrade**: removed SETUP_MOVE_SEQUENCE (ODB-1200 fixed). Closes clean: WNS +338.5 ps on the 13 ns clock, util 33.8%, 323582 cells.
 - **2026-11 toolchain upgrade**: passes unchanged — WS +0.40 ns at the 13 ns clock (period_min 12.6 ns), 319 293 logic cells (−1.3 %), zero violations. (Also restored the `## sky130hd` header lost in an earlier edit — this section had been orphaned inside gt2n.)
+
+- **2026-12-24 — 2027Q1 toolchain (`3f4942f5`)**: NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+466.8 ps**, hold WS **+294.7 ps**, period_min **12.53 ns** (79.8 MHz, +0.6 % vs 12.6 ns), 305,346 logic cells (−4.4 % vs 319,293), 484.2 mW, 28 max-slew / 1 max-cap violations. Meets the −100 ps target; the 13 ns clock is 1.04 × period_min.
 
 ### Known issues / open questions
 - None.
