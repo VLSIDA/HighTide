@@ -69,13 +69,14 @@ See the per-platform QoR captured after this port lands.
 
 ## nangate45
 
-**Status**: finishing — 2026-11 toolchain: WS −0.09 ns on the 9 ns clock (async reset-removal check, accepted), period_min 9.09 ns
-**Last updated**: 2026-11 toolchain upgrade
+**Status**: rerunning from CTS with `io_latency_shift` (2026-12-24): the 2027Q1 run missed setup by 130.6 ps on a register -> output path. Last pass: 2026-11 toolchain, WS −0.09 ns on the 9 ns clock, period_min 9.09 ns
+**Last updated**: 2026-12-24
 
 ### Configuration
 - `CORE_UTILIZATION = 40`
 - `PLACE_DENSITY_LB_ADDON = 0.20`
 - `RTLMP_MIN_CHANNEL_SIZE = "80 80"` — channel equivalent of the old 40×40 halo; much larger than asap7 because nangate45's cells are ~10× wider, so the equivalent stdcell-rows-of-clearance value scales up
+- `PRE_CTS_TCL = pre_cts.tcl` — `io_latency_shift` (base 0.2 × period, `io_aresetn` excluded), as on sky130hd
 - Clock: `9 ns`
 
 ### Decisions
@@ -84,8 +85,13 @@ See the per-platform QoR captured after this port lands.
 - **2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)**: reaches `_final` with no knob changes. WS −0.09 ns @ 9 ns, same async reset-removal check path as the sky130hd 2026-06 precedent below (accepted; fixing it would be a constraint change). period_min 9.09 ns. 149 845 logic cells (+6.5 % vs 140 663) — **flagged** (above the ~5 % guideline) but accepted: growth is in timing-repair buffering, no knob recovered it without hurting timing.
 - **2026-11-06 `1f836c9a`**: `MACRO_PLACE_HALO "40 40"` migrated to `RTLMP_MIN_CHANNEL_SIZE "80 80"` (halo x,y ≈ channel 2x,2y).
 
+#### 2026-12-24 — 2027Q1 toolchain: register -> output setup miss, IO latency helper
+- NRP `_final` (`fd4399fe`), no config change: **setup WS −130.6 ps**, hold WS +68.8 ps, period_min 9.13 ns (109.5 MHz, −0.4 % vs 9.09 ns), 148,220 logic cells (−1.1 % vs 149,845), 50.0 mW, 0 max-slew / 306 max-cap violations.
+- Worst setup path: `core.score/fetch.instructionBuffer.circularBuffer/deqPtr[0]` -> output `io_debug_rb_inst_0_bits_pc[26]`. The register is clocked 0.71 ns down the tree; the output port is timed against an ideal clock, so it loses the full insertion delay. The 2026-11 reset-removal path is no longer the worst. period_min follows the same path.
+- Fix: `pre_cts.tcl` with `io_latency_shift io_aclk [0.2 × period] {io_aresetn}`, the sky130hd fix. Rerun from CTS.
+
 ### Known issues / open questions
-- Setup WS −0.09 ns on an async reset-removal check (accepted; fixing it would be a constraint change).
+- Setup WS −0.09 ns on an async reset-removal check (2026-11; accepted). On 2027Q1 the worst path is register -> output instead (see 2026-12-24).
 - Logic cells +6.5 % since the 2026-11 upgrade (timing-repair buffering), flagged but accepted.
 
 ## sky130hd
