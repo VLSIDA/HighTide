@@ -13,7 +13,6 @@ hightide_design(
         # 2026-11: no-op repair_clock_inverters — upstream SEGV in
         # rsz::Resizer::cloneClkInverter on this netlist (see pre_cts.tcl
         # and DECISIONS.md).
-        "PRE_CTS_TCL": [":pre_cts.tcl"],
     },
     stage_data = {"synth": ["//designs/src/NVDLA:include"]},
     arguments = {

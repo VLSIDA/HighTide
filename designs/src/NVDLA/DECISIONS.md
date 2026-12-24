@@ -238,12 +238,12 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 ## nangate45
 
-**Status**: all five partitions reach `_final`. partitions a/c/m/p validated on the 2026-11 pin (partition_c last measured 2026-11-17 at `f59c367f`: setup WS +751 ps, hold WS −16.2 ps; the `eb822da9` DFT-port false-path rebuild result is not recorded); partition_o last recorded at the 2026-06 upgrade (WNS +1125 ps).
-**Last updated**: 2026-11-17 (`eb822da9`)
+**Status**: all five partitions reach `_final`. partitions a/c/m/p validated on the 2026-11 pin (partition_c last measured 2026-11-17 at `f59c367f`: setup WS +751 ps, hold WS −16.2 ps; the `eb822da9` DFT-port false-path rebuild result is not recorded); partition_o last recorded at the 2026-06 upgrade (WNS +1125 ps). 2027Q1 toolchain: partition_a (2026-12-23, `0a746956`) setup +159.7 ps / hold +18.1 ps; its modnet strip removal under test.
+**Last updated**: 2026-12-23 (`0a746956`)
 
 ### Configuration
 - All partitions: `SYNTH_HIERARCHICAL = 1`, `TNS_END_PERCENT = 100`
-- partition_a: `CORE_UTILIZATION = 40`, `PLACE_DENSITY_LB_ADDON = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "40 40"`, `SYNTH_MEMORY_MAX_BITS = 8192`, `PRE_CTS_TCL = pre_cts.tcl` (`repair_clock_inverters` modnet strip); clock `1.71 ns`
+- partition_a: `CORE_UTILIZATION = 40`, `PLACE_DENSITY_LB_ADDON = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "40 40"`, `SYNTH_MEMORY_MAX_BITS = 8192`; clock `1.71 ns`
 - partition_c: `CORE_UTILIZATION = 30`, `PLACE_DENSITY_LB_ADDON = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = "70 70"`, `PRE_CTS_TCL = pre_cts.tcl` (modnet strip); clock `3.90 ns`
 - partition_m: `CORE_UTILIZATION = 50`, `PLACE_DENSITY_LB_ADDON = 0.20`; clock `2.21 ns`
 - partition_o: `CORE_UTILIZATION = 35`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = "100 100"`; clocks `3.62 ns` (core) / `7.5 ns` (falcon)
@@ -279,8 +279,10 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
   `repair_clock_inverters` strip in `pre_cts.tcl` as partition_a (masters matched
   case-insensitively since `969668b5`).
 
+- **partition_a nangate45 — 2027Q1 toolchain (2026-12-23, `0a746956`)**: NRP `_final`, no config change: setup WS **+159.7 ps**, hold WS **+18.1 ps** (was −18 ps), period_min **1.48 ns** (675 MHz, **+8.1 %** vs 1.60 ns), 48,069 logic cells (−14.4 % vs 56,140). The `repair_clock_inverters` fix ([OpenROAD#12250](https://github.com/The-OpenROAD-Project/OpenROAD/issues/12250), PR#12267) is in the 19d21ae0 pin, so `pre_cts.tcl` and `PRE_CTS_TCL` are removed and the design reruns; keep the removal if it lands within ~5 %.
+
 ### Known issues / open questions
-- partition_a / partition_c carry the `repair_clock_inverters` modnet strip (OpenROAD#12250); remove once the pin passes PR #12251.
+- partition_a: modnet-strip removal not yet measured. partition_c still carries the strip (OpenROAD#12250 is fixed in the 2027Q1 pin; remove after partition_a confirms).
 - partition_c: result of the `eb822da9` rebuild (DFT/clock-override port false paths) not yet recorded.
 
 ## sky130hd
