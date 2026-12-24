@@ -297,7 +297,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 ## sky130hd
 
-**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps. 2027Q1 toolchain: partition_a (2026-12-23, `516f08ed`) setup +651.7 ps / hold −27.3 ps; partition_m (`9aa81fd5`) +1207.9 / +338.1 ps; partition_p (`82ad27fd`, CTS `-no_insertion_delay`) +1035.6 / +303.8 ps.
+**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps. 2027Q1 toolchain: partition_a (2026-12-23, `516f08ed`) setup +651.7 ps / hold −27.3 ps; partition_m (`9aa81fd5`) +1207.9 / +338.1 ps; partition_p (`82ad27fd`, CTS `-no_insertion_delay`) +1035.6 / +303.8 ps; partition_o (2026-12-24, `25965e95`, CTS `-no_insertion_delay`) +88.3 / +205.5 ps.
 **Last updated**: 2026-12-23 (`516f08ed`)
 
 ### Configuration
@@ -474,6 +474,7 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 - NRP `_final` (`03fe981f`), no config change: **setup WS −122.9 ps** (falcon-clock group reports the same path), hold WS +137.6 ps, core period_min 19.24 ns at the 20 ns clock, falcon period_min 6.18 ns, 186,250 logic cells (+0.4 % vs the 2026-06 185,458).
 - Worst path: `u_NV_NVDLA_mcif/u_read/u_eg/ro6_fifo0/ro_wr_busy_int` -> `u_NV_NVDLA_mcif/u_read/u_cq/nvdla_core_clk_rd_mgate_skid/p_clkgate/qd$_DFF_N_`, a half-cycle path into a clock gate's negative-edge enable flop. The launch clock runs through a 2.6 ns `delaybuf_458`–`463` chain at the root and a further 0.8 ns `delaybuf_8`–`11` chain before `ro6_fifo0`'s gate, so the register launches at 5.79 ns. Same mechanism as partition_p's 2027Q1 miss; `report_clock_min_period` does not see it.
 - Fix: the partition_p `CTS_ARGS` (ORFS default plus `-no_insertion_delay`). Rerun from CTS.
+- **Result (`25965e95`)**: setup WS **+88.3 ps** (was −122.9), hold WS **+205.5 ps**, core period_min **15.75 ns** (63.5 MHz, vs 19.24 ns with the balancer), falcon period_min 2.33 ns, 180,113 logic cells (−3.3 %), 171.9 mW, 3397 max-slew / 172 max-cap violations (advisory). Within the −100 ps target; kept. The 20 ns clock is now 1.27 × period_min: candidate to tighten to ~17.3 ns.
 
 ### Known issues / open questions
 - partition_c: 8,097 max-slew and 659 max-cap violations (2026-12-17 run).
