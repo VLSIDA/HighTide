@@ -78,7 +78,7 @@ reintroduces a `wd_in` pin declared `DIRECTION OUTPUT`.
 
 ## asap7
 
-**Status**: finishing; 2026-11 toolchain upgrade: WS −127 ps @ 2500 ps (advisory per the TC-corner policy), finishes clean.
+**Status**: finishing — 2027Q1 toolchain (2026-12-24, `13d595d8`): setup WS +15.8 ps, hold WS +27.8 ps on the 2890 ps clock (period_min 2874.2 ps, 347.9 MHz); meets the −100 ps target.
 
 ### Configuration
 - `CORE_UTILIZATION = 30` (MPL-0040), `PLACE_DENSITY_LB_ADDON = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = 10 10`, `TNS_END_PERCENT = 100`
@@ -112,6 +112,15 @@ asap7 macros are 2–4× larger.
   (advisory per corner policy), TNS −3.5 ns, period_min 2627 ps → re-derive clock
   ≈ 2.9 ns in the later asap7 constraints pass. 308 897 logic cells (+1.1 % vs
   305 514), 193 macros. Pass (timing advisory).
+
+#### 2026-12-24 — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72)
+
+- **asap7** (`13d595d8`, NRP 8 CPU / 96 Gi, no config change): setup WS **+15.8 ps**, hold WS
+  **+27.8 ps**, period_min **2874.2 ps** (347.9 MHz) at the 2890 ps clock (set/period_min
+  1.005), 307,385 logic cells (−0.5 % vs 308,897), 365.6 mW, 5152 max-slew / 0 max-cap.
+  Meets the −100 ps target. period_min is 9.4 % above the 2026-11 run's 2627 ps, which
+  synthesized against a 2500 ps target; synthesis optimizes to the clock, so the two are
+  not directly comparable.
 
 ### Known issues / open questions
 - None.
