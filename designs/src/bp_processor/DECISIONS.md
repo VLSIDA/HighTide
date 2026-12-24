@@ -80,7 +80,7 @@ The family-wide modnet strip (`designs/src/bp_processor/pre_cts.tcl`, hoisted 20
 
 ## asap7
 
-**Status**: bp_uno finishing, within the −100 ps target (2026-12-18: setup WS −29.3 ps, hold WS +2.4 ps); bp_quad finishing at 6000 ps but missing the target (setup WS −311.4 ps / hold WS −165.8 ps, `e7943dea`), GRT-only slack-margin rerun queued (2026-12-16).
+**Status**: bp_uno finishing, within the −100 ps target (asap7 2027Q1, 2026-12-24: setup WS +17.1 ps, hold WS +6.0 ps); bp_quad finishing at 6000 ps but missing the target (setup WS −311.4 ps / hold WS −165.8 ps, `e7943dea`), GRT-only slack-margin rerun queued (2026-12-16).
 
 ### Configuration
 
@@ -203,6 +203,14 @@ hold repair needed only 2766 buffers at margin 0.
 (−47 %), utilization 40.5 % (std cells 16.3 %). Setup WS −29.3 ps (was
 +17.3), hold WS +2.4 ps, Fmax 302.7 MHz (was 310), power 61.5 mW (was 64.2).
 Within the −100 ps target.
+
+##### bp_uno-asap7: 2027Q1 toolchain (2026-12-24, `03fe981f`)
+
+NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, the
+first run without the `repair_clock_inverters` modnet strip (`1b8d1c1b`):
+setup WS **+17.1 ps**, hold WS **+6.0 ps**, period_min **3242.8 ps**
+(308.4 MHz, +1.9 % vs 302.7 MHz) at the 3333 ps clock, 406,993 logic cells.
+Within the −100 ps target; strip removal kept.
 
 ### Known issues / open questions
 
