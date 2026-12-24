@@ -128,7 +128,7 @@ finds no register-to-register paths, and — once the SDC hangs a
 scalar outputs with `clock : true`; the committed
 `designs/<plat>/litepci/phy/lib/pcie_us.lib` are regenerated from it.
 
-**2026-12-23: no constant outputs at all.** The 2026-05 fix (`5e606b6e`) only changed the three clock outputs; the other 734 outputs (data, `user_reset`, all `cfg_*` status/config bits) kept `function : "0"`, so STA treated every one as tie-low. The resizer skips constant drivers (`RepairDesign.cc`: "Exclude tie hi/low cells"), so `rst` (`pcie_us/user_reset`, 505 loads) was never buffered (asap7: 1129 max-slew violations up to 8.8 ns), and constant propagation stopped timing through the logic those outputs feed. The generator now emits functionless outputs (as its docstring always claimed) and the three committed `pcie_us.lib` files drop all 734 `function : "0"` lines; no output carries a function. All three platforms rerun from synthesis. Each data output is now registered on `user_clk`, as in the real hard IP: the generator copies the clock-to-output arc, transition tables and `max_capacitance` of the platform's smallest flop at the corner the flow times (asap7 `DFFHQNx1_ASAP7_75t_R` CLK->QN, RVT TT; nangate45 `DFF_X1` CK->Q, typical; sky130hd `dfxtp_1` CLK->Q, tt 1.8 V), and the library adopts that cell library's units so the tables copy verbatim (`--platforms-dir` points the generator at ORFS `flow/platforms`). Outputs therefore launch timed paths with a real drive, so the resizer sizes `rst` against it. Inputs keep only a 1 fF capacitance (no setup/hold checks). OpenSTA warns `STA-1212 timing group from output port` once per output (the related pin `user_clk` is itself an output); the arcs are built and time correctly (checked on a two-cell test: the macro launches as a flop clocked by `user_clk`).
+**2026-12-23: no constant outputs at all.** The 2026-05 fix (`5e606b6e`) only changed the three clock outputs; the other 734 outputs (data, `user_reset`, all `cfg_*` status/config bits) kept `function : "0"`, so STA treated every one as tie-low. The resizer skips constant drivers (`RepairDesign.cc`: "Exclude tie hi/low cells"), so `rst` (`pcie_us/user_reset`, 505 loads) was never buffered (asap7: 1129 max-slew violations up to 8.8 ns), and constant propagation stopped timing through the logic those outputs feed. The generator now emits functionless outputs (as its docstring always claimed) and the three committed `pcie_us.lib` files drop all 734 `function : "0"` lines; no output carries a function. All three platforms rerun from synthesis. Each data output is now registered on `user_clk`, as in the real hard IP: the generator copies the clock-to-output arc, transition tables and `max_capacitance` of the platform's smallest flop at the corner the flow times (asap7 `DFFHQNx1_ASAP7_75t_R` CLK->QN, RVT TT; nangate45 `DFF_X1` CK->Q, typical; sky130hd `dfxtp_1` CLK->Q, tt 1.8 V), and the library adopts that cell library's units so the tables copy verbatim (`--platforms-dir` points the generator at ORFS `flow/platforms`). Outputs therefore launch timed paths with a real drive, so the resizer sizes `rst` against it. Inputs keep only a 1 fF capacitance (no setup/hold checks). OpenSTA warns `STA-1212 timing group from output port` once per output (the related pin `user_clk` is itself an output); the arcs are built and time correctly (checked on a two-cell test: the macro launches as a flop clocked by `user_clk`). Because `user_clk` is the clock source pin, these registers launch at the root of the tree with zero latency while the core registers they feed are clocked through the whole tree, so every macro -> register path failed hold by about the tree latency (asap7 7975 hold endpoints, nangate45 hold WS −557 ps). All three platforms now time the outputs with `designs/src/common/macro_latency_shift.tcl` at CTS (see the per-platform 2026-12-23 entries).
 
 ## SDC topology — one clock + the forwarded-clock feedthrough
 
@@ -234,12 +234,12 @@ hard-IP blackbox.
 
 ## asap7
 
-**Status**: finishing, but **misses the −100 ps hold target on the 2027Q1 toolchain** (`63a7b579`: setup WS +1276 ps, hold WS −184.3 ps); without `SKIP_INCREMENTAL_REPAIR` still −153 ps (`cc2cec95`); `CTS_BUF_DISTANCE = 100` rerun pending (2026-12-23).
+**Status**: not finishing on the 2027Q1 toolchain since the registered `pcie_us` outputs (`d1bae0ff`: GRT-0116 after 19,842 CTS hold buffers); `macro_latency_shift` rerun pending (2026-12-23). Last `_final` `cc2cec95`: setup WS +1291 ps, hold WS −153 ps.
 **Last updated**: 2026-12-23
 
 ### Configuration
 
-- `VERILOG_DEFINES` `-D USE_ASAP7_CELLS`, `CORE_UTILIZATION` 75, `PLACE_DENSITY` 0.80, `RTLMP_MIN_CHANNEL_SIZE` `10 10`, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `CTS_BUF_DISTANCE` 100; `PRE_CTS_TCL` `pre_cts.tcl`. Clock 3600 ps on `pcie_us/user_clk`.
+- `VERILOG_DEFINES` `-D USE_ASAP7_CELLS`, `CORE_UTILIZATION` 75, `PLACE_DENSITY` 0.80, `RTLMP_MIN_CHANNEL_SIZE` `10 10`, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `CTS_BUF_DISTANCE` 100; `PRE_CTS_TCL` `pre_cts.tcl` (`io_latency_shift` + `_ft`, then `macro_latency_shift sys_clk pcie_us`). Clock 3600 ps on `pcie_us/user_clk`.
 
 ### Decisions
 
@@ -313,17 +313,22 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
   - The hold miss is the clock tree. `clkbuf_10_336__f` at (247, 494) µm drives two leaf buffers at y = 804 µm through one unbuffered ~460 µm wire (800 ps slew, 252 ps wire delay), so those leaves' registers get their clock ~1.18 ns after the macro that launches into them. The macro clock leaf `clknet_leaf_2` likewise spans `u_storage_9` (6, 655) and `u_storage_10` (563, 477) from one buffer at (404, 804).
 - **Next try**: `CTS_BUF_DISTANCE = 100` (µm) so CTS repeats long clock wires (sky130hd litepci uses 60). If hold still misses, try `CTS_CLUSTER_DIAMETER`.
 
+#### 2026-12-23 — registered `pcie_us` outputs: hold storm, fixed with `macro_latency_shift`
+- First run with the `pcie_us` outputs registered on `user_clk` (`d1bae0ff`, plus `CTS_BUF_DISTANCE` 100) **failed in `5_1_grt`**: CTS repair found 7975 hold endpoints (`RSZ-0046`) and inserted 19,842 hold buffers (`RSZ-0032`); GRT then ended with 38 congested gcells (M6 21, M4 10) at 6.31 % total usage (`GRT-0116`).
+- Cause: the macro's output registers launch at the clock source pin (0 latency); the registers they feed are clocked ~1 ns later through the tree, so the hold check charges the full tree latency to every macro -> register path. nangate45 shows the same paths (hold WS −557 ps, `pcie_us/user_reset` -> async-set pins).
+- Fix (chosen by the user over lowering utilization or dropping the arcs): new helper `designs/src/common/macro_latency_shift.tcl`, run right after `io_latency_shift` at CTS. Per `pcie_us` output it measures the CK->Q arrival and the latest clock latency of the registers it feeds, disables the macro arcs and sets `set_input_delay -max/-min` = CK->Q + latency on the pin (in `4_cts.sdc`). Outputs stay timed as registers on `user_clk`, launched with the core's clock alignment. Rerun on NRP pending.
+
 ### Known issues / open questions
 
 - None.
 
 ## nangate45
 
-**Status**: finishing at the relaxed 10 ns probe clock — 2027Q1 toolchain (`45d72828`): setup WS +6.19 ns, hold WS +32.3 ps, sys_clk period_min 3.81 ns (262 MHz); clock not yet tightened to `period_min × 1.10` (~4.2 ns).
+**Status**: finishing at the relaxed 10 ns probe clock but **misses the hold target since the registered `pcie_us` outputs** (`d1bae0ff`: setup WS +6.19 ns, hold WS −557.1 ps, period_min 3.81 ns); `macro_latency_shift` rerun pending (2026-12-23). Clock not yet tightened to `period_min × 1.10` (~4.2 ns).
 
 ### Configuration
 
-- `VERILOG_DEFINES` `-D USE_NANGATE45_CELLS`, `CORE_UTILIZATION` 60, `PLACE_DENSITY` 0.70, `RTLMP_MIN_CHANNEL_SIZE` `30 30`, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SKIP_INCREMENTAL_REPAIR` 1. Clock 10 ns on `pcie_us/user_clk`.
+- `VERILOG_DEFINES` `-D USE_NANGATE45_CELLS`, `CORE_UTILIZATION` 60, `PLACE_DENSITY` 0.70, `RTLMP_MIN_CHANNEL_SIZE` `30 30`, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SKIP_INCREMENTAL_REPAIR` 1; `PRE_CTS_TCL` `pre_cts.tcl` (`macro_latency_shift sys_clk pcie_us`). Clock 10 ns on `pcie_us/user_clk`.
 
 ### Decisions
 
@@ -349,6 +354,9 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 #### 2026-12-23 — 2027Q1 toolchain (`45d72828`)
 - NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+6.19 ns**, hold WS **+32.3 ps**, sys_clk period_min **3.81 ns** (262 MHz, +8.4 % vs the ~4.13 ns implied by the 2026-11 WS +5.87 ns), 61,242 logic cells, clock skew 277 ps, 2 max-slew violations. Unlike asap7 (hold −153 ps, 1129 slew violations on the same toolchain) nangate45 is clean.
 
+#### 2026-12-23 — registered `pcie_us` outputs (`d1bae0ff`)
+- NRP `_final` with the outputs registered on `user_clk`: setup WS +6191.5 ps and period_min 3.81 ns (unchanged), 60,423 logic cells, **hold WS −557.1 ps**. Worst hold path: `pcie_us/user_clk` -> `user_reset` (CK->Q 100 ps) -> buffer tree -> `FDPE_9.Q$_DFF_PP1_/SN` (removal check), while the capture clock reaches that flop ~0.6 ns down the tree. Same cause as asap7; `pre_cts.tcl` (new) applies `macro_latency_shift sys_clk pcie_us`. Rerun pending.
+
 ### Known issues / open questions
 
 - Runs at the relaxed 10 ns probe clock (never tightened; the large positive slack is not a
@@ -360,7 +368,7 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 
 ### Configuration
 
-- `HOLD_SLACK_MARGIN` 0.4, `VERILOG_DEFINES` `-D USE_SKY130HD_CELLS`, `DIE_AREA` `0 0 7061.04 5059.2`, `CORE_AREA` `5.52 5.44 7055.52 5053.76`, `PLACE_DENSITY` 0.40, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `SKIP_INCREMENTAL_REPAIR` 1, `CTS_BUF_DISTANCE` 60, `SKIP_ANTENNA_REPAIR_POST_DRT` 1; `PRE_CTS_TCL` `pre_cts.tcl`, `MACRO_PLACEMENT_TCL` `macros.tcl`, `POST_MACRO_PLACE_TCL` `post_macro_place.tcl`. Clock 20 ns on `pcie_us/user_clk`.
+- `HOLD_SLACK_MARGIN` 0.4, `VERILOG_DEFINES` `-D USE_SKY130HD_CELLS`, `DIE_AREA` `0 0 7061.04 5059.2`, `CORE_AREA` `5.52 5.44 7055.52 5053.76`, `PLACE_DENSITY` 0.40, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `SKIP_INCREMENTAL_REPAIR` 1, `CTS_BUF_DISTANCE` 60, `SKIP_ANTENNA_REPAIR_POST_DRT` 1; `PRE_CTS_TCL` `pre_cts.tcl` (`io_latency_shift` + `_ft`, then `macro_latency_shift sys_clk pcie_us`, 2026-12-23), `MACRO_PLACEMENT_TCL` `macros.tcl`, `POST_MACRO_PLACE_TCL` `post_macro_place.tcl`. Clock 20 ns on `pcie_us/user_clk`.
 
 ### Decisions
 

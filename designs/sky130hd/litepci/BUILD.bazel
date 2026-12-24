@@ -37,7 +37,8 @@ hightide_design(
         "SDC_FILE": [":constraint.sdc"],
         "ADDITIONAL_LEFS": [":sram_lefs", ":phy_lefs"],
         "ADDITIONAL_LIBS": [":sram_libs", ":phy_libs"],
-        # IO delays shifted by the measured clock-tree latency (see pre_cts.tcl).
+        # IO and pcie_us output delays shifted by the measured clock-tree
+        # latency (see pre_cts.tcl).
         "PRE_CTS_TCL": [":pre_cts.tcl"],
         "MACRO_PLACEMENT_TCL": [":macros.tcl"],
         "POST_MACRO_PLACE_TCL": [":post_macro_place.tcl"],
@@ -45,6 +46,7 @@ hightide_design(
     stage_data = {"cts": [
         "//designs/src/common:io_latency_shift.tcl",
         "//designs/src/common:io_latency_shift_ft.tcl",
+        "//designs/src/common:macro_latency_shift.tcl",
     ]},
     arguments = {
         # 2026-12-13 (-100 ps slack target): last finish left reg2reg hold at
