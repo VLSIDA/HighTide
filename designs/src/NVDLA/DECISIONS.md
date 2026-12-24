@@ -147,7 +147,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 ## asap7
 
-**Status**: all five partitions finish; partition_c/o within the −100 ps target (2026-12-13, `5b232d78`); partition_a/m/p SDCs re-derived from `$clk_period` (2026-12-23, `e88bb7bb`), partition_a re-measured on the 2027Q1 toolchain (setup +233.5 ps, hold +10.2 ps; 2026-12-23, `e680df27`) partition_m (setup +146.9 ps, hold +39.8 ps; `43e3f3d6`) and partition_p (setup −8.5 ps, hold +18.3 ps; `43e3f3d6`, unchanged without the modnet strip at `45d72828`).
+**Status**: all five partitions finish; partition_c/o within the −100 ps target (2026-12-13, `5b232d78`); partition_a/m/p SDCs re-derived from `$clk_period` (2026-12-23, `e88bb7bb`), partition_a re-measured on the 2027Q1 toolchain (setup +233.5 ps, hold +10.2 ps; 2026-12-23, `e680df27`) partition_m (setup +146.9 ps, hold +39.8 ps; `43e3f3d6`) and partition_p (setup −8.5 ps, hold +18.3 ps; `43e3f3d6`, unchanged without the modnet strip at `45d72828`), partition_o (setup −0.0 ps, hold −0.9 ps; 2026-12-24, `539065dc`).
 **Last updated**: 2026-12-23 (`43e3f3d6`)
 
 ### Configuration
@@ -231,6 +231,9 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 - NRP `_final` (`43e3f3d6`), no config change (SDC derivation is a no-op at 1500 ps): setup WS **−8.5 ps**, hold WS **+18.3 ps**, period_min **1457.8 ps** (686 MHz, −1.3 % vs 1439.1 ps), **98,892 logic cells (−11.1 % vs 111,260)**, 6,785 clock inverters. Within the −100 ps target.
 - The `repair_clock_inverters` SEGV ([OpenROAD#12250](https://github.com/The-OpenROAD-Project/OpenROAD/issues/12250)) is fixed by PR#12267, which is in the 19d21ae0 pin. Removed `pre_cts.tcl` (the modnet strip) and `PRE_CTS_TCL`; rerun on NRP. Keep the removal if it finishes within ~5 % of the result above.
 - **Strip removed (`45d72828`)**: setup WS −8.5 ps, hold WS +18.3 ps, period_min 1457.8 ps, 98,892 logic cells, 6,785 clock inverters — identical to the run with the strip, so on this pin the strip was a no-op and `repair_clock_inverters` runs without crashing. Removal kept.
+
+#### partition_o: 2027Q1 toolchain result (2026-12-24, `539065dc`)
+- NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **−0.0 ps**, hold WS **−0.9 ps**, core period_min **2024.4 ps** (494 MHz) at the 2120 ps clock (set/period_min 1.05), falcon period_min 502.7 ps, 238,292 logic cells (−1.4 % vs the 2026-06 241,685), 63.4 mW (−5.5 % vs 67.1 mW). Setup improved from the 2026-12-13 −57.4 ps. 692 max-slew violations, 0 max-cap (advisory). Within the −100 ps target.
 
 ### Known issues / open questions
 - partition_c: CTS and post-GRT `repair_timing` skipped (`SKIP_CTS_REPAIR_TIMING`, `SKIP_INCREMENTAL_REPAIR`).
