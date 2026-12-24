@@ -482,8 +482,8 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 
 ## gt2n
 
-**Status**: all five partitions finish (GRT-parasitics reports; gt2n has no `_final_report`). Latest: partition_p util 65 on the 2027Q1 toolchain (2026-12-23, `516f08ed`) setup WS +249.6 ps / hold WS +39.0 ps; partition_o (2026-12-06, `c7a12368`) +117.1 / +34.2 ps; partition_c (2026-12-06, `d00af7b`) −95.6 / −54.7 ps, within the −100 ps target. 2027Q1 toolchain: partition_m (2026-12-23, `2f5c84eb`) +93.3 / +5.5 ps.
-**Last updated**: 2026-12-23 (`2f5c84eb`)
+**Status**: all five partitions finish (GRT-parasitics reports; gt2n has no `_final_report`). Latest: partition_a on the 2027Q1 toolchain (2026-12-24, `75f5bc9d`, no modnet strip) setup WS +54.6 ps / hold WS +20.0 ps; partition_p util 65 on the 2027Q1 toolchain (2026-12-23, `516f08ed`) setup WS +249.6 ps / hold WS +39.0 ps; partition_o (2026-12-06, `c7a12368`) +117.1 / +34.2 ps; partition_c (2026-12-06, `d00af7b`) −95.6 / −54.7 ps, within the −100 ps target. 2027Q1 toolchain: partition_m (2026-12-23, `2f5c84eb`) +93.3 / +5.5 ps.
+**Last updated**: 2026-12-24 (`75f5bc9d`)
 
 ### Configuration
 - All partitions: `SYNTH_HIERARCHICAL = 1`, `MAX_ROUTING_LAYER=M11`, `TNS_END_PERCENT=100`, `PRE_CTS_TCL = pre_cts.tcl` (clock wire RC; plus `io_latency_shift` on c/o/p)
@@ -553,4 +553,4 @@ NRP `_final` at 68 (`5600940d`): die 22 107 µm² (−33 % vs 26Q4's 33 239), GR
 ### Known issues / open questions
 - **partition_c**: residual clock-tree violations — setup −95.6 ps on one clock-gating check, hold −54.7 ps on 2 cbuf reg-to-reg endpoints (2026-12-06); try `HOLD_SLACK_MARGIN` or a clock-gate-aware CTS setting on the next rerun.
 - **partition_o**: full-M11 DRT peaks ~150 GB, so it stays a local build; post-DRT antenna repair skipped (residual violations waived).
-- **partition_a**: `repair_clock_inverters` modnet strip removed 2026-12-23 (OpenROAD#12250 fixed in the 2027Q1 pin); not yet measured.
+- **partition_a**: `repair_clock_inverters` modnet strip removed 2026-12-23 (OpenROAD#12250 fixed in the 2027Q1 pin). Measured 2026-12-24 (NRP `75f5bc9d`, the job cloned after the removal, so the real `repair_clock_inverters` ran without crashing): GRT-parasitics setup WS **+54.6 ps**, hold WS **+20.0 ps**, period_min **840.4 ps** (1.19 GHz vs 1.12 GHz at the 2026-08 port) at the 895 ps clock, 94,286 logic cells. Meets the −100 ps target.
