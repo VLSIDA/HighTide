@@ -10,12 +10,13 @@ out on a fixed-size hard macro.  The dimensions are a rough guess —
 real Xilinx UltraScale+ PCIe Gen3 x4 hard IP sits around 0.5 mm² in
 16 nm, so we pick 200 µm × 200 µm here as a placeholder.
 
-Usage: gen_phy_lef.py <stub.v> --platform asap7 --out-lef <lef> --out-lib <lib>
+Usage: gen_phy_lef.py <stub.v> --platform asap7 --out-lef <lef> --out-lib <lib> \
+           --platforms-dir <ORFS flow/platforms>
 
 The companion .lib is similarly a stub: each input is a non-timing
-input pin, each output drives a constant.  It exists only to satisfy
-OpenSTA's linkage; the block itself is treated as off-chip in
-practice (no GDS body).
+input pin; each data output is registered on `user_clk`, copying the
+clock-to-output arc of the platform's reference flop (REF_FLOPS). The block
+has no GDS body.
 """
 
 import argparse
@@ -176,9 +177,90 @@ def emit_lef(module, ports, params) -> str:
     return "\n".join(lines) + "\n"
 
 
-def emit_lib(module, ports) -> str:
-    """Stub liberty: inputs are direction=input; outputs are functionless,
-    except clock-source outputs which are tagged `clock : true`.
+# Reference flop whose clock-to-output timing the pcie_us data outputs copy
+# (2026-12-23): the hard IP registers its outputs on user_clk, so each output
+# gets the CK->Q arc, transition tables and max_capacitance of the platform's
+# own smallest flop at the corner the flow times. Paths are relative to ORFS
+# flow/platforms.
+REF_FLOPS = {
+    "asap7": ("asap7/lib/NLDM/asap7sc7p5t_SEQ_RVT_TT_nldm_220123.lib",
+              "DFFHQNx1_ASAP7_75t_R", "QN", "CLK"),
+    "nangate45": ("nangate45/lib/NangateOpenCellLibrary_typical.lib",
+                  "DFF_X1", "Q", "CK"),
+    "sky130hd": ("sky130hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib",
+                 "sky130_fd_sc_hd__dfxtp_1", "Q", "CLK"),
+}
+CLOCK_OUT = "user_clk"
+
+_UNIT = {"fs": 1e-15, "ps": 1e-12, "ns": 1e-9, "us": 1e-6,
+         "ff": 1e-15, "pf": 1e-12, "nf": 1e-9}
+
+
+def _block(text, header_re, start=0):
+    """Return (begin, end) of the first `header { ... }` group after start."""
+    m = re.compile(header_re).search(text, start)
+    if not m:
+        return None
+    i = text.index("{", m.end() - 1)
+    depth = 0
+    for j in range(i, len(text)):
+        if text[j] == "{":
+            depth += 1
+        elif text[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return m.start(), j + 1
+    raise ValueError("unbalanced liberty braces")
+
+
+def load_ref_flop(platforms_dir, platform):
+    """Units, table templates, arc and max_capacitance of the reference flop."""
+    rel, cell, out_pin, clk_pin = REF_FLOPS[platform]
+    text = (Path(platforms_dir) / rel).read_text()
+    tu = re.search(r'time_unit\s*:\s*"1\s*(\w+)"', text).group(1).lower()
+    cu = re.search(r'capacitive_load_unit\s*\(\s*1[.0]*\s*,\s*"?(\w+)"?\s*\)',
+                   text).group(1).lower()
+    cb = _block(text, r'cell\s*\(\s*"?%s"?\s*\)\s*\{' % re.escape(cell))
+    ctext = text[cb[0]:cb[1]]
+    pb = _block(ctext, r'pin\s*\(\s*"?%s"?\s*\)\s*\{' % re.escape(out_pin))
+    ptext = ctext[pb[0]:pb[1]]
+    arc = None
+    pos = 0
+    while True:
+        tb = _block(ptext, r'timing\s*\(\s*\)\s*\{', pos)
+        if not tb:
+            break
+        t = ptext[tb[0]:tb[1]]
+        if (re.search(r'related_pin\s*:\s*"?%s"?\s*;' % clk_pin, t)
+                and re.search(r'timing_type\s*:\s*"?rising_edge"?', t)):
+            arc = t
+            break
+        pos = tb[1]
+    if arc is None:
+        sys.exit(f"no {clk_pin}->{out_pin} rising_edge arc in {cell}")
+    arc = re.sub(r'related_pin\s*:\s*"?%s"?\s*;' % clk_pin,
+                 f'related_pin : "{CLOCK_OUT}";', arc)
+    # Inverting flops (asap7 QN) are negative_unate on the data; the stub
+    # output is the register value itself, so drop the sense.
+    arc = re.sub(r'\n\s*timing_sense\s*:[^;]*;', "", arc)
+    templates = []
+    for name in sorted(set(re.findall(r'(?:cell_rise|cell_fall|rise_transition|fall_transition)\s*\(\s*"?(\w+)"?\s*\)', arc))):
+        if name == "scalar":
+            continue
+        b = _block(text, r'lu_table_template\s*\(\s*"?%s"?\s*\)\s*\{' % name)
+        templates.append(text[b[0]:b[1]])
+    mc = re.search(r'max_capacitance\s*:\s*([0-9.eE+-]+)', ptext)
+    return {
+        "time_unit": tu, "cap_unit": cu, "templates": templates,
+        "arc": arc, "max_cap": mc.group(1) if mc else None,
+        "source": f"{cell} {clk_pin}->{out_pin} from {rel}",
+    }
+
+
+def emit_lib(module, ports, ref) -> str:
+    """Stub liberty: inputs are direction=input; data outputs are functionless
+    and registered on `user_clk` (reference-flop CK->Q arc); clock-source
+    outputs are tagged `clock : true`.
 
     An earlier draft set every output to `function : "0"` (data outputs kept
     it until 2026-12-23, so STA treated them as tie-low and the resizer never
@@ -194,18 +276,34 @@ def emit_lib(module, ports) -> str:
     # `user_clk` is the dominant one — it clocks the AXI-Stream / DMA
     # datapath flops.  Tagged so the SDC can attach a `create_clock`.
     CLOCK_OUTPUTS = {"user_clk", "int_qpll1outclk_out", "int_qpll1outrefclk_out"}
+
+    def out_lines(ind):
+        out = []
+        if ref["max_cap"]:
+            out.append(f"{ind}max_capacitance : {ref['max_cap']};")
+        out.extend(ind + l.strip() for l in ref["arc"].splitlines())
+        return out
     lines = []
     lines.append(f"library({module}_lib) {{")
     lines.append("  technology(cmos);")
     lines.append("  delay_model : table_lookup;")
-    lines.append("  time_unit : \"1ns\";")
+    # Units follow the reference flop's library so its tables copy verbatim;
+    # the stub's own values (1 fF inputs, 1 ns default max transition) are
+    # converted into them.
+    t_scale = 1e-9 / _UNIT[ref["time_unit"]]
+    c_scale = 1e-15 / _UNIT[ref["cap_unit"]]
+    in_cap = f"{c_scale:g}"
+    lines.append(f"  /* outputs: {ref['source']} */")
+    lines.append(f"  time_unit : \"1{ref['time_unit']}\";")
     lines.append("  voltage_unit : \"1V\";")
     lines.append("  current_unit : \"1mA\";")
     lines.append("  pulling_resistance_unit : \"1kohm\";")
-    lines.append("  capacitive_load_unit (1.0, pf);")
-    lines.append("  default_max_transition : 1.0;")
-    lines.append("  default_input_pin_cap : 0.001;")
+    lines.append(f"  capacitive_load_unit (1.0, {ref['cap_unit']});")
+    lines.append(f"  default_max_transition : {t_scale:g};")
+    lines.append(f"  default_input_pin_cap : {in_cap};")
     lines.append("  default_output_pin_cap : 0.0;")
+    for t in ref["templates"]:
+        lines.append("  " + t)
     lines.append(f"  cell({module}) {{")
     lines.append("    interface_timing : true;")
     lines.append("    dont_use : true;")
@@ -216,9 +314,11 @@ def emit_lib(module, ports) -> str:
             lines.append(f"    pin({name}) {{")
             lines.append(f"      direction : {d};")
             if d == "input":
-                lines.append("      capacitance : 0.001;")
+                lines.append(f"      capacitance : {in_cap};")
             elif name in CLOCK_OUTPUTS:
                 lines.append("      clock : true;")
+            else:
+                lines.extend(out_lines("      "))
             lines.append("    }")
         else:
             lines.append(f"    bus({name}) {{")
@@ -228,7 +328,9 @@ def emit_lib(module, ports) -> str:
                 lines.append(f"      pin({name}[{i}]) {{")
                 lines.append(f"        direction : {d};")
                 if d == "input":
-                    lines.append("        capacitance : 0.001;")
+                    lines.append(f"        capacitance : {in_cap};")
+                else:
+                    lines.extend(out_lines("        "))
                 lines.append("      }")
             lines.append("    }")
     lines.append("  }")
@@ -243,6 +345,8 @@ def main():
     ap.add_argument("--platform", required=True, choices=list(PLATFORMS))
     ap.add_argument("--out-lef", required=True)
     ap.add_argument("--out-lib", required=True)
+    ap.add_argument("--platforms-dir", required=True,
+                    help="ORFS flow/platforms (reference flop libraries)")
     # Bus widths in liberty must match a default bus_type; emit a tiny header
     # for it so OpenSTA accepts buses without a project-wide definition.
     args = ap.parse_args()
@@ -255,7 +359,8 @@ def main():
     Path(args.out_lef).write_text(emit_lef(args.module, ports, params))
     # Prepend a bus_type definition to the lib so the bus() blocks parse.
     bus_widths = sorted({w for _, _, w in ports if w > 1})
-    lib_body = emit_lib(args.module, ports)
+    lib_body = emit_lib(args.module, ports,
+                        load_ref_flop(args.platforms_dir, args.platform))
     # Inject bus_type definitions before the first cell().
     bus_defs = []
     for w in bus_widths:
