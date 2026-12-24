@@ -97,8 +97,8 @@ See the per-platform QoR captured after this port lands.
 
 ## sky130hd
 
-**Status**: finishing — 2026-12-09 (`9e714af3`): setup WS +0.06 ns, hold WS +0.29 ns on the 31.5 ns clock (period_min 31.44 ns, 31.8 MHz)
-**Last updated**: 2026-12-09 (commit `9e714af3`)
+**Status**: finishing — 2027Q1 toolchain (2026-12-24, `63c32642`): setup WS +633.1 ps, hold WS +343.4 ps on the 31.5 ns clock (period_min 30.87 ns, 32.4 MHz); meets the −100 ps target
+**Last updated**: 2026-12-24
 
 ### Configuration
 - `CORE_UTILIZATION = 20` — much lower than asap7/nangate45; sky130hd's coarse pitches plus this design's macro count create heavy local-density hot spots
@@ -155,6 +155,7 @@ See the per-platform QoR captured after this port lands.
   reg2reg (`fetch/instructionBuffer` deqPtr → `csr/minstret`). Measured shift:
   `IO_LATENCY_SHIFT clock io_aclk base 6.3: input capture 497 ports, 6.213..7.387; output
   launch 1781 ports, 6.077..6.527` (ns; per-port values in `4_cts.sdc`).
+- **2026-12-24 — 2027Q1 toolchain (`63c32642`).** NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+633.1 ps**, hold WS **+343.4 ps**, io_aclk period_min **30.87 ns** (32.4 MHz, +1.8 % vs 31.44 ns) at the 31.5 ns clock, 163,835 logic cells, 80.2 mW, 665 max-slew / 80 max-cap violations. Meets the −100 ps target; clock is 1.02 × period_min, no tightening.
 
 ### Known issues / open questions
-- No guardband at 31.5 ns (set/period_min ≈ 1.002).
+- Little guardband at 31.5 ns (set/period_min ≈ 1.02 on 2027Q1; 1.002 on the 2026-11 pin).
