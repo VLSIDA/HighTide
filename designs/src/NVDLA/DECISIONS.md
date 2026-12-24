@@ -293,7 +293,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 ## sky130hd
 
-**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps. 2027Q1 toolchain: partition_a (2026-12-23, `516f08ed`) setup +651.7 ps / hold −27.3 ps; partition_m (`9aa81fd5`) +1207.9 / +338.1 ps; **partition_p misses setup (−582.2 ps, `03fe981f`)**, `-no_insertion_delay` rerun pending.
+**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps. 2027Q1 toolchain: partition_a (2026-12-23, `516f08ed`) setup +651.7 ps / hold −27.3 ps; partition_m (`9aa81fd5`) +1207.9 / +338.1 ps; partition_p (`82ad27fd`, CTS `-no_insertion_delay`) +1035.6 / +303.8 ps.
 **Last updated**: 2026-12-23 (`516f08ed`)
 
 ### Configuration
@@ -463,7 +463,8 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 #### partition_p: 2027Q1 setup miss from CTS latency balancing (2026-12-23)
 - NRP `_final` (`03fe981f`), no config change: **setup WS −582.2 ps** (TNS −0.58 ns, one endpoint), hold WS +172.7 ps, period_min 9.54 ns (105 MHz) at the 15 ns clock, 66,577 logic cells. The 2026-12-13 run had setup +570 ps.
 - Worst path: `u_sdp/u_rdma/u_mrdma/u_eg/u_cmd/u_sfifo/spt_fifo_count[1]` -> `nvdla_core_clk_mgate/p_clkgate/qd$_DFF_N_`, a half-cycle path into a clock gate's negative-edge enable flop. The launching register is behind two clock gates; CTS latency balancing put a 2.3 ns delay-buffer chain (`delaybuf_101`–`105`) under the first gate (`nvdla_core_clk_slcg_0`), so it is clocked at 6.61 ns. The enable flop sits upstream of that chain and is clocked much earlier, so the half cycle (7.5 ns) runs out. `report_clock_min_period` does not see this path (period_min 9.54 ns).
-- Fix: `CTS_ARGS` = the ORFS cts.tcl default (`-sink_clustering_enable -repair_clock_nets`) plus `-no_insertion_delay`, which turns off `balanceMacroRegisterLatencies`. Gated subtrees then keep their natural (shorter) latency; hold repair covers the extra skew. Rerun pending.
+- Fix: `CTS_ARGS` = the ORFS cts.tcl default (`-sink_clustering_enable -repair_clock_nets`) plus `-no_insertion_delay`, which turns off `balanceMacroRegisterLatencies`. Gated subtrees then keep their natural (shorter) latency; hold repair covers the extra skew.
+- **Result (`82ad27fd`)**: setup WS **+1035.6 ps** (was −582.2), hold WS **+303.8 ps**, period_min 9.70 ns (103 MHz, −1.6 % vs 9.54 ns), 63,494 logic cells (−4.6 %). Within the −100 ps target; kept.
 
 ### Known issues / open questions
 - partition_c: 8,097 max-slew and 659 max-cap violations (2026-12-17 run).
