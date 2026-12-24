@@ -367,11 +367,11 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 
 ## sky130hd
 
-**Status**: not finishing — the 2026-12-18 hand macro floorplan (`e63f8e55`) fails the route stage with GRT-0116; last `_final` was 2026-12-13 (`5b232d78`) on the CORE_UTILIZATION 24 die.
+**Status**: finishing on the 2027Q1 toolchain with the hand floorplan, but hold missed the −100 ps target (2026-12-24, `05c6af3a`: setup WS +4817.0 ps, hold WS −818.7 ps); rerunning from CTS with `HOLD_SLACK_MARGIN` 1.5.
 
 ### Configuration
 
-- `HOLD_SLACK_MARGIN` 0.4, `VERILOG_DEFINES` `-D USE_SKY130HD_CELLS`, `DIE_AREA` `0 0 7061.04 5059.2`, `CORE_AREA` `5.52 5.44 7055.52 5053.76`, `PLACE_DENSITY` 0.40, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `SKIP_INCREMENTAL_REPAIR` 1, `CTS_BUF_DISTANCE` 60, `SKIP_ANTENNA_REPAIR_POST_DRT` 1; `PRE_CTS_TCL` `pre_cts.tcl` (`io_latency_shift` + `_ft`, then `macro_latency_shift sys_clk pcie_us`, 2026-12-23), `MACRO_PLACEMENT_TCL` `macros.tcl`, `POST_MACRO_PLACE_TCL` `post_macro_place.tcl`. Clock 20 ns on `pcie_us/user_clk`.
+- `HOLD_SLACK_MARGIN` 1.5 (2026-12-24; was 0.4), `VERILOG_DEFINES` `-D USE_SKY130HD_CELLS`, `DIE_AREA` `0 0 7061.04 5059.2`, `CORE_AREA` `5.52 5.44 7055.52 5053.76`, `PLACE_DENSITY` 0.40, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `SKIP_INCREMENTAL_REPAIR` 1, `CTS_BUF_DISTANCE` 60, `SKIP_ANTENNA_REPAIR_POST_DRT` 1; `PRE_CTS_TCL` `pre_cts.tcl` (`io_latency_shift` + `_ft`, then `macro_latency_shift sys_clk pcie_us`, 2026-12-23), `MACRO_PLACEMENT_TCL` `macros.tcl`, `POST_MACRO_PLACE_TCL` `post_macro_place.tcl`. Clock 20 ns on `pcie_us/user_clk`.
 
 ### Decisions
 
@@ -492,9 +492,13 @@ and gets the same result as the local `_grt` (21217 congested gcells, max overfl
 result; the route stage does not. The overflow is local, so the floorplan needs
 wider channels or keepouts where it occurs. Not yet retuned.
 
+#### 2026-12-24 — 2027Q1 toolchain: hand floorplan routes, hold miss
+
+- NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 (`05c6af3a`, first sky run with `macro_latency_shift`): setup WS +4817.0 ps (TNS 0), **hold WS −818.7 ps** (298 violators, TNS −84.1 ns), sys_clk period_min 15.18 ns (65.9 MHz), 56,227 logic cells, 190.0 mW, 8465 max-slew / 468 max-cap violations. The hand floorplan now routes: GRT still ends with congestion (GRT-0128, accepted on this pin) but detailed route converges to 0 DRC; 738 antenna nets remain with post-DRT repair skipped.
+- Worst hold path: fakeram `u_storage_11` (`r0_clk` at 5.28 ns, clk→Q 1.40 ns) -> `litepciedma1_..._sink_payload_adr[46]`, whose clock arrives at 10.36 ns. CTS built the macro tree 33 buffers deep and the register tree 55–57 (CTS_BUF_DISTANCE 60 µm repeats every long wire on the 7 mm die), and `CTS-0036` reports **0 delay buffers** inserted by macro/register latency balancing, so the fakerams are clocked ~5 ns before the registers they feed (hold skew 10.77 ns).
+- CTS hold repair (`-hold_margin 0.4`) inserted 3984 hold buffers and ended at +0.401 ns; the routed result is 1.22 ns worse, and with `SKIP_INCREMENTAL_REPAIR` nothing repairs hold after CTS.
+- Fix: `HOLD_SLACK_MARGIN` 0.4 -> 1.5 (ns). Setup has 4.8 ns of reg2reg headroom at the 20 ns clock. Rerun from CTS on NRP. Why the balancer inserts nothing is open; removing `SKIP_INCREMENTAL_REPAIR` (done on asap7) is the next lever if the margin falls short.
+
 ### Known issues / open questions
 
-- The 2026-12-18 hand macro floorplan (`e63f8e55`) fails the route stage with GRT-0116
-  (21217 congested gcells, local overflow 3–4 per gcell on met1/met2). Open: widen channels /
-  add keepouts where the overflow sits, or revert to the last finishing config
-  (`5b232d78`, CORE_UTILIZATION 24) before the next release.
+- CTS macro/register latency balancing inserts 0 delay buffers on this design (macro tree ~5 ns earlier than the register tree); hold is covered by `HOLD_SLACK_MARGIN` 1.5 instead. Not yet root-caused.

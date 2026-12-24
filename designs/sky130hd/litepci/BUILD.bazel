@@ -51,7 +51,14 @@ hightide_design(
     arguments = {
         # 2026-12-13 (-100 ps slack target): last finish left reg2reg hold at
         # -0.38 ns (fakeram u_storage_15 -> dma1_reader_axi_tdata); repair to a margin so the routed result lands inside the band.
-        "HOLD_SLACK_MARGIN": "0.4",
+        # 2026-12-24 (hand floorplan, 2027Q1 pin): CTS hold repair met +0.40 ns
+        # but the routed result ended at -0.82 ns; nothing repairs hold after
+        # CTS here (SKIP_INCREMENTAL_REPAIR), and CTS latency balancing
+        # inserted 0 delay buffers, so the macro tree (33 buffers) clocks the
+        # fakerams ~5 ns before their registers (57). Setup has 4.8 ns of
+        # reg2reg headroom (period_min 15.18 ns at 20 ns), so cover the 1.22 ns
+        # CTS-to-route gap with the margin.
+        "HOLD_SLACK_MARGIN": "1.5",
         "VERILOG_DEFINES": "-D USE_SKY130HD_CELLS",
         # Real-FakeRAM build: dev/inline_fakeram.py wires the 20 large
         # DMA / TLP memories to explicit fakeram instances so STA sees
