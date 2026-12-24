@@ -1,7 +1,8 @@
 current_design NV_NVDLA_partition_c
 
 set clk_name nvdla_core_clk
-set clk_period 1300
+# 2026-12-24: 1300 -> 1680 (2027Q1 period_min 1525 ps x 1.10); the 1300 ps run missed setup by 225 ps reg2reg.
+set clk_period 1680
 set clk_io_pct 0.2
 
 set clk_port [get_ports $clk_name]
