@@ -69,7 +69,7 @@ See the per-platform QoR captured after this port lands.
 
 ## nangate45
 
-**Status**: rerunning from CTS with `io_latency_shift` (2026-12-24): the 2027Q1 run missed setup by 130.6 ps on a register -> output path. Last pass: 2026-11 toolchain, WS −0.09 ns on the 9 ns clock, period_min 9.09 ns
+**Status**: finishing — 2027Q1 toolchain with `io_latency_shift` (2026-12-24, `f5269518`): setup WS +486.7 ps, hold WS +67.6 ps on the 9 ns clock (period_min 8.51 ns, 117.5 MHz); meets the −100 ps target
 **Last updated**: 2026-12-24
 
 ### Configuration
@@ -89,6 +89,7 @@ See the per-platform QoR captured after this port lands.
 - NRP `_final` (`fd4399fe`), no config change: **setup WS −130.6 ps**, hold WS +68.8 ps, period_min 9.13 ns (109.5 MHz, −0.4 % vs 9.09 ns), 148,220 logic cells (−1.1 % vs 149,845), 50.0 mW, 0 max-slew / 306 max-cap violations.
 - Worst setup path: `core.score/fetch.instructionBuffer.circularBuffer/deqPtr[0]` -> output `io_debug_rb_inst_0_bits_pc[26]`. The register is clocked 0.71 ns down the tree; the output port is timed against an ideal clock, so it loses the full insertion delay. The 2026-11 reset-removal path is no longer the worst. period_min follows the same path.
 - Fix: `pre_cts.tcl` with `io_latency_shift io_aclk [0.2 × period] {io_aresetn}`, the sky130hd fix. Rerun from CTS.
+- **Rerun with the helper (`f5269518`)**: setup WS **+486.7 ps**, hold WS **+67.6 ps**, io_aclk period_min **8.51 ns** (117.5 MHz, +6.8 % vs 9.09 ns), 148,236 logic cells, 50.0 mW, 1 max-slew / 305 max-cap. Measured shifts (`IO_LATENCY_SHIFT`, base 1.8 ns): 497 inputs capture 0.768–0.888 ns, 1778 outputs launch 0.730–0.788 ns. Meets the target; the 9 ns clock is 1.06 × period_min, so no tightening needed.
 
 ### Known issues / open questions
 - Setup WS −0.09 ns on an async reset-removal check (2026-11; accepted). On 2027Q1 the worst path is register -> output instead (see 2026-12-24).
