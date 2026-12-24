@@ -319,6 +319,7 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 - Fix (chosen by the user over lowering utilization or dropping the arcs): new helper `designs/src/common/macro_latency_shift.tcl`, run right after `io_latency_shift` at CTS. Per `pcie_us` output it measures the CK->Q arrival and the latest clock latency of the registers it feeds, disables the macro arcs and sets `set_input_delay -max/-min` = CK->Q + latency on the pin (in `4_cts.sdc`). Outputs stay timed as registers on `user_clk`, launched with the core's clock alignment.
 - **First version did not work (nangate45 `f7270215`: hold WS −351 ps, setup +6208.5 ps, period_min 3.79 ns, 62,412 cells).** The shift was applied (`pcie_us/user_reset` input delay 0.50 ns), but with the macro arcs disabled OpenSTA computes no delays downstream of the pins: every hold buffer on `user_reset` timed at 0 ps, so hold repair stacked buffers that did nothing. Reproduced on a toy netlist; also confirmed there that an internal-pin input delay adds a launch rather than replacing the arc's. Fixed: keep the arcs, `set_false_path -from pcie_us/user_clk` (the arcs' startpoint) removes the macro's own launches, and the input delays carry the timing; the helper logs a check that no path through a pin still starts at the arc. asap7 and nangate45 resubmitted.
 - **asap7 result (`d44150f7`)**: `_final`, **setup WS +1189.7 ps** (TNS 0), **hold WS −60.0 ps** (TNS −0.59 ns), within the −100 ps target. sys_clk period_min 2410.4 ps (414.9 MHz, −4.2 % vs `cc2cec95`'s 2308.7 ps), 76,663 logic cells, 48.4 mW. CTS log: `MACRO_LATENCY_SHIFT ... 734 pins (248 with register loads), latency 0..1471` ps, check `0 pins still launched by the macro arc`; CTS hold repair 798 endpoints / 4784 buffers (was 7975 / 19,842), GRT repair 16 / 16. Max-slew violations 948, worst 2.2 ps over the limit (was 1129, up to 8.8 ns on `rst`): the `rst` net is buffered now. Worst hold: `pcie_us/user_reset` -> `FDPE_10` removal check. Clock skew is still ~1.1 ns. Open: clock 3600 ps vs period_min 2410 ps (ratio 1.49), a PPA candidate.
+- **nangate45 result (`d44150f7`)**: `_final`, setup WS **+6200.7 ps**, **hold WS +25.9 ps** (TNS 0; was −351 ps with the disabled arcs, −557 ps unshifted), sys_clk period_min 3.80 ns, 62,333 logic cells, 243.7 mW. CTS log: `MACRO_LATENCY_SHIFT ... 734 pins (248 with register loads), latency 0..0.4064` ns, check 0; CTS hold repair 2716 endpoints / 1910 buffers. 6 max-slew and **267 max-cap** violations (worst 0.70 fF over); nangate45 still has `SKIP_INCREMENTAL_REPAIR`, which also skips the post-GRT `repair_design` (the same cause asap7's 1496 slew violations had). Open: retry without the skip, as on asap7.
 
 ### Known issues / open questions
 
@@ -326,7 +327,7 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 
 ## nangate45
 
-**Status**: finishing at the relaxed 10 ns probe clock but **misses the hold target since the registered `pcie_us` outputs** (`d1bae0ff`: setup WS +6.19 ns, hold WS −557.1 ps, period_min 3.81 ns); `macro_latency_shift` rerun pending (2026-12-23). Clock not yet tightened to `period_min × 1.10` (~4.2 ns).
+**Status**: finishing within the −100 ps target at the relaxed 10 ns probe clock (2026-12-24, `d44150f7`, registered `pcie_us` outputs + `macro_latency_shift`): setup WS +6.20 ns, hold WS +25.9 ps, period_min 3.80 ns. Clock not yet tightened to `period_min × 1.10` (~4.2 ns).
 
 ### Configuration
 
@@ -357,7 +358,7 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 - NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+6.19 ns**, hold WS **+32.3 ps**, sys_clk period_min **3.81 ns** (262 MHz, +8.4 % vs the ~4.13 ns implied by the 2026-11 WS +5.87 ns), 61,242 logic cells, clock skew 277 ps, 2 max-slew violations. Unlike asap7 (hold −153 ps, 1129 slew violations on the same toolchain) nangate45 is clean.
 
 #### 2026-12-23 — registered `pcie_us` outputs (`d1bae0ff`)
-- NRP `_final` with the outputs registered on `user_clk`: setup WS +6191.5 ps and period_min 3.81 ns (unchanged), 60,423 logic cells, **hold WS −557.1 ps**. Worst hold path: `pcie_us/user_clk` -> `user_reset` (CK->Q 100 ps) -> buffer tree -> `FDPE_9.Q$_DFF_PP1_/SN` (removal check), while the capture clock reaches that flop ~0.6 ns down the tree. Same cause as asap7; `pre_cts.tcl` (new) applies `macro_latency_shift sys_clk pcie_us`. Rerun pending.
+- NRP `_final` with the outputs registered on `user_clk`: setup WS +6191.5 ps and period_min 3.81 ns (unchanged), 60,423 logic cells, **hold WS −557.1 ps**. Worst hold path: `pcie_us/user_clk` -> `user_reset` (CK->Q 100 ps) -> buffer tree -> `FDPE_9.Q$_DFF_PP1_/SN` (removal check), while the capture clock reaches that flop ~0.6 ns down the tree. Same cause as asap7; `pre_cts.tcl` (new) applies `macro_latency_shift sys_clk pcie_us` (result under asap7's 2026-12-23 entry).
 
 ### Known issues / open questions
 
