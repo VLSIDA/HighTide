@@ -189,7 +189,7 @@ Clock 2.5 → 3.15 ns (reg2reg floor × 1.10; the 2.5 ns build missed setup by �
 
 ## sky130hd
 
-**Status**: finishing — WS +0.34 ns at the 10 ns clock (2026-11 toolchain upgrade)
+**Status**: finishing within the −100 ps target on the 2027Q1 toolchain (2026-12-24, `d1bae0ff`): setup WS +933.4 ps, hold WS +112.5 ps at the 10 ns clock, period_min 9.07 ns.
 
 ### Configuration
 - `SYNTH_HIERARCHICAL = 1`
@@ -234,6 +234,9 @@ The hand-placed coordinates from #2 above were valid for the old enormous macros
 
 - **sky130hd**: WS +0.34 ns @ 10 ns (vs **−4.69 ns** baseline), period_min 9.66 ns → Fmax
   0.104 GHz (vs 0.07, **+48 %**), 155 759 cells (−4.9 %). Pass — large improvement.
+
+#### 2026-12-24 — 2027Q1 toolchain (`d1bae0ff`)
+- NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+933.4 ps**, hold WS **+112.5 ps**, period_min **9.07 ns** (110.3 MHz, +6.5 % vs 9.66 ns), 155,154 logic cells (−0.4 %), 727 mW. The 10 ns clock is now period_min × 1.10, i.e. converged under the freq-push rule. 682 max-slew / 46 max-cap DRV violations (advisory).
 
 ### Known issues / open questions
 - None.
