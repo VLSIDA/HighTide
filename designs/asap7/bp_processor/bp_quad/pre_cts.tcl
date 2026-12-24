@@ -1,6 +1,3 @@
-# Shared BlackParrot CTS workaround (repair_clock_inverters modnet strip).
-source designs/src/bp_processor/pre_cts.tcl
-
 # Time the IO ports against the measured clock-tree latency (2026-12-09).
 # On the 3000 um die the tree delivers the clock ~3-3.6 ns late; on the
 # 2026-12-08 rebuild the worst setup path was register -> dma_data_o

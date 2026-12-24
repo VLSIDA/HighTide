@@ -244,7 +244,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 ### Configuration
 - All partitions: `SYNTH_HIERARCHICAL = 1`, `TNS_END_PERCENT = 100`
 - partition_a: `CORE_UTILIZATION = 40`, `PLACE_DENSITY_LB_ADDON = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "40 40"`, `SYNTH_MEMORY_MAX_BITS = 8192`; clock `1.71 ns`
-- partition_c: `CORE_UTILIZATION = 30`, `PLACE_DENSITY_LB_ADDON = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = "70 70"`, `PRE_CTS_TCL = pre_cts.tcl` (modnet strip); clock `3.90 ns`
+- partition_c: `CORE_UTILIZATION = 30`, `PLACE_DENSITY_LB_ADDON = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = "70 70"`; clock `3.90 ns`
 - partition_m: `CORE_UTILIZATION = 50`, `PLACE_DENSITY_LB_ADDON = 0.20`; clock `2.21 ns`
 - partition_o: `CORE_UTILIZATION = 35`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = "100 100"`; clocks `3.62 ns` (core) / `7.5 ns` (falcon)
 - partition_p: `CORE_UTILIZATION = 35`, `PLACE_DENSITY_LB_ADDON = 0.25`, `RTLMP_MIN_CHANNEL_SIZE = "70 70"`; clock `2.08 ns`
@@ -284,7 +284,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 - **partition_m nangate45 — 2027Q1 toolchain (2026-12-23, `d50fbd8c`)**: NRP `_final`, no config change: setup WS **+246.4 ps**, hold WS **+13.9 ps**, period_min **1.96 ns** (509 MHz, −2.6 % vs 1.91 ns), 12,876 logic cells (−0.6 %). Within the ~5 % rule.
 
 ### Known issues / open questions
-- partition_a: modnet-strip removal not yet measured. partition_c still carries the strip (OpenROAD#12250 is fixed in the 2027Q1 pin; remove after partition_a confirms).
+- partition_a / partition_c: modnet strip removed 2026-12-23 (OpenROAD#12250 fixed in the 2027Q1 pin; partition_p-asap7 was bit-identical without it); not yet measured here.
 - partition_c: result of the `eb822da9` rebuild (DFT/clock-override port false paths) not yet recorded.
 
 ## sky130hd
@@ -460,7 +460,7 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 **Last updated**: 2026-12-23 (`2f5c84eb`)
 
 ### Configuration
-- All partitions: `SYNTH_HIERARCHICAL = 1`, `MAX_ROUTING_LAYER=M11`, `TNS_END_PERCENT=100`, `PRE_CTS_TCL = pre_cts.tcl` (clock wire RC; plus the `repair_clock_inverters` modnet strip on partition_a and `io_latency_shift` on c/o/p)
+- All partitions: `SYNTH_HIERARCHICAL = 1`, `MAX_ROUTING_LAYER=M11`, `TNS_END_PERCENT=100`, `PRE_CTS_TCL = pre_cts.tcl` (clock wire RC; plus `io_latency_shift` on c/o/p)
 - **partition_a** (no macros, FF-array SRAMs): `CORE_UTILIZATION=80`, `PLACE_DENSITY=0.88`, `MIN_CLK_ROUTING_LAYER=M4`, `HOLD_SLACK_MARGIN=20`, `SYNTH_MEMORY_MAX_BITS=8192` (4352-bit FF instance trips the ORFS default 4096 cap). Clock: 895 ps.
 - **partition_c** (65 SRAM macro instances, 2 macro types: `64x256`/`11x128`): hand-placed 8×8 bank grid `MACRO_PLACEMENT_TCL = macro_placement.tcl`, `DIE_AREA="0 0 855.792 716.928"`, `CORE_AREA="1.008 1.008 854.784 715.808"`, `MIN_CLK_ROUTING_LAYER=M6`. Clock: 1300 ps.
 - **partition_m** (no SRAM macros): `CORE_UTILIZATION=82`, `PLACE_DENSITY=0.87`, `MIN_CLK_ROUTING_LAYER=M4`, `HOLD_SLACK_MARGIN=5`. Clock: 660 ps.
@@ -523,4 +523,4 @@ NRP `_final` at 68 (`5600940d`): die 22 107 µm² (−33 % vs 26Q4's 33 239), GR
 ### Known issues / open questions
 - **partition_c**: residual clock-tree violations — setup −95.6 ps on one clock-gating check, hold −54.7 ps on 2 cbuf reg-to-reg endpoints (2026-12-06); try `HOLD_SLACK_MARGIN` or a clock-gate-aware CTS setting on the next rerun.
 - **partition_o**: full-M11 DRT peaks ~150 GB, so it stays a local build; post-DRT antenna repair skipped (residual violations waived).
-- **partition_a**: carries the `repair_clock_inverters` modnet strip (OpenROAD#12250); remove once the pin passes the fix.
+- **partition_a**: `repair_clock_inverters` modnet strip removed 2026-12-23 (OpenROAD#12250 fixed in the 2027Q1 pin); not yet measured.

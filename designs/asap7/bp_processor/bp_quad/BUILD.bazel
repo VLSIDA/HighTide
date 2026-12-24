@@ -70,7 +70,6 @@ hightide_design(
     stage_data = {
         "synth": ["//designs/src/bp_processor:rtl_data"],
         "cts": [
-            "//designs/src/bp_processor:pre_cts.tcl",
             "//designs/src/common:io_latency_shift.tcl",
             "//designs/src/common:io_latency_shift_ft.tcl",
         ],

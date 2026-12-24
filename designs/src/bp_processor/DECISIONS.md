@@ -74,13 +74,17 @@ finish first:
 
 Both rerun from floorplan on NRP.
 
+## 2027Q1 toolchain: repair_clock_inverters strip removed (2026-12-23)
+
+The family-wide modnet strip (`designs/src/bp_processor/pre_cts.tcl`, hoisted 2026-11-14) worked around the `repair_clock_inverters` SEGV ([OpenROAD#12250](https://github.com/The-OpenROAD-Project/OpenROAD/issues/12250)). Its fix, PR#12267, is in the 2027Q1 OpenROAD pin 19d21ae0, and removing the same strip from NVDLA partition_p-asap7 left QoR bit-identical (`45d72828`). The shared file is deleted, `PRE_CTS_TCL` is dropped from bp_uno (all platforms) and bp_quad-nangate45, and bp_quad-asap7's own `pre_cts.tcl` keeps only the IO latency shift. These designs rerun from CTS in the 2027Q1 validation.
+
 ## asap7
 
 **Status**: bp_uno finishing, within the −100 ps target (2026-12-18: setup WS −29.3 ps, hold WS +2.4 ps); bp_quad finishing at 6000 ps but missing the target (setup WS −311.4 ps / hold WS −165.8 ps, `e7943dea`), GRT-only slack-margin rerun queued (2026-12-16).
 
 ### Configuration
 
-- All variants: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`), `PRE_CTS_TCL` modnet strip (`designs/src/bp_processor/pre_cts.tcl`).
+- All variants: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`).
 - bp_uno: `CORE_UTILIZATION` 40, `CORE_ASPECT_RATIO` 1, `PLACE_PINS_ARGS` `-min_distance 20 -min_distance_in_tracks`, `RTLMP_MIN_CHANNEL_SIZE` `12 12`, `PLACE_DENSITY_LB_ADDON` 0.10, `SKIP_INCREMENTAL_REPAIR` 1. Clock 3333 ps.
 - bp_quad: `VERILOG_TOP_PARAMS` `bp_params_p 11`, `DIE_AREA` `0 0 3000 3000`, `CORE_AREA` `10 10 2990 2990`, `PLACE_PINS_ARGS` `-min_distance 30 -min_distance_in_tracks`, `PLACE_DENSITY_LB_ADDON` 0.10, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `PWR_NETS_VOLTAGES` / `GND_NETS_VOLTAGES` empty; own `pre_cts.tcl` (IO latency shift), `pre_global_route.tcl` (slack margins), `io.tcl`. Clock 6000 ps.
 
@@ -213,7 +217,7 @@ Within the −100 ps target.
 
 ### Configuration
 
-- All variants: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`), `PRE_CTS_TCL` modnet strip (`designs/src/bp_processor/pre_cts.tcl`).
+- All variants: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`).
 - bp_uno: `CORE_UTILIZATION` 35, `CORE_ASPECT_RATIO` 1, `RTLMP_MIN_CHANNEL_SIZE` `50 50`, `PLACE_PINS_ARGS` `-min_distance 10 -min_distance_in_tracks`, `PLACE_DENSITY_LB_ADDON` 0.10. Clock 5.29 ns.
 - bp_quad: `VERILOG_TOP_PARAMS` `bp_params_p 11`, `DIE_AREA` `0 0 5000 5000`, `CORE_AREA` `10 10 4990 4990`, `PLACE_DENSITY_LB_ADDON` 0.10, `PLACE_PINS_ARGS` `-min_distance 20 -min_distance_in_tracks`, `SKIP_CTS_REPAIR_TIMING` 1, `SKIP_INCREMENTAL_REPAIR` 1. Clock 9.0 ns.
 
@@ -266,7 +270,7 @@ pin passes the upstream fix (PR #12251).
 
 ### Configuration
 
-- bp_uno: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`), `PRE_CTS_TCL` modnet strip (`designs/src/bp_processor/pre_cts.tcl`), `CORE_UTILIZATION` 25, `CORE_ASPECT_RATIO` 1, `RTLMP_MIN_CHANNEL_SIZE` `300 300`, `RTLMP_PIN_AWARE_CHANNELS` 1, `PLACE_PINS_ARGS` `-min_distance 10 -min_distance_in_tracks`, `PLACE_DENSITY_LB_ADDON` 0.10. Clock 36 ns.
+- bp_uno: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`), `CORE_UTILIZATION` 25, `CORE_ASPECT_RATIO` 1, `RTLMP_MIN_CHANNEL_SIZE` `300 300`, `RTLMP_PIN_AWARE_CHANNELS` 1, `PLACE_PINS_ARGS` `-min_distance 10 -min_distance_in_tracks`, `PLACE_DENSITY_LB_ADDON` 0.10. Clock 36 ns.
 
 ### Decisions
 
@@ -349,7 +353,7 @@ python3 tools/gen_macro_grid.py \
 
 ### Configuration
 
-- bp_uno: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`), `PRE_CTS_TCL` modnet strip (`designs/src/bp_processor/pre_cts.tcl`), `CORE_UTILIZATION` 45, `PLACE_PINS_ARGS` `-min_distance 20 -min_distance_in_tracks`, `RTLMP_MIN_CHANNEL_SIZE` `16 16`, `PLACE_DENSITY` 0.52, `MAX_ROUTING_LAYER` M11, `MIN_CLK_ROUTING_LAYER` M4, `TNS_END_PERCENT` 100. Clock 4628 ps.
+- bp_uno: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`), `CORE_UTILIZATION` 45, `PLACE_PINS_ARGS` `-min_distance 20 -min_distance_in_tracks`, `RTLMP_MIN_CHANNEL_SIZE` `16 16`, `PLACE_DENSITY` 0.52, `MAX_ROUTING_LAYER` M11, `MIN_CLK_ROUTING_LAYER` M4, `TNS_END_PERCENT` 100. Clock 4628 ps.
 
 ### Decisions
 
