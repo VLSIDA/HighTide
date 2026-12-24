@@ -129,8 +129,8 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 
 ## gt2n
 
-**Status**: finishing — closes at 425 ps (GRT timing): setup WS +67.5 ps / TNS 0, hold WS +5.5 ps, period_min 357.5 ps (2026-12-05)
-**Last updated**: 2026-12-05
+**Status**: finishing — 2027Q1 toolchain (`2f5c84eb`): setup WS +81.5 ps, hold WS +9.6 ps on the 425 ps clock (GRT timing), period_min 343.5 ps (2.91 GHz)
+**Last updated**: 2026-12-23 (commit `2f5c84eb`)
 
 ### Configuration
 - `CORE_UTILIZATION = 85`, `PLACE_DENSITY = 0.90`
@@ -152,7 +152,9 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
   limiter at full occupancy. Die area −21%.
 - **2026-12-05 — IO delays from the period.** The flat 10 ps input/output delays had no stated basis; they now use `[expr $clk_period * $clk_io_pct]` (0.2). Reruns from synthesis. Result (global-route timing): closes at 425 ps — setup WS +67.5 ps / TNS 0, hold WS +5.5 ps, period_min 357.5 ps (2.80 GHz; was 423.2 ps). Room to tighten (period_min × 1.10 ≈ 393 ps).
 
+- **2026-12-23 `2f5c84eb` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. `_grt_report`: setup WS **+81.5 ps**, hold WS **+9.6 ps**, period_min 343.5 ps (2.91 GHz, **+4.1 %** vs 357.5 ps), 20,699 logic cells. set/period_min = 1.24.
+
 ### Known issues / open questions
 - Knob ceiling ~85–88 before GPL-0301; a 87/88 bracket run could shave
   a few more % if ever needed.
-- Clock has room to tighten after the 2026-12-05 IO-delay change (period_min × 1.10 ≈ 393 ps).
+- Clock has room to tighten (2027Q1 period_min 343.5 ps × 1.10 ≈ 378 ps).
