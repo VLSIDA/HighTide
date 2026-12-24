@@ -177,8 +177,8 @@ feedthrough add-on).
 
 ## gt2n
 
-**Status**: finishing — closed at 1420 ps on the restored-memory netlist: 0 DRC / 0 antenna, setup WS +0.15 ps, hold WS +0.26 ps, 704 MHz (GRT report; 2026-12-05)
-**Last updated**: 2026-12-05
+**Status**: finishing within the −100 ps target on the 2027Q1 toolchain (2026-12-24, `f29e3770`, NRP): setup WS +3.3 ps, hold WS +13.8 ps at 1420 ps, period_min 1416.7 ps (GRT report)
+**Last updated**: 2026-12-24
 
 ### Configuration
 - `top = "ternip_core"`, `SYNTH_HDL_FRONTEND = slang`, `SYNTH_HIERARCHICAL = 0`
@@ -208,6 +208,8 @@ feedthrough add-on).
 - **2026-12-05 — IO shift moved to the shared helper.** `pre_cts.tcl` now calls `designs/src/common/io_latency_shift.tcl`, which measures the latency from the tree CTS builds, instead of the probe constants (+940 / -815 ps) that closed 1420 ps. Rerun from CTS (2026-12-05): measured shift inputs +864.3 ps (latest of 3000 input-capture registers), outputs -806.7 ps (earliest of 278 output-launch registers), vs the +940 / -815 constants. Same close: 0 DRC, 0 antenna, setup WS +0.15 ps / TNS 0, hold WS +0.26 ps / TNS 0, period_min 1419.85 ps (704 MHz) - the worst paths are reg2reg on an unchanged tree - with 9 hold buffers instead of 53.
 - **2026-12-05 — rerun on the per-port helper (c7a12368, local):** measured input capture latency 806–862 ps (734 ports), output launch 807–899 ps (278 ports; 114 outputs have no register driver and keep the 284 ps base). QoR unchanged from the design-wide shift: 0 DRC, setup +0.15 ps, hold +0.26 ps, 704 MHz (GRT report). ternip's clock has no gated branches, so the arrival_max_rise bug did not affect it.
 
+- **2026-12-24 — 2027Q1 toolchain (`f29e3770`, NRP full run, 4 CPU / 48Gi)**: bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change. GRT report: setup WS **+3.3 ps**, hold WS **+13.8 ps**, period_min **1416.7 ps** (706 MHz, +0.2 % vs 1419.85 ps), 562,763 logic cells (no earlier logic-cell count was recorded). The whole flow, detailed route included, ran on a 4-CPU / 48Gi pod; the 135 GB peak was at 128 threads.
+
 ### Known issues / open questions
 
-- Route is local-only (135 GB DRT); stages through GRT can run on NRP (`run.sh --stage grt`).
+- Detailed-route memory scales with threads: 135 GB at 128 threads locally, but a 4-CPU / 48Gi NRP pod completed the full flow on 2026-12-24.
