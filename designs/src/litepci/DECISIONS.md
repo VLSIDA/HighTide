@@ -311,7 +311,7 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 
 ## nangate45
 
-**Status**: finishing at the relaxed 10 ns probe clock (2026-11: WS +5.87 ns, zero violations); clock not yet tightened to `period_min × 1.10`.
+**Status**: finishing at the relaxed 10 ns probe clock — 2027Q1 toolchain (`45d72828`): setup WS +6.19 ns, hold WS +32.3 ps, sys_clk period_min 3.81 ns (262 MHz); clock not yet tightened to `period_min × 1.10` (~4.2 ns).
 
 ### Configuration
 
@@ -337,6 +337,9 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 #### 2026-11 toolchain upgrade (bazel-orfs 805ffd68 / OpenROAD 687848dd / yosys 0.68)
 
 - **nangate45 PASS**: WS +5.87 ns at the relaxed 10 ns probe clock (vs +4.27 ns), **61 140 logic cells (−11.3 % vs 68 910 — a real synth-side improvement from yosys/abc 0.68 + slang; opposite sign to the minimax-n45 +12.3 % growth, so the new synth is a mixed bag per-design)**, zero violations. The `period_min × 1.10` tightening follow-up from 2026-07 still stands.
+
+#### 2026-12-23 — 2027Q1 toolchain (`45d72828`)
+- NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+6.19 ns**, hold WS **+32.3 ps**, sys_clk period_min **3.81 ns** (262 MHz, +8.4 % vs the ~4.13 ns implied by the 2026-11 WS +5.87 ns), 61,242 logic cells, clock skew 277 ps, 2 max-slew violations. Unlike asap7 (hold −153 ps, 1129 slew violations on the same toolchain) nangate45 is clean.
 
 ### Known issues / open questions
 
