@@ -73,5 +73,10 @@ hightide_design(
         # Its original reasons were ODB-1200 (fixed by the resizer rewrite) and
         # repair_timing spinning on the forwarded-clock path, which the
         # generated clock on clk_fwd has since removed (setup WS +1276 ps).
+        # 2026-12-23: the 2027Q1 CTS left unbuffered clock wires ~460-550 um
+        # long (clknet_10_336__leaf: one BUFx24 driving two leaf buffers
+        # 310 um away, 800 ps slew); the capture clock arrives ~1.18 ns late
+        # and hold misses by 153 ps. Cap the distance between clock buffers.
+        "CTS_BUF_DISTANCE": "100",
     },
 )

@@ -232,12 +232,12 @@ hard-IP blackbox.
 
 ## asap7
 
-**Status**: finishing, but **misses the −100 ps hold target on the 2027Q1 toolchain** (`63a7b579`: setup WS +1276 ps, hold WS −184.3 ps); rerun without `SKIP_INCREMENTAL_REPAIR` pending (2026-12-23).
+**Status**: finishing, but **misses the −100 ps hold target on the 2027Q1 toolchain** (`63a7b579`: setup WS +1276 ps, hold WS −184.3 ps); without `SKIP_INCREMENTAL_REPAIR` still −153 ps (`cc2cec95`); `CTS_BUF_DISTANCE = 100` rerun pending (2026-12-23).
 **Last updated**: 2026-12-23
 
 ### Configuration
 
-- `VERILOG_DEFINES` `-D USE_ASAP7_CELLS`, `CORE_UTILIZATION` 75, `PLACE_DENSITY` 0.80, `RTLMP_MIN_CHANNEL_SIZE` `10 10`, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `PRE_CTS_TCL` `pre_cts.tcl`. Clock 3600 ps on `pcie_us/user_clk`.
+- `VERILOG_DEFINES` `-D USE_ASAP7_CELLS`, `CORE_UTILIZATION` 75, `PLACE_DENSITY` 0.80, `RTLMP_MIN_CHANNEL_SIZE` `10 10`, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `CTS_BUF_DISTANCE` 100; `PRE_CTS_TCL` `pre_cts.tcl`. Clock 3600 ps on `pcie_us/user_clk`.
 
 ### Decisions
 
@@ -304,6 +304,12 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 - NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72 (`63a7b579`, no config change): setup WS +1276.3 ps, **hold WS −184.3 ps** (47 hold violators), sys_clk period_min 2323.7 ps (430 MHz), 76,578 logic cells (+6.5 % vs 71,916), clock skew 550 ps setup / 499 ps hold, **1496 max-slew violations** (the 2026-11 pin had none).
 - Worst hold path: `u_storage_9` fakeram → `dma0_reader_axi_tdata[67]` reg. The capture clock passes leaf net `clknet_10_336__leaf_net1208_regs` with 90.6 fF and **820 ps slew** (259 ps of wire delay into `clkbuf_leaf_313`), so the capture clock is ~1.18 ns late; hold repair already chained ~30 `hold*` buffers on the neighbouring input path.
 - `SKIP_INCREMENTAL_REPAIR` also skips the post-GRT `repair_design`, which is why the slew violations survive to `_final`. Its two reasons no longer hold: ODB-1200 went away with the resizer rewrite, and the forwarded-clock path that made `repair_timing` spin now has a generated clock (setup +1276 ps). Removed; rerun on NRP. If repair_timing spins again, restore the skip and look at CTS for the long leaf.
+
+- **Rerun without the skip (`cc2cec95`)**: setup WS +1291.3 ps, **hold WS −153.0 ps** (49 violators), sys_clk period_min 2308.7 ps, 76,823 logic cells, 1129 max-slew violations. Post-GRT repair did not clear it.
+- **Diagnosis from the `cc2cec95` `6_final.odb`** (PVC artifacts):
+  - The slew violators (up to 8.8 ns) are the loads of net `rst`: the `pcie_us` blackbox output `user_reset` drives 505 pins plus the `rst` output port unbuffered. Its placeholder liberty pin has `function : "0"` and no timing or drive data, so the resizer does not buffer it. nangate45 has the same net and liberty and reports 2 slew violations, so this is not what breaks hold.
+  - The hold miss is the clock tree. `clkbuf_10_336__f` at (247, 494) µm drives two leaf buffers at y = 804 µm through one unbuffered ~460 µm wire (800 ps slew, 252 ps wire delay), so those leaves' registers get their clock ~1.18 ns after the macro that launches into them. The macro clock leaf `clknet_leaf_2` likewise spans `u_storage_9` (6, 655) and `u_storage_10` (563, 477) from one buffer at (404, 804).
+- **Next try**: `CTS_BUF_DISTANCE = 100` (µm) so CTS repeats long clock wires (sky130hd litepci uses 60). If hold still misses, try `CTS_CLUSTER_DIAMETER`.
 
 ### Known issues / open questions
 
