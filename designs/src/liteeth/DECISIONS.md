@@ -265,8 +265,8 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
 
 ## sky130hd
 
-**Status**: finishing — 0.138 GHz, setup WS +2.77 ns, hold WS −0.016 ns on the 2026-11-24 manual floorplan
-**Last updated**: 2026-11-24
+**Status**: finishing — 2027Q1 toolchain (`67befb10`): setup WS +2.44 ns, hold WS +49.2 ps on the 10 ns clock, system period_min 7.56 ns (132 MHz)
+**Last updated**: 2026-12-23 (commit `67befb10`)
 
 ### Configuration
 
@@ -300,6 +300,8 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
   four edges, so keep ≥100–200 µm channels and a row-cut halo (see
   ternip-sky130hd's `macros.tcl`/`tapcell.tcl`). The same idea likely helps
   nangate45 and asap7.
+
+- **2026-12-23 `67befb10` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change. Setup WS **+2.44 ns**, hold WS **+49.2 ps** (was −16 ps), system-clock period_min 7.56 ns (132 MHz, −4.1 % vs 138 MHz: inside the ~5 % rule), 15,692 logic cells. GTH domains: rx 3.86 ns, tx 4.52 ns, tx_half 4.08 ns. The 10 ns clock is 1.32x period_min: PPA-pass candidate.
 
 ### Known issues / open questions
 - None.
