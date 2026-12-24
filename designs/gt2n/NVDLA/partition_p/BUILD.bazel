@@ -21,8 +21,10 @@ hightide_design(
         # 2026-12-18: util 45 -> 60 -> 68 (partitions a/m close at 80-82; 26Q4
         # at 45: setup +36.8 ps; at 60: +209 ps; 75 fails MPL-0065, the
         # movable cells do not fit beside the 6 macros). Density ~7 points
-        # above util.
-        "CORE_UTILIZATION": "68",
+        # above util. 2027Q1 pin (2026-12-23): util 68 fails MPL-0048 (RTLMP
+        # virtual utilization 1.01: std cells at its 0.75 target + haloed
+        # macros exceed the core), so 65.
+        "CORE_UTILIZATION": "65",
         "PLACE_DENSITY": "0.75",
         "MAX_ROUTING_LAYER": "M11",
         "MIN_CLK_ROUTING_LAYER": "M6",

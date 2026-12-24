@@ -465,7 +465,7 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 - **partition_c** (65 SRAM macro instances, 2 macro types: `64x256`/`11x128`): hand-placed 8×8 bank grid `MACRO_PLACEMENT_TCL = macro_placement.tcl`, `DIE_AREA="0 0 855.792 716.928"`, `CORE_AREA="1.008 1.008 854.784 715.808"`, `MIN_CLK_ROUTING_LAYER=M6`. Clock: 1300 ps.
 - **partition_m** (no SRAM macros): `CORE_UTILIZATION=82`, `PLACE_DENSITY=0.87`, `MIN_CLK_ROUTING_LAYER=M4`, `HOLD_SLACK_MARGIN=5`. Clock: 660 ps.
 - **partition_o** (17 SRAM macro instances, 8 macro types): `CORE_UTILIZATION=46`, `MIN_CLK_ROUTING_LAYER=M4`, `GLOBAL_PLACEMENT_ARGS="-routability_max_inflation_ratio 4 -routability_inflation_ratio_coef 5 -routability_max_density 0.6"`, `HOLD_SLACK_MARGIN=40`, `SKIP_ANTENNA_REPAIR_POST_DRT=1`; no RTLMP halo/channel knob. Multi-clock: `nvdla_core_clk` 2270 ps + `nvdla_falcon_clk` 2838 ps, tracked at the NVIDIA reference core:falcon ratio (1.25).
-- **partition_p** (6 SRAM macro instances, 4 macro types): `CORE_UTILIZATION=68`, `PLACE_DENSITY=0.75`, `MIN_CLK_ROUTING_LAYER=M6`, `RTLMP_MIN_CHANNEL_SIZE="10 10"`, `HOLD_SLACK_MARGIN=50`. Clock: 1635 ps.
+- **partition_p** (6 SRAM macro instances, 4 macro types): `CORE_UTILIZATION=65`, `PLACE_DENSITY=0.75`, `MIN_CLK_ROUTING_LAYER=M6`, `RTLMP_MIN_CHANNEL_SIZE="10 10"`, `HOLD_SLACK_MARGIN=50`. Clock: 1635 ps.
 
 ### Decisions
 
@@ -519,6 +519,9 @@ NRP `_final` at 68 (`5600940d`): die 22 107 µm² (−33 % vs 26Q4's 33 239), GR
 
 #### partition_m: 2027Q1 toolchain result (2026-12-23, `2f5c84eb`)
 - NRP `_grt_report` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+93.3 ps**, hold WS **+5.5 ps**, period_min **566.7 ps** (1.765 GHz, +5 % vs the initial port's 1.68 GHz; no later measurement was recorded), 28,996 logic cells. Within the −100 ps target.
+
+#### partition_p: 2027Q1 MPL-0048 at util 68 (2026-12-23)
+- The 2027Q1 RTLMP rejects util 68 at floorplan: `MPL-0007` virtual utilization 1.01 (std cells at the placer's 0.75 target 6,255.8 µm² + macros with halos 15,532.2 µm² exceed the core), then `MPL-0048` infeasible. Util 68 -> 65 (~4.6 % more core area); `PLACE_DENSITY` 0.75 kept. Rerun in the queue.
 
 ### Known issues / open questions
 - **partition_c**: residual clock-tree violations — setup −95.6 ps on one clock-gating check, hold −54.7 ps on 2 cbuf reg-to-reg endpoints (2026-12-06); try `HOLD_SLACK_MARGIN` or a clock-gate-aware CTS setting on the next rerun.
