@@ -381,7 +381,7 @@ candidate to tighten to ~28.9 ns.
 
 ## gt2n
 
-**Status**: bp_uno finishing, within the −100 ps target (2026-12-18, utilization 45: GRT-report setup WS +78.2 ps, hold WS +0.85 ps).
+**Status**: bp_uno finishing, within the −100 ps target on the 2027Q1 toolchain (2026-12-24, `be73763c`, no modnet strip: GRT-report setup WS +225.9 ps, hold WS +4.9 ps; Fmax −8.0 % flagged).
 
 ### Configuration
 
@@ -426,6 +426,16 @@ PLACE_DENSITY 0.42 -> 0.52 to keep density ~7 points above utilization. BSPDN ke
 `_final` at utilization 45: die 299 880 -> 233 468 µm² (−22 %). GRT-report
 setup WS +78.2 ps (was +75.7), hold WS +0.85 ps, Fmax 246.6 MHz (was 240),
 power 42.4 mW (was 46.3). Within the −100 ps target.
+
+#### 2026-12-24 — bp_uno: 2027Q1 toolchain, no modnet strip
+
+NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72 (`be73763c`;
+the job cloned after `1b8d1c1b`, so the real `repair_clock_inverters` ran with
+no strip and did not crash). GRT-report setup WS **+225.9 ps**, hold WS
+**+4.9 ps**, period_min **4402.1 ps** (227.2 MHz, **−8.0 %** vs 246.6 MHz on
+2026-12-18) at the 4628 ps clock, 498,124 logic cells. Meets the −100 ps
+target. The Fmax drop is flagged, like bp_uno-nangate45 (−5.8 %) on the same
+pin; not chased in the validation pass.
 
 ### Known issues / open questions
 
