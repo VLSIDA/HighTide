@@ -85,8 +85,8 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
 
 ## sky130hd
 
-**Status**: finishing — util 35 on the wide die: setup WS +0.63 ns, hold WS +0.52 ns, Fmax 106.7 MHz (2026-12-18)
-**Last updated**: 2026-12-18
+**Status**: finishing — 2027Q1 toolchain (`43e3f3d6`): setup WS +0.70 ns, hold WS +0.48 ns on the 10 ns clock, period_min 9.30 ns (107.6 MHz)
+**Last updated**: 2026-12-23 (commit `43e3f3d6`)
 
 ### Configuration
 - `CORE_UTILIZATION = 35`, `CORE_ASPECT_RATIO = 0.6` (wide die balances H/V routing demand), `PLACE_DENSITY = 0.42`, `TNS_END_PERCENT = 100`
@@ -123,6 +123,8 @@ Mid-size combinational-heavy core (~20k stdcells, no macros).
   A wide die balances H and V demand, routes util 35 clean, and shortens wire 6 %. Candidate for a sky130hd-wide default on std-cell-dominated designs (not yet applied to sha3's committed config, which is util 30 on a square die; adopt at the next sha3-sky rerun).
 
 - **2026-12-18: util 30 -> 35 on the wide die (aspect 0.6), applied.** Local `_final`: die 417 723 -> 358 301 µm² (−14 %), utilization 38.1 -> 43.3 %, setup WS +0.63 ns (was +0.86), hold WS +0.52 ns, Fmax 106.7 MHz (was 110, −3 %), power 32.7 mW (was 33.8). Detailed route took most of the 6.8 h run.
+
+- **2026-12-23 `43e3f3d6` — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72), k8s.** No config change (util 35 on the wide die still routes). Setup WS **+704 ps**, hold WS **+482 ps**, period_min 9.30 ns (107.6 MHz, +0.8 % vs 106.7 MHz), 17,449 logic cells. Within the ~5 % rule.
 
 ### Known issues / open questions
 - None.
