@@ -308,12 +308,13 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
 
 ## gt2n
 
-**Status**: finishing — 0.731 GHz, setup WS +82 ps, hold WS +0.01 ps (GRT parasitics; 2026-11-24 GTH re-baseline with gigabit PHY clocks)
-**Last updated**: 2026-11-24
+**Status**: 2027Q1 rerun pending with `GPL_TIMING_DRIVEN=0` (timing-driven global placement crashes on 19d21ae0, 2026-12-30). Last pass: 0.731 GHz, setup WS +82 ps, hold WS +0.01 ps (GRT parasitics; 2026-11-24 GTH re-baseline with gigabit PHY clocks)
+**Last updated**: 2026-12-30
 
 ### Configuration
 
 - Manual floorplan (MPL-0045 workaround): `MACRO_PLACEMENT_TCL` = `macros.tcl` (5 macros, `place_macro` grid), `DIE_AREA` = `0 0 434 210`, `CORE_AREA` = `2 2 432 208`.
+- `GPL_TIMING_DRIVEN` = `0` (2027Q1 workaround, see the CLAUDE.md bug-table row).
 - `PLACE_DENSITY` = `0.60`, `MAX_ROUTING_LAYER` = `M11`, `MIN_CLK_ROUTING_LAYER` = `M4`, `TNS_END_PERCENT` = `100`.
 - `VERILOG_DEFINES` = `-D USE_GT2N_CELLS`; SDC `set_false_path -from sys_reset`.
 - Clock: `1450 ps`
@@ -356,6 +357,7 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
 - Reporting basis is `_grt_report` (global-route parasitics): gt2n has no
   OpenRCX rules yet, so `_final_report` fails STA-1670 on the empty SPEF —
   platform-level follow-up, not a design issue.
+- **2026-12-30 — 2027Q1: timing-driven global placement crash, `GPL_TIMING_DRIVEN=0`.** On bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0, `3_3_place_gp` dies with Signal 11 in `sta::RequiredVisitor::visit` (make Error 245) in timing-driven iteration 1/2, right after `repair_design` (1118 buffers in 508 nets) and the `fullyRebuffer` pass. It is deterministic: two NRP attempts and a local repro failed the same way, also with `set_thread_count 1`, so it is not a race. Diagnosis (local, place stage only): with the two `create_generated_clock` on the internal `*BUFG_GT_*clk_and_gate/Y` pins removed from the SDC, both timing-driven iterations complete. The same SDC and netlist placed fine on the 26Q4 pin (2026-11-24). Related upstream: [OpenROAD#11977](https://github.com/The-OpenROAD-Project/OpenROAD/issues/11977) (same pass, different trigger: `set_max_delay -ignore_clock_latency`). Workaround: `GPL_TIMING_DRIVEN = 0` (placement completes locally); the SDC is unchanged. QoR to be measured on the NRP rerun.
 
 ### Known issues / open questions
 - MPL-0045 manual floorplan is temporary — retry plain RTLMP on each pin bump (CLAUDE.md bug table tracks it).

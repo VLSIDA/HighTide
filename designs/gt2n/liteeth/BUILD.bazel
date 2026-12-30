@@ -45,6 +45,11 @@ hightide_design(
         "DIE_AREA": "0 0 434 210",
         "CORE_AREA": "2 2 432 208",
         "PLACE_DENSITY": "0.60",
+        # OpenROAD 19d21ae0: timing-driven global placement SIGSEGVs in
+        # sta::RequiredVisitor::visit after the fullyRebuffer pass; the
+        # trigger is the two create_generated_clock on internal
+        # clk_and_gate/Y pins (see CLAUDE.md bug table). Remove once fixed.
+        "GPL_TIMING_DRIVEN": "0",
         "MAX_ROUTING_LAYER": "M11",
         "MIN_CLK_ROUTING_LAYER": "M4",
         "TNS_END_PERCENT": "100",
