@@ -83,8 +83,8 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 
 ## nangate45
 
-**Status**: finishing on the restored mesh — 2026-12-06 (NRP, `ade6089`): setup WS +1.36 ns, hold WS −16 ps on the 4.0 ns clock (period_min 2.64 ns, 378 MHz)
-**Last updated**: 2026-12-06 (commit `ade6089`)
+**Status**: passes on the 2027Q1 toolchain — 2026-12-30 (NRP, `29d75e5`): setup WS +1118.2 ps, hold WS −51.3 ps on the 4.0 ns clock (period_min 2.88 ns, 347 MHz)
+**Last updated**: 2026-12-30
 
 ### Configuration
 - RTL: `//designs/src/floonoc:rtl_l4096` (256 Kbit `fakeram_w64_l4096` per endpoint, 16 macros)
@@ -103,9 +103,11 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 - **2026-12-05 — restored mesh: IO shift and clock 1.98 -> 4.0 ns.** The first restored-mesh run (`7fc1462`, util-40 6618 um die) finished with period_min 3.65 ns (274 MHz), setup WS -1.67 ns, hold WS -1.96 ns: the 1.98 ns clock was sized on the hollowed netlist, and the clock tree's insertion delay made every input->register path fail hold (the floonoc-gt2n IO-latency effect). The clock moves to period_min x 1.10 = 4.0 ns, and `pre_cts.tcl` shifts the IO delays by the clock-tree latency through the shared opt-in helper `designs/src/common/io_latency_shift.tcl` (also used on asap7 and sky130hd). Unlike gt2n's hard-coded probe values, it wraps `clock_tree_synthesis` and measures the latency from the tree it just built (latest capture of input-fed registers, earliest launch of output-driving registers), so it follows any floorplan change; the CTS log's `IO_LATENCY_SHIFT` line has the measured values.
 - **2026-12-05 — cluster memory scaled down on older nodes.** The 1 Mbit fakeram (w64_l16384) is 0.14 / 0.19 / 0.93 / 12.2 mm2 on gt2n / asap7 / nangate45 / sky130hd; on sky130hd 16 of them need ~195 mm2 next to a few mm2 of NoC logic, and on nangate45 they still outweigh the logic. The memory model is consistent across nodes (sky130hd's ~6x periphery overhead over its 1.86 um2 OpenRAM bitcell matches asap7's), so the size is real node scaling, not a generator bug. Bits now drop 4x per node step: gt2n/asap7 keep 1 Mbit, nangate45 uses 256 Kbit (w64_l4096, 393.7 x 631.4 um, 0.25 mm2), sky130hd 64 Kbit (w64_l1024, 684.9 x 1115.2 um, 0.76 mm2). `designs/src/floonoc:rtl_l4096` / `rtl_l1024` swap in a genrule copy of `cluster_blackbox.sv` that changes only `MemDepth` and the macro name, so the shared `:rtl` (and the asap7/gt2n caches) is untouched. Both platforms move to a mesh-tiled `macros.tcl` that computes the 4x4 tile positions from the core at run time, so the die stays utilization-driven (nangate45 CORE_UTILIZATION 55, sky130hd 45; both count the macros). This voids the 2026-12-05 nangate45 4.0 ns resubmission above before it reached placement.
 - **2026-12-06 — finishes on the scaled memory + mesh-tiled floorplan + io_latency_shift (NRP, ade6089):** fakeram 64×4096 (16 macros, 4×4 tiles), CORE_UTILIZATION 55, 4.0 ns clock. Die 11.95 mm², 1.19 M std cells, utilization 56.7 % (std cells 35.1 %). Setup WS +1.36 ns (period_min 2.64 ns, 378 MHz), TNS 0; hold WS −16 ps / TNS −0.20 ns, all reg-to-reg inside router output FIFOs (repair residual, not IO). Pod sizing: synth 2/16Gi (~4 Gi used), place..GRT 4/32Gi (16Gi thrashed), DRT 16/48Gi (~29 Gi). Next: clock → ~2.9 ns (period_min × 1.10).
+- **2026-12-30 — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72): passes, no config change (NRP, `29d75e5`).** Setup WS **+1118.2 ps**, hold WS **−51.3 ps** (inside the −100 ps target) at 4.0 ns; period_min 2.88 ns (347 MHz, Fmax −8.2 % vs 2.64 ns), logic cells 1,158,460, power 1.58 W, die 11.94 mm², clock skew 300 ps. The Fmax drop exceeds the 5 % QoR band but the slack target is met; the clock was never tightened toward period_min × 1.10, so it does not limit the pass.
 
 ### Known issues / open questions
-- Hold WS −16 ps (TNS −0.20 ns), reg-to-reg inside router output FIFOs — repair residual, within the −100 ps target.
+- Hold WS −51.3 ps on 2027Q1 (was −16 ps), within the −100 ps target.
+- period_min 2.64 → 2.88 ns on 2027Q1 (−8.2 % Fmax); not diagnosed.
 - Clock not yet tightened toward period_min × 1.10 (~2.9 ns).
 
 ## sky130hd
