@@ -308,7 +308,7 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
 
 ## gt2n
 
-**Status**: 2027Q1 rerun pending with `GPL_TIMING_DRIVEN=0` (timing-driven global placement crashes on 19d21ae0, 2026-12-30). Last pass: 0.731 GHz, setup WS +82 ps, hold WS +0.01 ps (GRT parasitics; 2026-11-24 GTH re-baseline with gigabit PHY clocks)
+**Status**: passes on the 2027Q1 toolchain with `GPL_TIMING_DRIVEN=0` — 2026-12-30 (NRP, `a02a5a9`, GRT parasitics): setup WS +84.5 ps, hold WS −0.2 ps
 **Last updated**: 2026-12-30
 
 ### Configuration
@@ -358,6 +358,7 @@ FakeRAM macros live at `designs/<platform>/liteeth/sram/{lef,lib}/`.
   OpenRCX rules yet, so `_final_report` fails STA-1670 on the empty SPEF —
   platform-level follow-up, not a design issue.
 - **2026-12-30 — 2027Q1: timing-driven global placement crash, `GPL_TIMING_DRIVEN=0`.** On bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0, `3_3_place_gp` dies with Signal 11 in `sta::RequiredVisitor::visit` (make Error 245) in timing-driven iteration 1/2, right after `repair_design` (1118 buffers in 508 nets) and the `fullyRebuffer` pass. It is deterministic: two NRP attempts and a local repro failed the same way, also with `set_thread_count 1`, so it is not a race. Diagnosis (local, place stage only): with the two `create_generated_clock` on the internal `*BUFG_GT_*clk_and_gate/Y` pins removed from the SDC, both timing-driven iterations complete. The same SDC and netlist placed fine on the 26Q4 pin (2026-11-24). Related upstream: [OpenROAD#11977](https://github.com/The-OpenROAD-Project/OpenROAD/issues/11977) (same pass, different trigger: `set_max_delay -ignore_clock_latency`). Workaround: `GPL_TIMING_DRIVEN = 0` (placement completes locally); the SDC is unchanged. QoR to be measured on the NRP rerun.
+- **2026-12-30 — 2027Q1 rerun with `GPL_TIMING_DRIVEN=0` passes (NRP, `a02a5a9`).** GRT report: setup WS **+84.5 ps**, hold WS **−0.2 ps** (was +82 / +0.01 ps on 26Q4), worst-clock period_min 349.0 ps, logic cells 29,586, power 18.1 mW, skew 158 ps, die 0.091 mm². Turning off timing-driven placement cost nothing measurable here.
 
 ### Known issues / open questions
 - MPL-0045 manual floorplan is temporary — retry plain RTLMP on each pin bump (CLAUDE.md bug table tracks it).
