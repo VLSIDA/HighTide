@@ -127,7 +127,7 @@ asap7 macros are 2–4× larger.
 
 ## nangate45
 
-**Status**: finishing; 2026-11 toolchain upgrade: WS +0.22 ns @ 4.5 ns, period_min 4.28 ns. Pass.
+**Status**: finishing within the −100 ps target on the 2027Q1 toolchain (2026-12-30): setup WS +293.6 ps, hold WS +40.5 ps at 4.5 ns, period_min 4.21 ns.
 
 ### Configuration
 - `CORE_UTILIZATION = 38`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = 30 30`, `TNS_END_PERCENT = 100`
@@ -156,6 +156,10 @@ asap7 macros are 2–4× larger.
 
 - **nangate45**: WS +0.22 ns @ 4.5 ns, period_min 4.28 ns (baseline floor 4.18 ns,
   +2.4 %). 300 951 logic cells (−2.1 %). Pass.
+
+#### 2026-12-30 — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72)
+
+- **nangate45**: NRP `_final` (`29d75e50` checkout), no config change: setup WS **+293.6 ps**, hold WS **+40.5 ps** at 4.5 ns, period_min 4.21 ns (237.7 MHz, +1.7 % vs 4.28 ns), 296,626 logic cells (−1.4 %), 630.1 mW. Within the −100 ps target. Pass.
 
 ### Known issues / open questions
 - None.
