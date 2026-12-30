@@ -552,6 +552,7 @@ NRP `_final` at 68 (`5600940d`): die 22 107 µm² (−33 % vs 26Q4's 33 239), GR
 #### partition_p: 2027Q1 MPL-0048 at util 68 (2026-12-23)
 - The 2027Q1 RTLMP rejects util 68 at floorplan: `MPL-0007` virtual utilization 1.01 (std cells at the placer's 0.75 target 6,255.8 µm² + macros with halos 15,532.2 µm² exceed the core), then `MPL-0048` infeasible. Util 68 -> 65 (~4.6 % more core area); `PLACE_DENSITY` 0.75 kept. Rerun in the queue.
 - **Util 65 result (NRP, `516f08ed`)**: GRT-report setup WS **+249.6 ps**, hold WS **+39.0 ps**, period_min 1385.4 ps, die 23,112 µm² (+4.5 % vs 22,107 at util 68; still −30 % vs 26Q4's 33,239), 138,985 logic cells, power 27.3 mW. Within the −100 ps target.
+- **`_final` reached (2026-12-29, NRP, `29d75e50` checkout, same config)**: route and final completed after the resume; GRT-report QoR unchanged (setup WS +249.6 ps, hold WS +39.0 ps, 138,985 logic cells).
 
 ### Known issues / open questions
 - **partition_c**: residual clock-tree violations — setup −95.6 ps on one clock-gating check, hold −54.7 ps on 2 cbuf reg-to-reg endpoints (2026-12-06); try `HOLD_SLACK_MARGIN` or a clock-gate-aware CTS setting on the next rerun.
