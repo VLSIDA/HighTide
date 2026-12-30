@@ -93,8 +93,8 @@ The −205 ps setup miss was register→output paths timed against an ideal cloc
 
 ## gt2n
 
-**Status**: finishing — 2026-12-06 (`ac3508a0`, local, GRT-parasitics report): setup WS +431.2 ps, hold WS +2.9 ps, TNS 0/0 on the 1450 ps clock (Fmax 982 MHz), 0 DRC
-**Last updated**: 2026-12-06 (commit `ac3508a0`)
+**Status**: passes on the 2027Q1 toolchain — 2026-12-30 (NRP, `29d75e5`, GRT-parasitics report): setup WS +456.3 ps, hold WS +3.3 ps on the 1450 ps clock (Fmax 1006 MHz)
+**Last updated**: 2026-12-30
 
 ### Configuration
 - `CORE_UTILIZATION = 87` (`PLACE_DENSITY = 0.94`) — much higher than the other platforms' 30-35%; unlike asap7/nangate45/sky130hd, gt2n handles this design's macro pin density well at high utilization. 40% was tried and performed far worse (timing-repair non-convergence, 3.3x cell-count blowup); 90% failed outright (GPL-0301, real GP utilization hit 103% against the 90% nominal target).
@@ -109,7 +109,8 @@ The −205 ps setup miss was register→output paths timed against an ideal cloc
 - **2026-08-30 `369d583`**: initial gt2n port. Setup closes cleanly (WNS +2.38 ps, 0 violations). Hold has 15 residual violations (worst -9.83 ps, TNS -31.85 ps). `HOLD_SLACK_MARGIN` was evaluated as an alternative to the input-delay bump but any value large enough to help (e.g. 67) caused CTS-time repair to insert tens of thousands of hold buffers, congesting detailed placement to a hard failure (DPL-0036); smaller values (5, 10) avoided the crash but didn't reliably improve on the input-delay-only result.
 - **2026-12-05 (local, 2026-11 pin)**: full flow at 1450 ps finishes with 0 DRC. GRT-parasitics report (gt2n has no `_final_report`): setup WS +41.7 ps (Fmax 710 MHz), hold WS/TNS −10.05 ps. Detailed route peaked at 220 GB (16 threads), so gemmini-gt2n stays a local build (the 128Gi NRP pod OOM-killed).
 - **2026-12-06 (local, ac3508a0)**: the `+ 67` ps input-delay literal is gone; `pre_cts.tcl` opts in to `io_latency_shift` (base 0.2 × period). Measured: inputs 373.8–409.4 ps (1120 ports), outputs 373.8–409.6 ps (1632 ports). Closes at 1450 ps with 0 DRC; GRT report setup WS +431.2 ps, hold WS +2.9 ps, TNS 0/0, Fmax 982 MHz (was +41.7 / −10.05 ps, 710 MHz with the literal). The old hold violators were IO paths timed against an ideal clock. Fmax headroom: a tighter clock (period_min ~1019 ps → ~1120 ps target) is the next PPA step.
+- **2026-12-30 — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72): passes, no config change (NRP, `29d75e5`).** GRT report: setup WS **+456.3 ps**, hold WS **+3.3 ps** at 1450 ps; period_min 993.7 ps (Fmax 1006 MHz, +2.5 % vs 982 MHz), 871,250 logic cells, power 126 mW, skew 19 ps. The full flow, detailed route included, finished on a 16 CPU / 128Gi NRP pod, which OOM-killed on the 2026-11 pin.
 
 ### Known issues / open questions
 - No `_final_report` timing on gt2n (no OpenRCX rules); QoR is from the GRT-parasitics report.
-- Detailed route peaks ~220 GB (16 threads), so this stays a local build (128Gi NRP pod OOM-killed).
+- Detailed route peaked ~220 GB (16 threads) on the 2026-11 pin; on 2027Q1 it fit a 16 CPU / 128Gi NRP pod.
