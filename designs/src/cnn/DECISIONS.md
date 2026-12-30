@@ -59,7 +59,7 @@ nangate45 stays on CACTI; its aspects come out 1.2–1.6 for cnn's four sizes.
 
 ## asap7
 
-**Status**: rerunning on the 2027Q1 toolchain at a 2340 ps clock (2026-12-24): the 2000 ps run missed setup by 127.0 ps reg2reg (period_min 2127.0 ps). Last pass: setup WS +64.6 ps, hold WS −24.6 ps at 2000 ps (2026-12-13, `5b232d78`)
+**Status**: finishing within the −100 ps target on the 2027Q1 toolchain at a 2340 ps clock (2026-12-29, NRP): setup WS +106.5 ps, hold WS −42.4 ps, period_min 2233.5 ps. The 2000 ps clock of 26Q4 now misses by 127 ps reg2reg.
 
 ### Configuration
 - `SYNTH_HIERARCHICAL = 1`
@@ -144,6 +144,7 @@ Clock 1000 → 2000 ps (reg2reg floor × 1.10; the 1000 ps build missed setup by
 - NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72 (`e53063ae`), no config change: **setup WS −127.0 ps**, hold WS −68.1 ps, period_min **2127.0 ps** (470.2 MHz, **−8.2 %** vs 512.4 MHz), 171,143 logic cells, 230.2 mW, 669 max-slew / 1 max-cap.
 - Worst setup path is reg2reg (`_tmp_2626` -> `__variable_wdata_2552[13]`). The 2000 ps clock now sits below period_min.
 - Clock 2000 -> 2340 ps (period_min × 1.10, the freq-push rule); IO delays follow the period. Full rerun from synth.
+- **2340 ps result (2026-12-29, NRP, `29d75e50` checkout)**: `_final`, setup WS **+106.5 ps**, hold WS **−42.4 ps**, period_min 2233.5 ps (447.7 MHz; synthesis now targets the looser clock, so period_min rose from 2127 ps), 170,809 logic cells, 198.9 mW. Within the −100 ps target. The −8.2 % Fmax regression vs 26Q4 stands; the RTLMP audit (2026-12-24) ruled out macro placement as the cause.
 
 ### Known issues / open questions
 - None.
