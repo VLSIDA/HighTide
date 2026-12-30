@@ -367,11 +367,11 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 
 ## sky130hd
 
-**Status**: finishing on the 2027Q1 toolchain with the hand floorplan, but hold missed the −100 ps target (2026-12-24, `05c6af3a`: setup WS +4817.0 ps, hold WS −818.7 ps); a `HOLD_SLACK_MARGIN` 1.5 rerun was worse (−1312.3 ps); rerunning from synthesis with `user_clk` declared first in the `pcie_us` LEF so CTS latency balancing works.
+**Status**: finishing on the 2027Q1 toolchain with the hand floorplan, but hold misses the −100 ps target (2026-12-29: setup WS +4817.0 ps, hold WS −818.7 ps, unchanged by the LEF pin reorder); rerunning from GRT without `SKIP_INCREMENTAL_REPAIR` so post-GRT repair fixes hold.
 
 ### Configuration
 
-- `HOLD_SLACK_MARGIN` 0.4, `VERILOG_DEFINES` `-D USE_SKY130HD_CELLS`, `DIE_AREA` `0 0 7061.04 5059.2`, `CORE_AREA` `5.52 5.44 7055.52 5053.76`, `PLACE_DENSITY` 0.40, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `SKIP_INCREMENTAL_REPAIR` 1, `CTS_BUF_DISTANCE` 60, `SKIP_ANTENNA_REPAIR_POST_DRT` 1; `PRE_CTS_TCL` `pre_cts.tcl` (`io_latency_shift` + `_ft`, then `macro_latency_shift sys_clk pcie_us`, 2026-12-23), `MACRO_PLACEMENT_TCL` `macros.tcl`, `POST_MACRO_PLACE_TCL` `post_macro_place.tcl`. Clock 20 ns on `pcie_us/user_clk`.
+- `HOLD_SLACK_MARGIN` 0.4, `VERILOG_DEFINES` `-D USE_SKY130HD_CELLS`, `DIE_AREA` `0 0 7061.04 5059.2`, `CORE_AREA` `5.52 5.44 7055.52 5053.76`, `PLACE_DENSITY` 0.40, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `CTS_BUF_DISTANCE` 60, `SKIP_ANTENNA_REPAIR_POST_DRT` 1; `PRE_CTS_TCL` `pre_cts.tcl` (`io_latency_shift` + `_ft`, then `macro_latency_shift sys_clk pcie_us`, 2026-12-23), `MACRO_PLACEMENT_TCL` `macros.tcl`, `POST_MACRO_PLACE_TCL` `post_macro_place.tcl`. Clock 20 ns on `pcie_us/user_clk`.
 
 ### Decisions
 
@@ -503,6 +503,12 @@ wider channels or keepouts where it occurs. Not yet retuned.
 - **Root cause of the 0 delay buffers** (OpenROAD 19d21ae0 `cts/src/LatencyBalancer.cpp`): `buildGraph` starts at the clock net's driver iterm (`pcie_us/user_clk`) and descends through `driverInst->getFirstOutput()->getNet()`. For a multi-output macro that returns the first output in master (LEF) order, which was `cfg_current_speed[0]`, so the walk follows a data net, never reaches the macro and register tree builders, and `CTS-0036` reports 0 delay buffers. Balancing only works when the clock root's cell has the clock as its first output; fakeram has no LIB insertion delay, so nothing else delays the macro tree.
 - **Fix**: `gen_phy_lef.py` now moves `PIN user_clk` ahead of every other pin (`clock_pin_first`; geometry unchanged), applied to the committed sky130hd `pcie_us.lef`. The asap7 / nangate45 LEFs have the same order but pass the target, so they stay as they are until their next rerun. Full rerun from synthesis (the LEF feeds the synth ODB). Upstream fix: walk `rootOutputITerm`'s own net for the root node instead of `getFirstOutput()`; not filed yet.
 
+#### 2026-12-29 — sky130hd: LEF reorder changed nothing; `SKIP_INCREMENTAL_REPAIR` removed
+
+- NRP `_final` with `user_clk` first in `pcie_us.lef` (`dc791d6e` config, built before the 2026-12-24 pause and served from cache on the resume): setup WS +4817.0 ps, hold WS −818.7 ps, 56,227 logic cells. Identical to the `05c6af3a` run to 0.1 ps.
+- OpenDB keeps LEF pin order (a `read_lef` test lists `user_clk` as the first output now), so the balancer's walk does reach the trees. It still inserts 0 delay buffers: the CTS log prints `CTS-0179 No paths found for pin` for every fakeram `rw0_clk`/`r0_clk` and the register CLK pins it checks (1000-message limit), then `CTS-0036 inserted 0 delay buffers`. STA has no clocked paths to the sinks at that point. This looks like the stale timing graph after CTS on a clock created at a macro output pin, the same thing `io_latency_shift_ft.tcl` fixes with `sta::network_changed_non_sdc` (2026-12-11), but inside `clock_tree_synthesis`, where a wrapper cannot reach. The `getFirstOutput` walk was real but was not the only cause.
+- Fix: drop `SKIP_INCREMENTAL_REPAIR` so post-GRT `repair_timing` repairs hold, as asap7 did on this pin (2026-12-23, closed). Its 2026-06 reason was a ~23 h GRT spin on the old RTLMP floorplan. CTS stays cached; rerun from GRT on NRP. If GRT spins, restore the skip.
+
 ### Known issues / open questions
 
-- CTS latency balancing walks the wrong net when the clock root is a multi-output macro pin that is not the master's first output (OpenROAD 19d21ae0, `LatencyBalancer::buildGraph`); worked around by declaring `user_clk` first in the sky130hd `pcie_us.lef`. asap7 / nangate45 LEFs not yet reordered. Upstream issue not filed.
+- CTS latency balancing walks the wrong net when the clock root is a multi-output macro pin that is not the master's first output (OpenROAD 19d21ae0, `LatencyBalancer::buildGraph`); the sky130hd `pcie_us.lef` declares `user_clk` first, but balancing still inserts 0 buffers because STA finds no paths to the sinks (`CTS-0179`, 2026-12-29). Upstream issue not filed.

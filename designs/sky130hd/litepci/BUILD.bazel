@@ -76,12 +76,12 @@ hightide_design(
         # Drop split_load from setup repair to dodge ODB-1200 (CLAUDE.md
         # workaround row; d9bbb64d). Retry the default sequence each pin bump.
         "SETUP_MOVE_SEQUENCE": "unbuffer,sizeup,swap,buffer,clone",
-        # bazel-orfs 553c1c3 / OpenROAD 299f3015: post-GRT repair_timing does
-        # not converge on this design under the new resizer — it spins ~23 h
-        # at 5_1_grt regardless of split_load. ODB-1200 is fixed, but this is
-        # the repair-non-convergence pattern, so skip the post-GRT pass (the
-        # DECISIONS note had pre-flagged "if it recurs, add this back").
-        "SKIP_INCREMENTAL_REPAIR": "1",
+        # SKIP_INCREMENTAL_REPAIR removed 2026-12-29 (2027Q1 toolchain): it
+        # also skips post-GRT hold repair, and CTS latency balancing inserts
+        # 0 delay buffers here (CTS-0179 "No paths found" for every sink), so
+        # the routed result kept a -0.82 ns hold miss. Its 2026-06 reason was
+        # a ~23 h GRT spin on the old RTLMP floorplan; asap7 dropped the skip
+        # on this pin and closed. Restore it if GRT spins again.
         # Tighter CTS clustering — force a more-balanced clock tree to
         # reduce the ~9.3 ns launch/capture skew (default sky130hd value
         # is ~100 um).  Trades a few extra clock buffers for hopefully
