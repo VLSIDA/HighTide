@@ -166,8 +166,8 @@ asap7 macros are 2–4× larger.
 
 ## sky130hd
 
-**Status**: finishing; 2026-12-08 util-30 rebuild: setup WS +1.13 ns, hold WS +0.21 ns, 0 setup/hold violations.
-**Last updated**: 2026-12-08 (`6e62e8b`)
+**Status**: passes on the 2027Q1 toolchain — 2026-12-30 (NRP, `29d75e5`): setup WS +2.34 ns, hold WS +208.6 ps at 25 ns (period_min 22.66 ns).
+**Last updated**: 2026-12-30
 
 ### Configuration
 - `CORE_UTILIZATION = 30`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = 60 60`, `TNS_END_PERCENT = 100`
@@ -212,6 +212,10 @@ asap7 macros are 2–4× larger.
   37.5 mm² die that reached `_final` in the 2026-11-08 validation (GRT overflow 0, met2
   usage 24.5 %). Re-trying a tighter die (util 40, ~28 mm²) is a later PPA step.
   **Result (NRP, `6e62e8b`, 2026-12-08):** reaches `_final` clean — setup WS +1.13 ns, TNS 0, hold WS +0.21 ns, 0 setup/hold violations, Fmax 41.9 MHz (`period_min` 23.87 ns at the 25 ns clock), skew 0.92 ns, power 601 mW; die 37.53 mm², util 32.1 %; 219,481 logic cells (48,036 sequential, 141,444 combinational, 30,001 buf/inv). Global route ~1 h 08 min (the util-50 try spent 5.2 h in GRT before failing).
+
+#### 2026-12-30 — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72)
+
+- **sky130hd**: passes, no config change (NRP, `29d75e5`). Setup WS **+2.344 ns**, hold WS **+208.6 ps** at 25 ns; period_min 22.66 ns (44.1 MHz, Fmax +5.3 % vs 23.87 ns), 217,879 logic cells (−0.7 %), power 607 mW (+1 %), die 37.54 mm².
 
 ### Known issues / open questions
 - None.
