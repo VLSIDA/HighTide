@@ -112,8 +112,8 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 
 ## sky130hd
 
-**Status**: finishing on the restored mesh — 2026-12-19 (NRP, `b585da7e`): setup WS +2.661 ns, hold WS +122.9 ps on the 16.9 ns clock (period_min 14.24 ns, 70.2 MHz)
-**Last updated**: 2026-12-19 (commit `b585da7e`)
+**Status**: passes on the 2027Q1 toolchain — 2026-12-30 (NRP, `29d75e5`): setup WS +2.288 ns, hold WS +305.1 ps on the 16.9 ns clock (period_min 14.61 ns, 68.4 MHz)
+**Last updated**: 2026-12-30
 
 ### Configuration
 - RTL: `//designs/src/floonoc:rtl_l1024` (64 Kbit `fakeram_w64_l1024` per endpoint, 16 macros)
@@ -145,6 +145,7 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 - **2026-12-17 — finishes and meets the −100 ps target (NRP, `2c7ecc10`).** First sky130hd `_final` on the restored mesh: setup WS **+4.694 ns** / TNS 0, hold WS **+175.9 ps** / TNS 0 at the 20 ns clock, period_min 15.31 ns (65.3 MHz); PSM connectivity clean (no PSM-0069 with the IOs back at the west edge). Die 9143.6 µm square (83.6 mm²), std-cell utilization 22.7 % (34.0 % with macros); 16 macros; logic cells 1,223,745 (278,446 sequential, 763,238 combinational, 181,061 buf/inv incl. 60,477 clock buffers and 111,377 repair buffers); power 1.74 W. Open: 1,328 max-slew and 595 max-cap violations, and the waived antenna violations. Next: tighten the clock toward period_min × 1.10 (~16.8 ns).
 - **2026-12-18 — clock 20 -> 16.9 ns.** The 2026-12-17 pass closed with period_min 15.31 ns (setup WS +4.69 ns at 20 ns); 16.9 ns = period_min x 1.10. Reruns from synthesis.
 - **2026-12-19 — 16.9 ns clock meets the target (NRP, `b585da7e`).** Same die. Setup WS **+2.661 ns** / hold WS **+122.9 ps**, period_min 14.24 ns (Fmax 70.2 MHz, was 65.3), power 2.06 W (was 1.74 W at 20 ns). set/period_min = 1.19, so another step (~15.7 ns) is open.
+- **2026-12-30 — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72): passes, no config change (NRP, `29d75e5`).** Setup WS **+2.288 ns**, hold WS **+305.1 ps** at 16.9 ns; period_min 14.61 ns (68.4 MHz, Fmax −2.5 % vs 14.24 ns), logic cells 1,222,760, power 2.12 W (+3 %), die 83.6 mm², clock skew 600 ps. Max-slew / max-cap violations 10,116 / 3,187 (were 1,328 / 595 on the 20 ns run); antenna violations still waived.
 
 ### Known issues / open questions
 - Antenna repair skipped (GRT and post-DRT); the antenna violations are waived.
