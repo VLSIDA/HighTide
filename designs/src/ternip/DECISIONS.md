@@ -118,7 +118,7 @@ feedthrough add-on).
 
 ## nangate45
 
-**Status**: finishing — re-closed on the restored-memory netlist: setup WS +0.034 ns, hold +0.027 ns, period_min 1.83 ns (548 MHz)
+**Status**: finishing, within the −100 ps target on the 2027Q1 toolchain (2026-12-31, `06126e0e`): setup WS +8.3 ps, hold WS +36.4 ps at 1.86 ns, period_min 1.85 ns (540 MHz). Earlier: re-closed on the restored-memory netlist, setup WS +0.034 ns, hold +0.027 ns, period_min 1.83 ns (548 MHz)
 **Last updated**: 2026-11-24
 
 ### Configuration
@@ -132,6 +132,9 @@ feedthrough add-on).
 - **nangate45**: closes unchanged at util 70 / 1.86 ns — setup WS +0.034 ns,
   hold +0.027 ns, TNS 0; 71,708 flops, 9 macros, 197K comb cells; period_min
   1.83 ns (548 MHz, vs 1.49 ns on the memoryless design).
+
+#### 2026-12-31 — 2027Q1 toolchain: passes, Fmax −1.5 %
+- NRP `_final` (`06126e0e`, no config change; route + report in 4 CPU / 32Gi after a resize from 192Gi, DRT used ~8 GB): setup WS **+8.3 ps**, hold WS **+36.4 ps** at 1.86 ns, period_min 1.85 ns (540.0 MHz, −1.5 % vs 548 MHz), 314,618 logic cells, 592.3 mW, 0 max-slew / 55 max-cap violations (advisory). Within the −100 ps target.
 
 ### Known issues / open questions
 - None.
