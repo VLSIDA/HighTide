@@ -55,7 +55,11 @@ hightide_design(
         # 16k buffers, routed hold -1.31 ns). The cause was CTS latency
         # balancing inserting 0 delay buffers because pcie_us listed a data
         # output before user_clk (see phy/lef/pcie_us.lef and DECISIONS.md).
-        "HOLD_SLACK_MARGIN": "0.4",
+        # 2026-12-31: at 0.4 post-GRT repair closed hold to +0.40 ns (879
+        # buffers), but the extracted-RC final report lands at -121.6 ps: the
+        # worst path's launch and capture clocks run down separate ~10.6 ns
+        # clkbuf chains (no CRPR), so GRT-vs-extracted RC loses ~0.52 ns.
+        "HOLD_SLACK_MARGIN": "0.6",
         "VERILOG_DEFINES": "-D USE_SKY130HD_CELLS",
         # Real-FakeRAM build: dev/inline_fakeram.py wires the 20 large
         # DMA / TLP memories to explicit fakeram instances so STA sees

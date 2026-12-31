@@ -367,11 +367,11 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 
 ## sky130hd
 
-**Status**: finishing on the 2027Q1 toolchain with the hand floorplan, but hold misses the −100 ps target (2026-12-29: setup WS +4817.0 ps, hold WS −818.7 ps, unchanged by the LEF pin reorder); rerunning from GRT without `SKIP_INCREMENTAL_REPAIR` so post-GRT repair fixes hold.
+**Status**: finishing on the 2027Q1 toolchain with the hand floorplan; misses hold by 21.6 ps (2026-12-31: setup WS +4818.0 ps, hold WS −121.6 ps). Rerun pending with `HOLD_SLACK_MARGIN` 0.6.
 
 ### Configuration
 
-- `HOLD_SLACK_MARGIN` 0.4, `VERILOG_DEFINES` `-D USE_SKY130HD_CELLS`, `DIE_AREA` `0 0 7061.04 5059.2`, `CORE_AREA` `5.52 5.44 7055.52 5053.76`, `PLACE_DENSITY` 0.40, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `CTS_BUF_DISTANCE` 60, `SKIP_ANTENNA_REPAIR_POST_DRT` 1; `PRE_CTS_TCL` `pre_cts.tcl` (`io_latency_shift` + `_ft`, then `macro_latency_shift sys_clk pcie_us`, 2026-12-23), `MACRO_PLACEMENT_TCL` `macros.tcl`, `POST_MACRO_PLACE_TCL` `post_macro_place.tcl`. Clock 20 ns on `pcie_us/user_clk`.
+- `HOLD_SLACK_MARGIN` 0.6, `VERILOG_DEFINES` `-D USE_SKY130HD_CELLS`, `DIE_AREA` `0 0 7061.04 5059.2`, `CORE_AREA` `5.52 5.44 7055.52 5053.76`, `PLACE_DENSITY` 0.40, `GDS_ALLOW_EMPTY` `fakeram.*|pcie_us`, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `CTS_BUF_DISTANCE` 60, `SKIP_ANTENNA_REPAIR_POST_DRT` 1; `PRE_CTS_TCL` `pre_cts.tcl` (`io_latency_shift` + `_ft`, then `macro_latency_shift sys_clk pcie_us`, 2026-12-23), `MACRO_PLACEMENT_TCL` `macros.tcl`, `POST_MACRO_PLACE_TCL` `post_macro_place.tcl`. Clock 20 ns on `pcie_us/user_clk`.
 
 ### Decisions
 
@@ -508,6 +508,12 @@ wider channels or keepouts where it occurs. Not yet retuned.
 - NRP `_final` with `user_clk` first in `pcie_us.lef` (`dc791d6e` config, built before the 2026-12-24 pause and served from cache on the resume): setup WS +4817.0 ps, hold WS −818.7 ps, 56,227 logic cells. Identical to the `05c6af3a` run to 0.1 ps.
 - OpenDB keeps LEF pin order (a `read_lef` test lists `user_clk` as the first output now), so the balancer's walk does reach the trees. It still inserts 0 delay buffers: the CTS log prints `CTS-0179 No paths found for pin` for every fakeram `rw0_clk`/`r0_clk` and the register CLK pins it checks (1000-message limit), then `CTS-0036 inserted 0 delay buffers`. STA has no clocked paths to the sinks at that point. This looks like the stale timing graph after CTS on a clock created at a macro output pin, the same thing `io_latency_shift_ft.tcl` fixes with `sta::network_changed_non_sdc` (2026-12-11), but inside `clock_tree_synthesis`, where a wrapper cannot reach. The `getFirstOutput` walk was real but was not the only cause.
 - Fix: drop `SKIP_INCREMENTAL_REPAIR` so post-GRT `repair_timing` repairs hold, as asap7 did on this pin (2026-12-23, closed). Its 2026-06 reason was a ~23 h GRT spin on the old RTLMP floorplan. CTS stays cached; rerun from GRT on NRP. If GRT spins, restore the skip.
+
+#### 2026-12-31 — sky130hd: misses hold by 21.6 ps without `SKIP_INCREMENTAL_REPAIR`; margin 0.4 → 0.6
+
+- NRP `_final` (`a3ff0740` config; GRT 47 min with no spin, route ~1.7 h in a 4 CPU / 16Gi pod): setup WS +4818.0 ps, hold WS −121.6 ps, period_min 15.18 ns (65.9 MHz), 57,500 logic cells, 190.7 mW. Max-slew / max-cap violations 4,540 / 167.
+- Post-GRT `repair_timing -hold_margin 0.4` found 793 hold endpoints, inserted 879 buffers and finished with hold slack at the margin and no violators. The extracted-RC report then loses ~0.52 ns. The worst path (`litepciedma1_writer_monitor_count[7]` → `..._count_latched[7]`) has launch and capture clocks running down separate ~10.6 ns chains of `clkbuf_16` with zero CRPR, so a few percent of RC difference on either chain shows up as hold.
+- Fix: `HOLD_SLACK_MARGIN` 0.4 → 0.6 to cover the measured gap. 1.5 failed on 2026-12-24, but that was before the LEF pin reorder and with `SKIP_INCREMENTAL_REPAIR` still set.
 
 ### Known issues / open questions
 
