@@ -519,4 +519,6 @@ wider channels or keepouts where it occurs. Not yet retuned.
 
 ### Known issues / open questions
 
+- Clock headroom (2026-12-31): period_min 15.19 ns at the 20 ns clock (ratio 1.32). Reported setup WS +4.8 ns is the `pcie_us/user_reset` -> `rst` IO path, whose slack is 0.8 x period − 11.19 ns (fixed 10.54 ns macro latency), so it binds only near 14.0 ns; reg2reg binds at 15.19 ns. Next step is ~16.7 ns (period_min x 1.10), deferred by decision to the post-validation PPA pass.
+
 - CTS latency balancing walks the wrong net when the clock root is a multi-output macro pin that is not the master's first output (OpenROAD 19d21ae0, `LatencyBalancer::buildGraph`); the sky130hd `pcie_us.lef` declares `user_clk` first, but balancing still inserts 0 buffers because STA finds no paths to the sinks (`CTS-0179`, 2026-12-29). Upstream issue not filed.
