@@ -154,7 +154,7 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 
 ## gt2n
 
-**Status**: finishing on the restored mesh (HighTide#254) — 2026-12-19 (NRP, GRT-parasitics report): setup WS +744.6 ps, hold WS −84.3 ps on the 7000 ps clock (Fmax 159.9 MHz); meets the −100 ps target. Not in 26Q4 (in flight at the tag)
+**Status**: finishing on the restored mesh (HighTide#254), within the −100 ps target — 2027Q1 toolchain (2026-12-31, `06126e0e`, GRT-parasitics report): setup WS +1620.2 ps, hold WS −67.5 ps on the 7000 ps clock, period_min 5379.8 ps (185.9 MHz). Earlier: setup +744.6 ps, hold −84.3 ps (2026-12-19)
 **Last updated**: 2026-12-19
 
 ### Configuration
@@ -193,6 +193,10 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 - **2026-12-13 — clkadj0ra hold repair closes.** Post-GRT `repair_timing`: hold WS −180 → **+10.0 ps (the 10 ps margin), TNS 0**, 5,159 hold buffers (the baseline inserted 28,722 and stopped at −643 ps). Promoted to the design: `PRE_GLOBAL_ROUTE_TCL` (`set_global_routing_layer_adjustment M4-M11 0`) + `ENABLE_RESISTANCE_AWARE 1`, byte-identical to the probe so the full run reuses its cached GRT. Full flow queued.
 - **2026-12-17 — full run killed in detailed route; M4-M5 derate restored.** The promoted clkadj0ra run (`set_global_routing_layer_adjustment M4-M11 0` + `ENABLE_RESISTANCE_AWARE`) reached `5_2_route` with 0 GRT overflow, but the first DRT pass took 47 h at 4 threads (98 GB peak) and ended with **1,098,157 violations**; the first repair iteration was 10 % done after another 6.5 h, so the job was killed at 60 h in route. The die and density are the ones that routed on 2026-12-08, so the cause is the lifted derate: M4-M11 at 0 gives GRT a third more M4/M5 capacity than DRT can use on the dense signal layers over the SRAM rings. `pre_global_route.tcl` now restores the platform 0.25 on M4-M5 and keeps 0 on M6-M11 (the clock range, `MIN_CLK_ROUTING_LAYER M6`); resistance-aware stays on. GRT-scoped, so CTS stays cached. Pod 8 CPU / 160 Gi. Watch: hold before repair (−180 ps on clkadj0ra) and whether post-GRT hold repair still closes.
 - **2026-12-19 — finishes and meets the −100 ps target (NRP).** GRT report: setup WS **+744.6 ps**, hold WS **−84.3 ps**, Fmax 159.9 MHz. Die 2.75 mm², std-cell utilization 17.7 % (83.8 % with fill). Not in 26Q4 (in flight at the tag); goes into the next release.
+
+#### 2026-12-31 — 2027Q1 toolchain: passes, Fmax +16 %
+- NRP `_grt_report` (`06126e0e`, no config change; 8 CPU / 160Gi; the first pod sat on a node whose container runtime died and was resubmitted): setup WS **+1620.2 ps** (was +744.6), hold WS **−67.5 ps** (was −84.3) at 7000 ps, period_min 5379.8 ps (185.9 MHz, +16.3 % vs 159.9 MHz), 1,930,192 logic cells, 233.7 mW (GRT parasitics), 0 max-slew / 0 max-cap violations.
+- Hold is GRT-parasitics only. The fresh-CUGR check on other gt2n pairs moved hold by up to −71 ps (partition_c), so this pair joins that check before being called closed.
 
 ### Known issues / open questions
 - Clock still at the 7000 ps probe value; tighten via `period_min`.

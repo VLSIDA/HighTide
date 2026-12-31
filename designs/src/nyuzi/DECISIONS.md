@@ -39,7 +39,7 @@ FakeRAM macros live at `designs/<platform>/nyuzi/sram/{lef,lib}/` and are wrappe
 
 ## asap7
 
-**Status**: 2027Q1 run misses hold by 1.8 ps (setup WS +675.6 ps, hold WS −101.8 ps at 3530 ps); rerun pending with `HOLD_SLACK_MARGIN 25` (2026-12-30)
+**Status**: finishing, within the −100 ps target — 2027Q1 toolchain with `HOLD_SLACK_MARGIN 25` (2026-12-31, `06126e0e`): setup WS +658.8 ps, hold WS −43.7 ps at 3530 ps, period_min 2871 ps (348 MHz)
 **Last updated**: 2026-12-30
 
 ### Configuration
@@ -92,6 +92,10 @@ fakeram macro is warranted. ~5k extra FFs on a 934k-instance design.
 
 - **2026-12-13 — clock to 3530 ps for the −100 ps target (`5b232d78`).** 3530 ps is the reg2reg floor x 1.10. NRP `_final`: setup WS **+465 ps** (TNS 0), hold WS **−30.8 ps** (TNS −215 ps), Fmax 326 MHz, power 161 mW. Within the −100 ps target.
 - **2026-12-30 — 2027Q1 toolchain (bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72): hold misses by 1.8 ps; `HOLD_SLACK_MARGIN 25`.** The first full run failed twice in detailed route at the 48Gi pod size (~21 h; job deleted before the log was read); at 96Gi detailed route took 2.8 h. NRP `_final` (`a02a5a9`): setup WS **+675.6 ps**, hold WS **−101.8 ps** (85 endpoints, TNS −3.83 ns), period_min 2854 ps (Fmax 350 MHz, +7.5 % vs 326), 386,500 logic cells, power 162 mW, hold skew 507 ps. Worst hold path: flop to flop in `fp_execute_stage3` → `stage4`, already carrying a hold-buffer chain. Post-GRT repair saw only 8 hold violators (39 buffers) on GRT parasitics, so the miss is the GRT-to-extracted RC gap. `HOLD_SLACK_MARGIN 25` (ps) makes CTS and post-GRT hold repair overshoot by that much; reruns from CTS.
+
+#### 2026-12-31 — 2027Q1 rerun with `HOLD_SLACK_MARGIN 25`: passes
+- NRP `_final` (`06126e0e`, CTS onward rerun in a 4 CPU / 96Gi pod, ~9 h): setup WS **+658.8 ps** (was +675.6), hold WS **−43.7 ps** (was −101.8), period_min 2871.2 ps (348 MHz, −0.6 % vs the margin-free run), 388,248 logic cells (+0.5 %), 161.9 mW, 3,782 max-slew / 3 max-cap violations (advisory). Floorplan unchanged; the before/after layouts differ only in hold buffers.
+- Detailed route peaked well under 96Gi this time (~14 GB seen 3 h in); the earlier 48Gi failure left no logs, so 96Gi stays until a run shows the real peak.
 
 ### Known issues / open questions
 

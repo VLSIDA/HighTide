@@ -79,7 +79,7 @@ feedthrough add-on).
 
 ## asap7
 
-**Status**: finishing, within the −100 ps target — setup WS −12.2 ps (TNS −13.9 ps), hold WS +30.5 ps, Fmax 853 MHz at 1160 ps (2026-12-13, `5b232d78`)
+**Status**: finishing, within the −100 ps target — 2027Q1 toolchain (2026-12-31, `06126e0e`): setup WS −53.8 ps, hold WS +5.7 ps at 1160 ps, period_min 1213.8 ps (824 MHz). Earlier: setup WS −12.2 ps, hold WS +30.5 ps, Fmax 853 MHz (2026-12-13, `5b232d78`)
 **Last updated**: 2026-12-13
 
 ### Configuration
@@ -109,6 +109,9 @@ feedthrough add-on).
   them, i.e. the bank-aware arrangement rotated 90°. For the PPA pass:
   ~1,160 ps (1.1 × the ~1,054 ps achieved) closes it as is.
 - **2026-12-13 — clock 953 -> 1160 ps for the -100 ps target (`5b232d78`).** 1160 ps is the reg2reg floor x 1.10. NRP `_final`: setup WS **-12.2 ps** (TNS -13.9 ps), hold WS **+30.5 ps** (TNS 0), Fmax 853 MHz, power 209.2 mW. Within the -100 ps target.
+
+#### 2026-12-31 — 2027Q1 toolchain: passes, Fmax −3.4 %
+- NRP `_final` (`06126e0e`, no config change; 4 CPU / 192Gi): setup WS **−53.8 ps**, hold WS **+5.7 ps** at 1160 ps, period_min 1213.8 ps (823.9 MHz, −3.4 % vs 853 MHz on the 2026-11 pin), 421,359 logic cells, 200.0 mW, 775 max-slew / 0 max-cap violations (advisory). Within the −100 ps target; the Fmax loss is under the 5 % tolerance.
 
 ### Known issues / open questions
 - None.
