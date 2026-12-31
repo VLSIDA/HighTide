@@ -2,7 +2,8 @@ current_design NV_NVDLA_partition_c
 
 set clk_name nvdla_core_clk
 # 2026-12-24: 1300 -> 1680 (2027Q1 period_min 1525 ps x 1.10); the 1300 ps run missed setup by 225 ps reg2reg.
-set clk_period 1680
+# 2026-12-31: 1680 -> 2260 (saved-route _grt_report period_min 2050 ps x 1.10). The saved-route report is the gt2n yardstick (decision 2026-12-31); at 1680 ps it showed setup -370 ps.
+set clk_period 2260
 set clk_io_pct 0.2
 
 set clk_port [get_ports $clk_name]
