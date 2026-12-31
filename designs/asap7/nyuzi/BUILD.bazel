@@ -35,6 +35,10 @@ hightide_design(
         "PLACE_DENSITY_LB_ADDON": "0.22",
         "RTLMP_MIN_CHANNEL_SIZE": "12 12",  # was MACRO_PLACE_HALO 6 6 (halo x,y ~ channel 2x,2y)
         "TNS_END_PERCENT": "100",
+        # 2027Q1: post-GRT hold repair saw only 8 violators (39 buffers), but the
+        # extracted-RC final report misses by up to -101.8 ps (85 endpoints, TNS
+        # -3.8 ns, fp_execute flop-to-flop). A 25 ps repair margin covers that gap.
+        "HOLD_SLACK_MARGIN": "25",
         # SKIP_CTS_REPAIR_TIMING (ODB-1200) and SKIP_INCREMENTAL_REPAIR
         # (ODB-0445) removed on the bazel-orfs 553c1c3 / OpenROAD 299f3015
         # upgrade — the OpenSTA resizer rewrite fixes ODB-1200
