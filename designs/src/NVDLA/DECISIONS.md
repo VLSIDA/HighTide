@@ -300,7 +300,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 ## sky130hd
 
-**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps. 2027Q1 toolchain: partition_a (2026-12-23, `516f08ed`) setup +651.7 ps / hold −27.3 ps; partition_m (`9aa81fd5`) +1207.9 / +338.1 ps; partition_p (`82ad27fd`, CTS `-no_insertion_delay`) +1035.6 / +303.8 ps; partition_o (2026-12-24, `25965e95`, CTS `-no_insertion_delay`) +88.3 / +205.5 ps. partition_c 2027Q1 (2026-12-31) misses at setup −7415.8 / hold −10669.7 ps from CTS latency balancing; rerun pending with `-no_insertion_delay`.
+**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps. 2027Q1 toolchain: partition_a (2026-12-23, `516f08ed`) setup +651.7 ps / hold −27.3 ps; partition_m (`9aa81fd5`) +1207.9 / +338.1 ps; partition_p (`82ad27fd`, CTS `-no_insertion_delay`) +1035.6 / +303.8 ps; partition_o (2026-12-24, `25965e95`, CTS `-no_insertion_delay`) +88.3 / +205.5 ps. partition_c 2027Q1 (2026-12-31, `3b80df9e`, CTS `-no_insertion_delay`) +377.7 / +754.2 ps (the first run without it missed at −7415.8 / −10669.7 ps).
 **Last updated**: 2026-12-23 (`516f08ed`)
 
 ### Configuration
@@ -483,9 +483,10 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 - NRP `_final` at 15 ns (detailed route ~23 h in 4 CPU / 48Gi; the final stage was OOMKilled at 48Gi and rerun at 1 CPU / 72Gi): **setup WS −7415.8 ps, hold WS −10669.7 ps**, period_min 22.42 ns (44.6 MHz; was 12.65 ns), 292,296 logic cells, 318.6 mW, 2,827 max-slew / 377 max-cap violations. The 2026-12-17 run passed at +952 / +286 ps.
 - Clock skew is 14.45 ns: launch latency 8.66 ns, capture latency 23.11 ns on the `u_shared_buffer` flop RAMs. Their capture clocks run through long `delaybuf_*` chains (`clkdlybuf4s50` etc., 498 delay-buffer lines in the report) that `balanceMacroRegisterLatencies` inserted under the gated subtrees. Same mechanism as partition_p/o on this pin.
 - Fix: `CTS_ARGS` = `-sink_clustering_enable -repair_clock_nets -no_insertion_delay`, as on partition_p/o. Reruns from CTS.
+- **Rerun passes (`3b80df9e`, NRP, route in 4 CPU / 72Gi, ~30 GB used)**: setup WS **+377.7 ps**, hold WS **+754.2 ps** at 15 ns, period_min **14.62 ns** (68.4 MHz, −13.5 % vs 12.65 ns on the 2026-11 pin), clock skew 2.37 ns (was 14.45 ns), 259,165 logic cells, 288.8 mW (unchanged), 2,719 max-slew / 308 max-cap violations (advisory; 8,097 / 659 on 2026-12-17). Within the −100 ps target. The Fmax loss is flagged for the PPA pass.
 
 ### Known issues / open questions
-- partition_c: 8,097 max-slew and 659 max-cap violations (2026-12-17 run).
+- partition_c: 2,719 max-slew and 308 max-cap violations (2027Q1 run; 8,097 / 659 on 2026-12-17). period_min 14.62 ns is 13.5 % slower than the 2026-11 pin's 12.65 ns.
 - partition_c / partition_o: post-DRT antenna repair skipped; residual antenna violations waived. Retry on each pin bump.
 
 ## gt2n
