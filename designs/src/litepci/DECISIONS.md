@@ -367,7 +367,7 @@ The −412 ps hold was input ports timed against an ideal clock. `pre_cts.tcl` n
 
 ## sky130hd
 
-**Status**: finishing on the 2027Q1 toolchain with the hand floorplan; misses hold by 21.6 ps (2026-12-31: setup WS +4818.0 ps, hold WS −121.6 ps). Rerun pending with `HOLD_SLACK_MARGIN` 0.6.
+**Status**: finishing, within the −100 ps target on the 2027Q1 toolchain with the hand floorplan and `HOLD_SLACK_MARGIN` 0.6 (2026-12-31, `3b80df9e`): setup WS +4808.5 ps, hold WS +363.7 ps at 20 ns, period_min 15.19 ns (65.8 MHz).
 
 ### Configuration
 
@@ -514,6 +514,8 @@ wider channels or keepouts where it occurs. Not yet retuned.
 - NRP `_final` (`a3ff0740` config; GRT 47 min with no spin, route ~1.7 h in a 4 CPU / 16Gi pod): setup WS +4818.0 ps, hold WS −121.6 ps, period_min 15.18 ns (65.9 MHz), 57,500 logic cells, 190.7 mW. Max-slew / max-cap violations 4,540 / 167.
 - Post-GRT `repair_timing -hold_margin 0.4` found 793 hold endpoints, inserted 879 buffers and finished with hold slack at the margin and no violators. The extracted-RC report then loses ~0.52 ns. The worst path (`litepciedma1_writer_monitor_count[7]` → `..._count_latched[7]`) has launch and capture clocks running down separate ~10.6 ns chains of `clkbuf_16` with zero CRPR, so a few percent of RC difference on either chain shows up as hold.
 - Fix: `HOLD_SLACK_MARGIN` 0.4 → 0.6 to cover the measured gap. 1.5 failed on 2026-12-24, but that was before the LEF pin reorder and with `SKIP_INCREMENTAL_REPAIR` still set.
+
+- **Result with margin 0.6 (`3b80df9e`, NRP: GRT 2 CPU / 24Gi, full 4 CPU / 16Gi)**: setup WS **+4808.5 ps**, hold WS **+363.7 ps** (was −121.6 at 0.4), period_min 15.19 ns (65.8 MHz, unchanged), 60,098 logic cells (+4.5 %, hold buffers), 190.6 mW. 4,691 max-slew / 186 max-cap violations (advisory). Passes; the extra 0.2 ns of repair margin bought ~0.49 ns of routed hold.
 
 ### Known issues / open questions
 
