@@ -22,3 +22,9 @@ set_output_delay [expr $clk_period * $clk_io_pct] -clock $clk_name [all_outputs]
 # an asynchronous real-time clock input, not data synchronous to clk_i.
 set_false_path -from [get_ports rt_clk_i]
 set_false_path -from [get_cells *clints/mtimesel_reg.data_o*]
+# 2026-12-31 (2027Q1, yosys 0.72): the mux now maps the divided clock
+# (bsg_counter_clock_downsample's clk_r_o flop) straight into an OAI21 with
+# clk_i, and STA times it as a gating-check enable against the falling clk
+# edge: -4.34 ns hold. clk_r_o is the third mux clock input, not an enable.
+# Hold only: its own toggle path and the setup gating check stay timed.
+set_false_path -hold -from [get_cells *clints/ds.clk_r_o*]
