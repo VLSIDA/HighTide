@@ -83,6 +83,9 @@ its macros with the new names after this lands.
 - NRP `_final` (`06126e0e`, no config change; full run in 4 CPU / 160Gi, ~23 h): setup WS **−70.4 ps** (was −189 on the 2026-11 pin), hold WS **−86.0 ps**, period_min 6930.4 ps (144.3 MHz), 1,527,845 logic cells, 113.7 mW. Within the −100 ps target on both checks, with 14–30 ps to spare.
 - 26,320 max-slew / 54 max-cap violations (advisory, outside the slack target); the slew count is large and worth a look in the next PPA pass.
 
+- **2026-12-31 — 2027Q1 toolchain: passes, Fmax +8.4 %.** NRP full run (`3b80df9e`, no config change; route + report in 16 CPU / 192Gi, ~3 h, used ~2–12 CPU and ≤29 GB; kept at that size by decision despite the NRP usage floor, given the >200 GB local DRT history). `snitch_cluster_grt_report.json`: setup WS **+902.5 ps** (was +473.9), hold WS **+48.6 ps** (was +18.5), period_min 5097.5 ps (196.2 MHz vs 181.0), 2,015,054 logic cells, 130.1 mW (GRT parasitics), 0 max-slew / 0 max-cap. Hold is GRT-parasitics only; it joins the fresh-CUGR check.
+- The ≤29 GB DRT peak at 16 threads suggests 64Gi would be enough next time; the >200 GB figure was a local run at many more threads.
+
 ### Known issues / open questions
 - **2026-12-19 — 1100 um misses the target (NRP, `43a89dd2`).** Die 1.21 mm², utilization 29.9 % (std cells 20.1 %). Setup WS **−189.4 ps** (26Q4 at 1500 um: −52 ps), hold WS +9.0 ps, Fmax 141.9 MHz. The smaller die cost ~137 ps of setup. Parked until the next release (user, 2026-12-23); options then: an intermediate die (~1300 um) or back to 1500.
 
@@ -119,8 +122,8 @@ its macros with the new names after this lands.
 
 ## gt2n
 
-**Status**: finishing
-**Last updated**: 2026-12-17 (`d2489a7`)
+**Status**: finishing, within the −100 ps target on the 2027Q1 toolchain (2026-12-31, GRT-parasitics report): setup WS +902.5 ps, hold WS +48.6 ps at 6000 ps, period_min 5097.5 ps (196.2 MHz)
+**Last updated**: 2026-12-31 (`3b80df9e`)
 
 ### Configuration
 - `CORE_UTILIZATION = 55`, `PLACE_DENSITY = 0.67`, `RTLMP_MIN_CHANNEL_SIZE = 16 16`, `TNS_END_PERCENT = 100`
