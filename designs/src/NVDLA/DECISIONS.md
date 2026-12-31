@@ -300,7 +300,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 ## sky130hd
 
-**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps. 2027Q1 toolchain: partition_a (2026-12-23, `516f08ed`) setup +651.7 ps / hold −27.3 ps; partition_m (`9aa81fd5`) +1207.9 / +338.1 ps; partition_p (`82ad27fd`, CTS `-no_insertion_delay`) +1035.6 / +303.8 ps; partition_o (2026-12-24, `25965e95`, CTS `-no_insertion_delay`) +88.3 / +205.5 ps.
+**Status**: all five partitions finish. partition_c passes 2026-12-17 (`dd475629`): setup WS +952 ps, hold WS +286 ps at 15 ns; partition_o/p within the −100 ps target 2026-12-13 (`5b232d78`): hold WS +100 ps / −22 ps. 2027Q1 toolchain: partition_a (2026-12-23, `516f08ed`) setup +651.7 ps / hold −27.3 ps; partition_m (`9aa81fd5`) +1207.9 / +338.1 ps; partition_p (`82ad27fd`, CTS `-no_insertion_delay`) +1035.6 / +303.8 ps; partition_o (2026-12-24, `25965e95`, CTS `-no_insertion_delay`) +88.3 / +205.5 ps. partition_c 2027Q1 (2026-12-31) misses at setup −7415.8 / hold −10669.7 ps from CTS latency balancing; rerun pending with `-no_insertion_delay`.
 **Last updated**: 2026-12-23 (`516f08ed`)
 
 ### Configuration
@@ -478,6 +478,11 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 - Worst path: `u_NV_NVDLA_mcif/u_read/u_eg/ro6_fifo0/ro_wr_busy_int` -> `u_NV_NVDLA_mcif/u_read/u_cq/nvdla_core_clk_rd_mgate_skid/p_clkgate/qd$_DFF_N_`, a half-cycle path into a clock gate's negative-edge enable flop. The launch clock runs through a 2.6 ns `delaybuf_458`–`463` chain at the root and a further 0.8 ns `delaybuf_8`–`11` chain before `ro6_fifo0`'s gate, so the register launches at 5.79 ns. Same mechanism as partition_p's 2027Q1 miss; `report_clock_min_period` does not see it.
 - Fix: the partition_p `CTS_ARGS` (ORFS default plus `-no_insertion_delay`). Rerun from CTS.
 - **Result (`25965e95`)**: setup WS **+88.3 ps** (was −122.9), hold WS **+205.5 ps**, core period_min **15.75 ns** (63.5 MHz, vs 19.24 ns with the balancer), falcon period_min 2.33 ns, 180,113 logic cells (−3.3 %), 171.9 mW, 3397 max-slew / 172 max-cap violations (advisory). Within the −100 ps target; kept. The 20 ns clock is now 1.27 × period_min: candidate to tighten to ~17.3 ns.
+
+#### partition_c: 2027Q1 miss from CTS latency balancing (2026-12-31)
+- NRP `_final` at 15 ns (detailed route ~23 h in 4 CPU / 48Gi; the final stage was OOMKilled at 48Gi and rerun at 1 CPU / 72Gi): **setup WS −7415.8 ps, hold WS −10669.7 ps**, period_min 22.42 ns (44.6 MHz; was 12.65 ns), 292,296 logic cells, 318.6 mW, 2,827 max-slew / 377 max-cap violations. The 2026-12-17 run passed at +952 / +286 ps.
+- Clock skew is 14.45 ns: launch latency 8.66 ns, capture latency 23.11 ns on the `u_shared_buffer` flop RAMs. Their capture clocks run through long `delaybuf_*` chains (`clkdlybuf4s50` etc., 498 delay-buffer lines in the report) that `balanceMacroRegisterLatencies` inserted under the gated subtrees. Same mechanism as partition_p/o on this pin.
+- Fix: `CTS_ARGS` = `-sink_clustering_enable -repair_clock_nets -no_insertion_delay`, as on partition_p/o. Reruns from CTS.
 
 ### Known issues / open questions
 - partition_c: 8,097 max-slew and 659 max-cap violations (2026-12-17 run).
