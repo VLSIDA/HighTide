@@ -497,7 +497,7 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 
 ## gt2n
 
-**Status**: all five partitions finish (GRT-parasitics reports; gt2n has no `_final_report`). partition_c misses at 1680 ps on the saved-route `_grt_report` (setup −370.0 ps, 2026-12-30); clock relaxed to 2260 ps, rerun pending.
+**Status**: all five partitions finish (GRT-parasitics reports; gt2n has no `_final_report`). partition_c passes at 2260 ps (2027-01-01: setup +94.9 ps, hold −22.7 ps, period_min 1831.0 ps) after missing at 1680 ps on the saved-route `_grt_report` (−370.0 ps, 2026-12-30).
 **Last updated**: 2026-12-24 (`75f5bc9d`)
 
 ### Configuration
@@ -578,4 +578,5 @@ NRP `_final` at 68 (`5600940d`): die 22 107 µm² (−33 % vs 26Q4's 33 239), GR
   - So the −370 ps is a measurement artifact of rebuilding routes from saved guides in a new session, not the layout. The real setup slack at 1680 ps is about +61 ps (hold not re-measured on the fresh route). Clock stays at 1680 ps. See the CLAUDE.md bug row; every gt2n `_grt_report` uses the same reload.
 - **gt2n pass/fail rule (2026-12-31, decision)**: the saved-route `_grt_report` is the yardstick for gt2n, as before. A fresh CUGR re-route of the same ODB moves slack by up to ±430 ps either way (12 pairs checked; partition_c −370 -> +61 setup, floonoc hold −67.5 -> −125.8, ternip setup +3.3 -> −122.8); those numbers are informational only.
 - **partition_c: clock 1680 -> 2260 ps (2026-12-31)**: the saved-route report gives period_min 2050.0 ps at 1680 ps, so the clock follows the period_min x 1.10 rule. Fmax by that report drops from 655.7 MHz (1525.2 ps, 2026-12-24) to ~488 MHz (2050 ps), a −26 % regression flagged here; the layout itself measured +61 ps at 1680 ps on a fresh route.
+- **partition_c at 2260 ps: passes (2027-01-01, NRP `811573c9`)**: saved-route `_grt_report` setup WS **+94.9 ps**, hold WS **−22.7 ps**, period_min **1831.0 ps** (546.2 MHz), 353,816 logic cells, 64.6 mW, 0 max-slew / 0 max-cap. Meets the −100 ps target. Against the 1525.2 ps period_min of 2026-12-24, Fmax is −16.7 % (flagged); revisit the clock with dgaddy's gt2n RCX deck next release.
 - **partition_a**: `repair_clock_inverters` modnet strip removed 2026-12-23 (OpenROAD#12250 fixed in the 2027Q1 pin). Measured 2026-12-24 (NRP `75f5bc9d`, the job cloned after the removal, so the real `repair_clock_inverters` ran without crashing): GRT-parasitics setup WS **+54.6 ps**, hold WS **+20.0 ps**, period_min **840.4 ps** (1.19 GHz vs 1.12 GHz at the 2026-08 port) at the 895 ps clock, 94,286 logic cells. Meets the −100 ps target.
