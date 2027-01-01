@@ -193,12 +193,6 @@ hold repair needed only 2766 buffers at margin 0.
 
 **2026-12-16 — margin run failed in CTS; margins moved to a GRT-only hook.** `SETUP_SLACK_MARGIN`/`HOLD_SLACK_MARGIN` are scoped to floorplan, CTS and GRT in ORFS `variables.yaml`, so as BUILD arguments (1524b9ca) they invalidated the flow from floorplan. On NRP the floorplan and placement reran, then the CTS stage ran 14 h 52 min (peak 60 GB of the 128 Gi pod) and failed with exit 2; its stdout (6.1 MB) exceeded Bazel's display cap and the failed action left no log, so the error itself is not recorded (most likely the 350/250 ps margin-driven CTS repair on 4.2M instances: RSZ-0060 hold-buffer cap or ODB-1200). The automatic retry pod died in 1 min on an apt mirror failure (`curl: command not found`). Now the margins are set in `pre_global_route.tcl` (`PRE_GLOBAL_ROUTE_TCL`), which reaches only the post-GRT `repair_timing`; `bp_processor_cts` is a cache hit again (checked locally), so the requeued job reruns GRT only.
 
-#### 2026-12-31 — bp_quad: 2027Q1 run, gated-clock hold artifact on the divided clock
-
-- NRP `_final` at 9.0 ns (detailed route in a 8 CPU / 128Gi pod; the final report ran in a 1 CPU / 40Gi pod after an NRP usage warning): setup WS 0 (TNS 0), hold WS **−4339.6 ps**, period_min 6.00 ns (166.6 MHz, +12 % vs 6.74 ns), 2,654,772 logic cells, 88 macros, 905 mW. 2 max-slew / 1230 max-cap violations (advisory).
-- The hold miss is one gating-check endpoint per tile: `clints/ds.clk_r_o` (the `bsg_counter_clock_downsample` output flop, the divided-clock input of the CLINT timer mux) feeds an OAI21 with `clk_i`, and STA checks it as an enable against the falling clk edge (arrival 1.69 ns, required 6.03 ns). yosys 0.72 maps the mux differently from the 2026-12-15 run, which had only the select and `rt_clk_i` paths that `7039425f` cut. The worst real reg2reg hold is −20 ps (`mtime_gray` synchronizer).
-- Fix: `set_false_path -hold -from [get_cells *clints/ds.clk_r_o*]` in the nangate45 SDC. Hold only, so the setup gating check and the divider's own toggle path stay timed. SDC change, so the whole flow reruns (~14 h+ on NRP). asap7 bp_quad carries the same mux; its SDC is left alone until its in-flight GRT result is in.
-
 #### 2026-12-18 — bp_uno: utilization-driven die
 
 - asap7: `CORE_UTILIZATION` 40, aspect 1, RTLMP channel 12 12 kept.
@@ -227,7 +221,7 @@ Within the −100 ps target; strip removal kept.
 
 ## nangate45
 
-**Status**: bp_uno finishing, within the −100 ps target (2027Q1, 2026-12-23: setup WS +331.2 ps, hold WS +26.9 ps, Fmax 201.7 MHz, −5.8 %); bp_quad finishing at 9.0 ns; 2027Q1 run (2026-12-31) misses hold at −4.34 ns on a CLINT clock-mux gating check (reg2reg hold −20 ps), rerun pending with a hold false path from the divided-clock flop.
+**Status**: bp_uno finishing, within the −100 ps target (2027Q1, 2026-12-23: setup WS +331.2 ps, hold WS +26.9 ps, Fmax 201.7 MHz, −5.8 %); bp_quad finishing within the −100 ps target on the 2027Q1 toolchain (2026-12-31, `574ac89c`: setup WS 0, hold WS −19.5 ps at 9.0 ns, period_min 6.00 ns, 166.6 MHz) after a hold false path from the CLINT divided-clock flop.
 
 ### Configuration
 
@@ -284,6 +278,13 @@ the ~5 % rule (flagged, not attributed). The job cloned `0a746956`, before
 the modnet strip was removed (`1b8d1c1b`); the strip is a no-op on this pin
 (bit-identical QoR on partition_p-asap7 and partition_a-nangate45), so the
 result stands for the current config.
+
+#### 2026-12-31 — bp_quad (nangate45): 2027Q1 run, gated-clock hold artifact on the divided clock
+
+- NRP `_final` at 9.0 ns (detailed route in a 8 CPU / 128Gi pod; the final report ran in a 1 CPU / 40Gi pod after an NRP usage warning): setup WS 0 (TNS 0), hold WS **−4339.6 ps**, period_min 6.00 ns (166.6 MHz, +12 % vs 6.74 ns), 2,654,772 logic cells, 88 macros, 905 mW. 2 max-slew / 1230 max-cap violations (advisory).
+- The hold miss is one gating-check endpoint per tile: `clints/ds.clk_r_o` (the `bsg_counter_clock_downsample` output flop, the divided-clock input of the CLINT timer mux) feeds an OAI21 with `clk_i`, and STA checks it as an enable against the falling clk edge (arrival 1.69 ns, required 6.03 ns). yosys 0.72 maps the mux differently from the 2026-12-15 run, which had only the select and `rt_clk_i` paths that `7039425f` cut. The worst real reg2reg hold is −20 ps (`mtime_gray` synchronizer).
+- Fix: `set_false_path -hold -from [get_cells *clints/ds.clk_r_o*]` in the nangate45 SDC. Hold only, so the setup gating check and the divider's own toggle path stay timed. SDC change, so the whole flow reruns (~14 h+ on NRP). asap7 bp_quad carries the same mux; its SDC is left alone until its in-flight GRT result is in.
+- **Rerun passes (`574ac89c`, NRP, full run in 8 CPU / 128Gi, ~31 GB used)**: setup WS **0** (the worst max path is a `posedge_latch` endpoint that borrows 1.89 ns; reg2reg slack is positive), hold WS **−19.5 ps** (the `mtime_gray` synchronizer; the gating artifact is gone), period_min 6.00 ns (166.6 MHz, +12 % vs 6.74 ns), 2,654,772 logic cells, 905 mW, 2 max-slew / 1230 max-cap violations (advisory). Within the −100 ps target. 9.0 / 6.00 = 1.50: tightening toward ~6.6 ns is a PPA item.
 
 ### Known issues / open questions
 
