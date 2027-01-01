@@ -56,8 +56,8 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 
 ### Configuration
 - RTL: shared `//designs/src/floonoc:rtl` (1 Mbit `fakeram_w64_l16384` per cluster endpoint, 16 macros)
-- `MACRO_PLACEMENT_TCL = macros.tcl` — 4x4 memory grid in mesh order (tiles 612.6 x 524.5 um, ~179 um row channels)
-- `DIE_AREA = "0 0 2452.356 2100.06"`, `CORE_AREA = "1.026 1.08 2451.33 2098.98"`
+- `MACRO_PLACEMENT_TCL = macros.tcl` — 4x4 memory grid in mesh order (tiles 703.08 x 599.94 um, 150 um column gaps, 254 um row channels)
+- `DIE_AREA = "0 0 2814.372 2401.92"`, `CORE_AREA = "1.026 1.08 2813.346 2400.84"`
 - `PRE_CTS_TCL = pre_cts.tcl` — `io_latency_shift` (base 0.2 × period)
 - `io.tcl` is in the directory but not wired (pre-#254, void)
 - Clock: `3180 ps`
@@ -80,6 +80,7 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 - No restored-mesh result meets the −100 ps target yet (last `_final`, 2026-12-08: setup −1239.5 ps / hold −551.8 ps on the old 2863 um die).
 - **2026-12-31 — 2027Q1 toolchain: the 2452.356 x 2100.06 um die still fails global route.** NRP GRT pod (`29d75e5`, placement and CTS built in the same job) ended after 45.8 h with GRT-0116: 30 extra iterations plus NDR-disable rounds, **8,764 total overflow** (M2 36 / M3 199 / M4 1,168 / M5 1,448 / M6 5,708 / M7 205; usage 10.2 %). The 1703 -> 2100 um height cut overflow from 79,418 to 8,764 (−89 %), and the remainder is again mostly on the horizontal layers M4/M6, so the east-west mesh traffic still lacks horizontal tracks. This is probably also the unrecorded 2026-12-19 failure. The automatic retry was deleted (deterministic, another ~46 h). Still parked; next lever is a taller die (wider row channels), not fewer layers.
 - **2027-01-01 — IR-drop analysis re-enabled.** The PSM COLAMD fix (OpenROAD PR#12363) is in the 2027Q1 pin, so the empty `PWR_NETS_VOLTAGES`/`GND_NETS_VOLTAGES` skip is removed (final-stage-scoped; no earlier stage reruns).
+- **2027-01-01 — wider column gaps and row channels.** Tiles 612.6 x 524.5 -> 703.08 x 599.94 um: column gaps 59.5 -> 150 um, row channels 179 -> 254 um; die 2452.356 x 2100.06 -> 2814.372 x 2401.92 um (5.15 -> 6.76 mm², still 18 % under the original 8.20 mm²). The 1703 -> 2100 um step cut overflow 89 %; this adds 42 % more row-channel height plus 2.5x the column-gap width where the overflow sat. Reruns from floorplan.
 - No IR-drop metrics while `analyze_power_grid` is skipped (re-enable once the pin carries OpenROAD PR#12363).
 
 ## nangate45

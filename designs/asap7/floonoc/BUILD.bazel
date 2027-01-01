@@ -43,7 +43,12 @@ hightide_design(
         # macro. The memories block M1-M4, so east-west traffic has M6 alone
         # over a memory and the 80 um row channels. Die raised to 2100.06 um
         # (5.15 mm2): ~179 um row channels, column gaps unchanged.
-        "DIE_AREA": "0 0 2452.356 2100.06",
-        "CORE_AREA": "1.026 1.08 2451.33 2098.98",
+        # 2027-01-01: the 2100 um die failed GRT-0116 after 45.8 h with
+        # 8,764 overflow (M6 5,708 / M5 1,448 / M4 1,168), again at the
+        # column boundaries. Tiles 703.08 x 599.94 um: 150 um column gaps,
+        # 254 um row channels, die 2814.372 x 2401.92 um (6.76 mm2, still
+        # 18 % under the 8.20 mm2 original).
+        "DIE_AREA": "0 0 2814.372 2401.92",
+        "CORE_AREA": "1.026 1.08 2813.346 2400.84",
     },
 )
