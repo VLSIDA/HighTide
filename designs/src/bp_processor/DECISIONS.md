@@ -283,6 +283,10 @@ the modnet strip was removed (`1b8d1c1b`); the strip is a no-op on this pin
 (bit-identical QoR on partition_p-asap7 and partition_a-nangate45), so the
 result stands for the current config.
 
+Confirmed 2027-01-01: rerun on `811573c9` (strip removed, CTS onward) gives
+the same QoR: setup **+331.2 ps**, hold **+26.9 ps**, period_min 4.96 ns,
+415,562 logic cells, 216.1 mW, 0 max-slew / 105 max-cap (advisory).
+
 #### 2026-12-31 — bp_quad (nangate45): 2027Q1 run, gated-clock hold artifact on the divided clock
 
 - NRP `_final` at 9.0 ns (detailed route in a 8 CPU / 128Gi pod; the final report ran in a 1 CPU / 40Gi pod after an NRP usage warning): setup WS 0 (TNS 0), hold WS **−4339.6 ps**, period_min 6.00 ns (166.6 MHz, +12 % vs 6.74 ns), 2,654,772 logic cells, 88 macros, 905 mW. 2 max-slew / 1230 max-cap violations (advisory).
