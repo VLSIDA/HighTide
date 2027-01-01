@@ -95,7 +95,7 @@ its macros with the new names after this lands.
 **Last updated**: 2026-12-30 (`75a1fd61`)
 
 ### Configuration
-- `CORE_UTILIZATION = 30`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = 80 80`, `TNS_END_PERCENT = 100`
+- `CORE_UTILIZATION = 36`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = 80 80`, `TNS_END_PERCENT = 100`
 - `SKIP_CTS_REPAIR_TIMING = 1`, `SKIP_INCREMENTAL_REPAIR = 1`
 - `SYNTH_HIERARCHICAL = 1`, `SYNTH_ARGS = -noshare`, `SYNTH_MEMORY_MAX_BITS = 8193`
 - `PRE_CTS_TCL` (`io_latency_shift`), `io.tcl`
@@ -116,6 +116,9 @@ its macros with the new names after this lands.
 - **2026-12-05 — measured IO latency replaces the hand-picked -min input delay.** The 4.0 ns `-min` input delay stood in for the capture-side clock-tree latency. `constraint.sdc` now uses the plain `clk_io_pct` budget on both sides (0.2) and `pre_cts.tcl` calls `designs/src/common/io_latency_shift.tcl`, which measures the latency after CTS. Reruns from synthesis.
 - **2026-12-06 — closes on io_latency_shift (NRP, 9c35ce0):** the hand-picked `-min 4.0` input delay is gone; the per-port helper times the IO against the measured clock latency. Finishes at 18 ns: setup WS +5.97 ns, hold WS +0.06 ns, TNS 0/0, period_min 12.03 ns (83 MHz). Synth on a 2-CPU/16Gi pod (~11 h), place..GRT 4/32Gi, DRT 16/48Gi. Fmax headroom: ~13.2 ns (period_min × 1.10) is the next PPA step.
 - **2026-12-30 — 2027Q1 toolchain (`75a1fd61`, NRP)**: bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change. Setup WS **+6103.9 ps**, hold WS **+41.9 ps**, TNS 0/0, period_min **11.90 ns** (84.1 MHz, +1.1 % vs 12.03 ns), 1,274,788 logic cells, 227.5 mW. 4 max-slew / 2,339 max-cap violations (advisory). The run was deleted at the 2026-12-24 utilization pause after 8 h and resumed from cache on a 4 CPU / 48Gi pod. The 18 ns clock is 1.51 × period_min: PPA candidate ~13.1 ns.
+
+#### 2027-01-01 — snitch_cluster: die shrink, CORE_UTILIZATION 30 -> 36
+- The 2027Q1 run reached 30.5 % instance utilization on a 10.542 mm² die with positive setup slack, so the core is oversized. Raised `CORE_UTILIZATION` 30 -> 36 (~17 % smaller core); placement density settings unchanged. Reruns from floorplan; back off if global route congests or setup falls below −100 ps.
 
 ### Known issues / open questions
 - None.

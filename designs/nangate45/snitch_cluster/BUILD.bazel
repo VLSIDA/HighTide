@@ -34,7 +34,9 @@ hightide_design(
         "SYNTH_MEMORY_MAX_BITS": "8193",
         "SYNTH_HIERARCHICAL": "1",
         "SYNTH_ARGS": "-noshare",
-        "CORE_UTILIZATION": "30",
+        # 2027-01-01 die shrink: util 30 -> 36. The 2027Q1 run hit 30.5 % on a
+        # 10.54 mm2 die with positive setup; try a ~17 % smaller core.
+        "CORE_UTILIZATION": "36",
         "PLACE_DENSITY_LB_ADDON": "0.15",
         "RTLMP_MIN_CHANNEL_SIZE": "80 80",  # was MACRO_PLACE_HALO 40 40 (halo x,y ~ channel 2x,2y)
         "TNS_END_PERCENT": "100",

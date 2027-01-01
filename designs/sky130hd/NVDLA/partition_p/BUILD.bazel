@@ -17,8 +17,10 @@ hightide_design(
         "HOLD_SLACK_MARGIN": "0.3",
         "SYNTH_HIERARCHICAL": "1",
         "VERILOG_INCLUDE_DIRS": "bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/include bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/vlibs",
-        "CORE_UTILIZATION": "28",
-        "PLACE_DENSITY": "0.20",
+        # 2027-01-01 die shrink: util 28 -> 34. The 2027Q1 run hit 30.9 % on a
+        # 6.06 mm2 die with positive setup; try a ~18 % smaller core.
+        "CORE_UTILIZATION": "34",
+        "PLACE_DENSITY": "0.30",  # 2027-01-01: 0.20 -> 0.30 with util 34 (std-cell density ~0.24)
         "RTLMP_MIN_CHANNEL_SIZE": "80 80",  # was MACRO_PLACE_HALO 40 40 (halo x,y ~ channel 2x,2y)
         "TNS_END_PERCENT": "100",
         # 2026-12-23 (2027Q1): CTS latency balancing put a 2.3 ns delay-buffer

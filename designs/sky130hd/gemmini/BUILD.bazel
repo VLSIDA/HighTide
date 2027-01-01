@@ -8,7 +8,9 @@ hightide_design(
         "SDC_FILE": [":constraint.sdc"],
     },
     arguments = {
-        "CORE_UTILIZATION": "30",
+        # 2027-01-01 die shrink: util 30 -> 36. The 2027Q1 run hit 33.3 % on a
+        # 13.80 mm2 die with positive setup; try a ~17 % smaller core.
+        "CORE_UTILIZATION": "36",
         # SETUP_MOVE_SEQUENCE split_load-drop (ODB-1200) removed on the
         # bazel-orfs 553c1c3 / OpenROAD 299f3015 upgrade — resizer bug fixed.
     },

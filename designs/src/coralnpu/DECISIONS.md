@@ -101,7 +101,7 @@ See the per-platform QoR captured after this port lands.
 **Last updated**: 2026-12-24
 
 ### Configuration
-- `CORE_UTILIZATION = 20` — much lower than asap7/nangate45; sky130hd's coarse pitches plus this design's macro count create heavy local-density hot spots
+- `CORE_UTILIZATION = 25` — much lower than asap7/nangate45; sky130hd's coarse pitches plus this design's macro count create heavy local-density hot spots
 - `PLACE_DENSITY = 0.15` — explicit (not addon)
 - `GLOBAL_PLACEMENT_ARGS = "-routability_max_inflation_ratio 4 -routability_inflation_ratio_coef 5 -routability_max_density 0.6"` — spreads the macro-pinched logic band (GRT-0116 ladder, 2026-11)
 - `CELL_PAD_IN_SITES_GLOBAL_PLACEMENT = 3`, `CELL_PAD_IN_SITES_DETAIL_PLACEMENT = 1` — relieve met1/met2 pin-access crowding
@@ -156,6 +156,9 @@ See the per-platform QoR captured after this port lands.
   `IO_LATENCY_SHIFT clock io_aclk base 6.3: input capture 497 ports, 6.213..7.387; output
   launch 1781 ports, 6.077..6.527` (ns; per-port values in `4_cts.sdc`).
 - **2026-12-24 — 2027Q1 toolchain (`63c32642`).** NRP `_final` on bazel-orfs e6f9b6c6 / OpenROAD 19d21ae0 / yosys 0.72, no config change: setup WS **+633.1 ps**, hold WS **+343.4 ps**, io_aclk period_min **30.87 ns** (32.4 MHz, +1.8 % vs 31.44 ns) at the 31.5 ns clock, 163,835 logic cells, 80.2 mW, 665 max-slew / 80 max-cap violations. Meets the −100 ps target; clock is 1.02 × period_min, no tightening.
+
+#### 2027-01-01 — coralnpu: die shrink, CORE_UTILIZATION 20 -> 25
+- The 2027Q1 run reached 22.5 % instance utilization on a 27.108 mm² die with positive setup slack, so the core is oversized. Raised `CORE_UTILIZATION` 20 -> 25 (~20 % smaller core); placement density settings unchanged. Reruns from floorplan; back off if global route congests or setup falls below −100 ps.
 
 ### Known issues / open questions
 - Little guardband at 31.5 ns (set/period_min ≈ 1.02 on 2027Q1; 1.002 on the 2026-11 pin).

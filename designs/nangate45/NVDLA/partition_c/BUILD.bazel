@@ -16,7 +16,9 @@ hightide_design(
     arguments = {
         "SYNTH_HIERARCHICAL": "1",
         "VERILOG_INCLUDE_DIRS": "bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/include bazel-out/k8-fastbuild/bin/designs/src/NVDLA/vmod/vlibs",
-        "CORE_UTILIZATION": "30",
+        # 2027-01-01 die shrink: util 30 -> 36. The 2027Q1 run hit 30.6 % on a
+        # 9.65 mm2 die with positive setup; try a ~17 % smaller core.
+        "CORE_UTILIZATION": "36",
         "PLACE_DENSITY_LB_ADDON": "0.30",
         "RTLMP_MIN_CHANNEL_SIZE": "70 70",  # was MACRO_PLACE_HALO 35 35 (halo x,y ~ channel 2x,2y)
         "TNS_END_PERCENT": "100",

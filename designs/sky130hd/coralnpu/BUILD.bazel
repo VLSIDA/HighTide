@@ -27,7 +27,9 @@ hightide_design(
         "SYNTH_HDL_FRONTEND": "slang",
         "SYNTH_SLANG_ARGS": "--disable-instance-caching=false -DUSE_GENERIC -Iexternal/+http_archive+common_cells/include",
         "SYNTH_HIERARCHICAL": "1",
-        "CORE_UTILIZATION": "20",
+        # 2027-01-01 die shrink: util 20 -> 25. The 2027Q1 run hit 22.5 % on a
+        # 27.11 mm2 die with positive setup; try a ~20 % smaller core.
+        "CORE_UTILIZATION": "25",
         "PLACE_DENSITY": "0.15",
         # GRT-0116 fix attempt 2 (2026-11-15): heatmap shows the logic
         # clumped into a saturated band by the two macros while half the

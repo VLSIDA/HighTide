@@ -250,7 +250,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 ### Configuration
 - All partitions: `SYNTH_HIERARCHICAL = 1`, `TNS_END_PERCENT = 100`
 - partition_a: `CORE_UTILIZATION = 40`, `PLACE_DENSITY_LB_ADDON = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "40 40"`, `SYNTH_MEMORY_MAX_BITS = 8192`; clock `1.71 ns`
-- partition_c: `CORE_UTILIZATION = 30`, `PLACE_DENSITY_LB_ADDON = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = "70 70"`; clock `3.90 ns`
+- partition_c: `CORE_UTILIZATION = 36`, `PLACE_DENSITY_LB_ADDON = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = "70 70"`; clock `3.90 ns`
 - partition_m: `CORE_UTILIZATION = 50`, `PLACE_DENSITY_LB_ADDON = 0.20`; clock `2.21 ns`
 - partition_o: `CORE_UTILIZATION = 35`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = "100 100"`; clocks `3.62 ns` (core) / `7.5 ns` (falcon)
 - partition_p: `CORE_UTILIZATION = 35`, `PLACE_DENSITY_LB_ADDON = 0.25`, `RTLMP_MIN_CHANNEL_SIZE = "70 70"`; clock `2.08 ns`
@@ -295,6 +295,9 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 
 - **partition_c nangate45 — 2027Q1 toolchain (2026-12-24, `c7026a60`)**: NRP `_final` without the modnet strip (removed 2026-12-23) and with the `eb822da9` DFT/clock-override port false paths: setup WS **+851.3 ps**, hold WS **−40.2 ps**, period_min **2.90 ns** (345 MHz; the 2026-11-17 WS +751 ps at 3.90 ns implies ~3.15 ns, so about +8.6 %), 228,802 logic cells, 197.9 mW. `repair_clock_inverters` ran without crashing, so the strip removal is kept. 0 max-slew / 246 max-cap violations (advisory). Within the −100 ps target. set/period_min = 1.34: candidate to tighten to ~3.2 ns.
 
+#### 2027-01-01 — partition_c: die shrink, CORE_UTILIZATION 30 -> 36
+- The 2027Q1 run reached 30.6 % instance utilization on a 9.646 mm² die with positive setup slack, so the core is oversized. Raised `CORE_UTILIZATION` 30 -> 36 (~17 % smaller core); placement density settings unchanged. Reruns from floorplan; back off if global route congests or setup falls below −100 ps.
+
 ### Known issues / open questions
 - partition_c: 3.90 ns clock is 1.34 × the 2027Q1 period_min; tightening to ~3.2 ns is an open PPA item.
 
@@ -309,7 +312,7 @@ The FF stubs are emitted by `designs/src/NVDLA/dev/gen_ff_rams.py` into `designs
 - partition_c: `CORE_UTILIZATION = 25`, `PLACE_DENSITY = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "300 300"`; hand-placed macro grid `MACRO_PLACEMENT_TCL = macro_placement.tcl` (bank13_ram1 R90 in the top band); `POST_MACRO_PLACE_TCL = post_macro_place.tcl` (10 um std-cell keepout via `cut_rows`); `POST_PDN_TCL = post_pdn.tcl` (met5 VDD stripes for the rotated macro); `PRE_GLOBAL_ROUTE_TCL = pre_global_route.tcl` (GRT layer adjustment 0.10); `GLOBAL_ROUTE_ARGS = "-congestion_iterations 60"`; `MAX_REPAIR_ANTENNAS_ITER_GRT = 2`; `SKIP_ANTENNA_REPAIR_POST_DRT = 1`; `HOLD_SLACK_MARGIN = 1.0`; `PRE_CTS_TCL = pre_cts.tcl` (`io_latency_shift`); clock `15.0 ns`
 - partition_m: `CORE_UTILIZATION = 53`, `PLACE_DENSITY = 0.40`; clock `10.18 ns`
 - partition_o: `CORE_UTILIZATION = 20`, `PLACE_DENSITY_LB_ADDON = 0.15`, `RTLMP_MIN_CHANNEL_SIZE = "120 120"`, `SKIP_ANTENNA_REPAIR_POST_DRT = 1`, `HOLD_SLACK_MARGIN = 0.3`, `CTS_ARGS = "-sink_clustering_enable -repair_clock_nets -no_insertion_delay"`; clocks `20.0 ns` (core) / `25.0 ns` (falcon)
-- partition_p: `CORE_UTILIZATION = 28`, `PLACE_DENSITY = 0.20`, `RTLMP_MIN_CHANNEL_SIZE = "80 80"`, `HOLD_SLACK_MARGIN = 0.3`, `CTS_ARGS = "-sink_clustering_enable -repair_clock_nets -no_insertion_delay"` (2026-12-23); clock `15.0 ns`
+- partition_p: `CORE_UTILIZATION = 34`, `PLACE_DENSITY = 0.30`, `RTLMP_MIN_CHANNEL_SIZE = "80 80"`, `HOLD_SLACK_MARGIN = 0.3`, `CTS_ARGS = "-sink_clustering_enable -repair_clock_nets -no_insertion_delay"` (2026-12-23); clock `15.0 ns`
 
 ### Decisions
 
@@ -484,6 +487,9 @@ Hold degraded after routing to −246 ps. `HOLD_SLACK_MARGIN 0.3` (ns). NRP `_fi
 - Clock skew is 14.45 ns: launch latency 8.66 ns, capture latency 23.11 ns on the `u_shared_buffer` flop RAMs. Their capture clocks run through long `delaybuf_*` chains (`clkdlybuf4s50` etc., 498 delay-buffer lines in the report) that `balanceMacroRegisterLatencies` inserted under the gated subtrees. Same mechanism as partition_p/o on this pin.
 - Fix: `CTS_ARGS` = `-sink_clustering_enable -repair_clock_nets -no_insertion_delay`, as on partition_p/o. Reruns from CTS.
 - **Rerun passes (`3b80df9e`, NRP, route in 4 CPU / 72Gi, ~30 GB used)**: setup WS **+377.7 ps**, hold WS **+754.2 ps** at 15 ns, period_min **14.62 ns** (68.4 MHz, −13.5 % vs 12.65 ns on the 2026-11 pin), clock skew 2.37 ns (was 14.45 ns), 259,165 logic cells, 288.8 mW (unchanged), 2,719 max-slew / 308 max-cap violations (advisory; 8,097 / 659 on 2026-12-17). Within the −100 ps target. The Fmax loss is flagged for the PPA pass.
+
+#### 2027-01-01 — partition_p: die shrink, CORE_UTILIZATION 28 -> 34
+- The 2027Q1 run reached 30.9 % instance utilization on a 6.056 mm² die with positive setup slack, so the core is oversized. Raised `CORE_UTILIZATION` 28 -> 34 (~18 % smaller core) and `PLACE_DENSITY` 0.20 -> 0.30: at util 34 the std cells need ~0.24 density over the non-macro area, above 0.20. Reruns from floorplan; back off if global route congests or setup falls below −100 ps.
 
 ### Known issues / open questions
 - partition_c: 2,719 max-slew and 308 max-cap violations (2027Q1 run; 8,097 / 659 on 2026-12-17). period_min 14.62 ns is 13.5 % slower than the 2026-11 pin's 12.65 ns.
