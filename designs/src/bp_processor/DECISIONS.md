@@ -390,6 +390,10 @@ partition_a-nangate45; bp_uno-asap7 passes without it), so the result
 stands for the current config. The 36 ns clock is 1.37 × period_min:
 candidate to tighten to ~28.9 ns.
 
+Confirmed 2027-01-01: rerun on `811573c9` (strip removed, CTS onward) gives
+identical QoR (setup +7529.1 ps, hold +221.4 ps, period_min 26.26 ns,
+356,682 logic cells, 144.8 mW, 5607 / 120 advisory DRVs).
+
 ### Known issues / open questions
 
 - bp_uno: 36 ns clock is 1.37 × the 2027Q1 period_min; tightening to ~28.9 ns is an open PPA item.
