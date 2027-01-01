@@ -40,15 +40,6 @@ _ARGS.update({
     # margins sized to the measured swing, set in pre_global_route.tcl so they
     # reach only the GRT-stage repair (as arguments they also reran floorplan
     # and CTS, and the margin-driven CTS repair failed after 14.9 h).
-    # 2026-11-17: analyze_power_grid SIGSEGVs at _final on this netlist —
-    # psm::IRSolver::solve -> Eigen SparseLU analyzePattern ->
-    # COLAMDOrdering<int> faults on the VDD conductance matrix (2.8M nets;
-    # int-indexed COLAMD workspace sizing). gdb-confirmed repro from
-    # 5_route.odb. Empty voltage dicts make final_outputs.tcl skip IR-drop
-    # entirely (both vars are final-stage-scoped, so earlier stages stay
-    # cached). Re-enable once upstream PSM handles grids this size.
-    "PWR_NETS_VOLTAGES": "",
-    "GND_NETS_VOLTAGES": "",
 })
 
 hightide_design(

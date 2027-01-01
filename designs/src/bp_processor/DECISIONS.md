@@ -86,7 +86,7 @@ The family-wide modnet strip (`designs/src/bp_processor/pre_cts.tcl`, hoisted 20
 
 - All variants: `BP_COMMON_ARGS` (`designs/src/bp_processor/defs.bzl`).
 - bp_uno: `CORE_UTILIZATION` 40, `CORE_ASPECT_RATIO` 1, `PLACE_PINS_ARGS` `-min_distance 20 -min_distance_in_tracks`, `RTLMP_MIN_CHANNEL_SIZE` `12 12`, `PLACE_DENSITY_LB_ADDON` 0.10, `SKIP_INCREMENTAL_REPAIR` 1. Clock 3333 ps.
-- bp_quad: `VERILOG_TOP_PARAMS` `bp_params_p 11`, `DIE_AREA` `0 0 3000 3000`, `CORE_AREA` `10 10 2990 2990`, `PLACE_PINS_ARGS` `-min_distance 30 -min_distance_in_tracks`, `PLACE_DENSITY_LB_ADDON` 0.10, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`, `PWR_NETS_VOLTAGES` / `GND_NETS_VOLTAGES` empty; own `pre_cts.tcl` (IO latency shift), `pre_global_route.tcl` (slack margins), `io.tcl`. Clock 6000 ps.
+- bp_quad: `VERILOG_TOP_PARAMS` `bp_params_p 11`, `DIE_AREA` `0 0 3000 3000`, `CORE_AREA` `10 10 2990 2990`, `PLACE_PINS_ARGS` `-min_distance 30 -min_distance_in_tracks`, `PLACE_DENSITY_LB_ADDON` 0.10, `SETUP_MOVE_SEQUENCE` `unbuffer,sizeup,swap,buffer,clone`; own `pre_cts.tcl` (IO latency shift), `pre_global_route.tcl` (slack margins), `io.tcl`. Clock 6000 ps.
 
 ### Decisions
 
@@ -211,6 +211,10 @@ first run without the `repair_clock_inverters` modnet strip (`1b8d1c1b`):
 setup WS **+17.1 ps**, hold WS **+6.0 ps**, period_min **3242.8 ps**
 (308.4 MHz, +1.9 % vs 302.7 MHz) at the 3333 ps clock, 406,993 logic cells.
 Within the −100 ps target; strip removal kept.
+
+#### 2027-01-01 — bp_quad: IR-drop analysis re-enabled
+
+- The PSM COLAMD fix (OpenROAD PR#12363) is in the 2027Q1 pin, so the empty `PWR_NETS_VOLTAGES`/`GND_NETS_VOLTAGES` skip is removed. Final-stage-scoped: the in-flight GRT job is unaffected and the full job picks it up. If the final stage runs out of memory in the 128Gi pod, rerun final-only with more memory.
 
 ### Known issues / open questions
 
