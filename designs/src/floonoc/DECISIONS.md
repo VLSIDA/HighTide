@@ -79,6 +79,7 @@ The mesh is assembled hermetically by Bazel — no `dev/repo` submodule, no bend
 ### Known issues / open questions
 - The 2026-12-19 rework run on the 2452.356 x 2100.06 um die failed on NRP; the failing stage is unknown (pod log lost). Parked until the next release — rerun and diagnose then.
 - No restored-mesh result meets the −100 ps target yet (last `_final`, 2026-12-08: setup −1239.5 ps / hold −551.8 ps on the old 2863 um die).
+- **2026-12-31 — 2027Q1 toolchain: the 2452.356 x 2100.06 um die still fails global route.** NRP GRT pod (`29d75e5`, placement and CTS built in the same job) ended after 45.8 h with GRT-0116: 30 extra iterations plus NDR-disable rounds, **8,764 total overflow** (M2 36 / M3 199 / M4 1,168 / M5 1,448 / M6 5,708 / M7 205; usage 10.2 %). The 1703 -> 2100 um height cut overflow from 79,418 to 8,764 (−89 %), and the remainder is again mostly on the horizontal layers M4/M6, so the east-west mesh traffic still lacks horizontal tracks. This is probably also the unrecorded 2026-12-19 failure. The automatic retry was deleted (deterministic, another ~46 h). Still parked; next lever is a taller die (wider row channels), not fewer layers.
 - No IR-drop metrics while `analyze_power_grid` is skipped (re-enable once the pin carries OpenROAD PR#12363).
 
 ## nangate45
